@@ -44,7 +44,7 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [ ] Ideia pra depois: "sub-canais" em outros apps com várias sessões de áudio do mesmo .exe.
 
 ## Depois
-- [ ] Testar de verdade no Tab S6 Lite: vários dedos ao mesmo tempo, tela cheia, tela sem apagar,
+- [ ] Testar de verdade no Lenovo (TB336FU): vários dedos ao mesmo tempo, tela cheia, tela sem apagar,
       reconexão, vídeo sincronizado, painel, segurar pra reiniciar/desligar.
 - [ ] Testar Spotify e Discord com as contas reais (ainda não rodaram com dados de verdade).
 - [ ] Testar no tablet: barra lateral e gaveta (puxar, abas Saídas/Mic/Faders), três dedos pra cima
@@ -61,6 +61,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       aparecer o que tocou antes (permissão nova `user-read-recently-played`).
 
 ## Feito (resumo)
+- 03/12/2026: tablet novo Lenovo TB336FU configurado: Tailscale (`lenovo-idea-tab`), Mesa instalada
+  como app pelo Chrome (WebAPK, tela cheia), notificações do Chrome recusadas.
 - 27/10/2026: polimento do A/B: nome dos pads sempre embaixo e no tamanho do pad (quebra em 2 linhas
   em vez de cortar), pontinhos do "tocando agora" no topo da capa no A, painel em pé menor (27%) pra
   dar curso aos faders.

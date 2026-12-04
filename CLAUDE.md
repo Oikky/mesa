@@ -5,7 +5,7 @@ disser "continua", é dali que sai a próxima tarefa. Ao terminar algo, atualiza
 
 ## O que é
 App que roda no notebook (Windows 11) e vira um app instalado em tela cheia no tablet
-(Galaxy Tab S6 Lite, Chrome). Mixer por app e por aba do navegador, master, saídas, microfones, saída por app/aba, tela "tocando agora"
+(Lenovo TB336FU, Chrome; antes Galaxy Tab S6 Lite). Mixer por app e por aba do navegador, master, saídas, microfones, saída por app/aba, tela "tocando agora"
 com o vídeo do YouTube ao vivo, pads estilo Stream Deck e um painel por app (fila do YouTube/Spotify,
 call do Discord, volume/saída de jogos).
 
