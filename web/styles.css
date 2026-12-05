@@ -1750,6 +1750,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
     radial-gradient(circle, #10202a 0 30%, #e9e2cf 30.5% 34%, transparent 34.5%),
     linear-gradient(transparent 50%, #e9e2cf 50% 52%, var(--a2) 52% 64%, #e9e2cf 64% 66%, var(--a2) 66%),
     repeating-linear-gradient(#e9e2cf 0 3px, #d6cdb5 3px 4px); }
+/* com capa: o selo é a própria capa (sem os letreiros); sem capa fica o selo retrô */
+.clock.has-art .ck-lab { background-size: cover; background-position: center; }
+.clock.has-art .ck-lab span { display: none; }
 .ck-lab::after { content: ""; position: absolute; inset: 46%; border-radius: 50%; background: #e9e2cf; box-shadow: 0 0 0 calc(var(--D) * .004) #020304 inset; }
 .ck-lab span { position: absolute; z-index: 1; font: 700 calc(var(--D) * .028)/1 var(--sans); letter-spacing: .04em; color: #f3efe3; }
 .ck-lab .st { left: 7%; top: 54%; }

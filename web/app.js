@@ -2965,6 +2965,8 @@ function guArt() {
   if (artShown === ckArt) return;
   const url = ckArt = artShown;
   $("ck-art").style.backgroundImage = url ? `url("${url}")` : "";
+  clockEl.querySelector(".ck-lab").style.backgroundImage = url ? `url("${url}")` : ""; // selo do disco = capa
+  clockEl.classList.toggle("has-art", !!url);
   if (!url) return clockEl.style.removeProperty("--a2");
   colorOf(url).then((c) => {
     if (ckArt !== url) return;
