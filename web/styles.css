@@ -1795,3 +1795,5 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
   .clock.is-playing .ck-disc { animation-play-state: paused; }
   .clock, .ck-disc, .ck-sheen { transition: none; }
 }
+/* tecla acesa no menu ≡ (ex.: Layout do Luizin ligado): texto escuro na tecla clara */
+.device[data-layout="e"] .rail .rail-pop .dock-key[aria-pressed="true"] { color: #111; }

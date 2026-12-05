@@ -2209,7 +2209,7 @@ const brandHome = [brandEl.parentElement, brandEl.nextElementSibling];
 function placeDock() {
   if (drawerOn() && !deviceEl.dataset.deck) {
     if ($("dock-outputs").parentElement === $("rail-tabs")) return;
-    $("rail-tabs").append($("dock-outputs"), $("dock-mic"), $("dock-faders"));
+    $("rail-tabs").append($("dock-outputs"), $("dock-mic"), $("dock-faders"), $("dock-layout"));
     $("rail-sys").append(...dockOrder.filter((b) => b.id === "dock-update" || b.dataset.system));
     railEl.append(brandEl);
   } else if ($("dock-outputs").parentElement !== dockEl) {
@@ -2228,7 +2228,7 @@ function menuOpen(on) {
 }
 railMenu.addEventListener("click", () => menuOpen(railPop.hidden));
 // abas fecham o menu (a gaveta abre); as teclas do PC ficam (segurar pra confirmar)
-railPop.addEventListener("click", (e) => { if (e.target.closest("#dock-outputs, #dock-mic, #dock-faders")) menuOpen(false); });
+railPop.addEventListener("click", (e) => { if (e.target.closest("#dock-outputs, #dock-mic, #dock-faders, #dock-layout")) menuOpen(false); });
 document.addEventListener("pointerdown", (e) => {
   if (!railPop.hidden && !railPop.contains(e.target) && !railMenu.contains(e.target)) menuOpen(false);
 });
@@ -3087,6 +3087,7 @@ function setLayout(id) {
   const wide = id === "a" || (portrait.matches && (id === "o" || id === "c"));
   deviceEl.classList.toggle("lcd-wide", wide);
   store.set("mesa.layout3", id);
+  $("dock-layout").setAttribute("aria-pressed", String(id === "g"));
   // no A/B os controles moram dentro do "tocando agora"
   const tr = document.querySelector(".transport");
   if (deviceEl.dataset.layout === "e") lcd.insertBefore(tr, $("timeline"));
@@ -3124,8 +3125,7 @@ portrait.addEventListener("change", () => setLayout(layoutId));
     reset();
     setTimeout(() => { deviceEl.style.transition = ""; shade.style.transition = ""; deviceEl.style.willChange = ""; }, 460);
   };
-  const swapLayout = () => {
-    const id = { e: "b", b: "g" }[layoutId] || "e"; // A -> B -> Luizin -> A
+  const swapLayout = (id = { e: "b", b: "g" }[layoutId] || "e") => { // A -> B -> Luizin -> A
     const swap = () => {
       deviceEl.style.transition = "none";
       reset();
@@ -3139,6 +3139,8 @@ portrait.addEventListener("change", () => setLayout(layoutId));
       document.startViewTransition(swap).finished.finally(() => document.documentElement.classList.remove("vt-layout"));
     } else swap();
   };
+  // tecla "Trocar layout" (menu ≡ deitado, rodapé em pé): A <-> Luizin; fica salvo até trocar de novo
+  $("dock-layout").addEventListener("click", () => swapLayout(layoutId === "g" ? "e" : "g"));
   document.addEventListener("touchstart", (e) => {
     if (e.touches.length === 2) {
       const free = [...e.touches].every((x) => !x.target.closest?.(CONTROLS));
