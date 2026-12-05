@@ -1390,9 +1390,11 @@ function fitPads() {
   const on = deviceEl.dataset.layout === "e";
   const W = padsEl.clientWidth, H = padsEl.parentElement.clientHeight;
   const cell = (W - 16) / 3;
-  const rows = on && cell > 0 ? Math.max(3, Math.min(SLOTS / 3, Math.floor((H + 8) / (cell + 8)))) : SLOTS / 3;
+  // Luizin deitado: sempre 3×3 ocupando a altura toda (como no rascunho), o resto em outras páginas
+  const fill = !!deviceEl.dataset.gu && landscape.matches;
+  const rows = fill ? 3 : on && cell > 0 ? Math.max(3, Math.min(SLOTS / 3, Math.floor((H + 8) / (cell + 8)))) : SLOTS / 3;
   padsEl.style.setProperty("--rows", rows);
-  padsEl.style.setProperty("--cell", on ? `${Math.floor(cell)}px` : "1fr");
+  padsEl.style.setProperty("--cell", on && !fill ? `${Math.floor(cell)}px` : "1fr");
   padPer = on ? rows * 3 : SLOTS;
   const pages = Math.ceil(SLOTS / padPer);
   padPage = Math.min(padPage, pages - 1);
@@ -3083,6 +3085,7 @@ function setLayout(id) {
   if (id === "b") deviceEl.dataset.deck = "b"; else delete deviceEl.dataset.deck;
   if (id === "g") deviceEl.dataset.gu = "1"; else delete deviceEl.dataset.gu;
   setGuTab(guTab);
+  fitPads();
   // tela "larga" (numa barra) ou "estreita" (numa coluna): muda como o vídeo se arruma
   const wide = id === "a" || (portrait.matches && (id === "o" || id === "c"));
   deviceEl.classList.toggle("lcd-wide", wide);

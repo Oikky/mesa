@@ -54,6 +54,7 @@ View Transition). Tocar em MESACONTROL não faz nada.
 - **Luizin** (`?layout=g`, `data-gu` no `#device`): o A com abas Mixer/Clock em cima e trava no Main
   (`mesa.lockMain`). Clock (`#clock`): relógio Space Grotesk com o progresso da música, capa + vinil
   (selo retrô na cor da capa), faders do Main e dos apps tocando, RTA (`{"t":"rta"}` pelo WS).
+  Deitado o Mixer segue o rascunho: faders | player compacto + pads 3×3, sem barra (≡ no canto de cima).
   Dois dedos: A → B → Luizin → A. Tecla "Layout do Luizin" (menu ≡ deitado / rodapé em pé) alterna A ↔ Luizin.
   O layout fica salvo no tablet (`mesa.layout3`) até trocar.
 O, A antigo, C, D são tentativas velhas (só por `?layout=`; ver PRA-FAZER: limpar).
