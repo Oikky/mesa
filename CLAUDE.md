@@ -29,7 +29,8 @@ call do Discord, volume/saída de jogos).
   (pycaw, thread COM própria), `media.py` (winrt, controle de mídia do Windows), `routing.py`
   (saída por app, interface não documentada do EarTrumpet), `pads.py`, `icons.py` (ícone do .exe e
   `config/channels.json`: ícone/nome/escondido por canal), `video.py` (estado/fila do YouTube vindo da extensão), `tabs.py` (abas com som e volume por aba), `spotify.py`
-  (Web API, PKCE), `discord_rpc.py` (RPC local pelo pipe), `eq.py` (EQ de 10 bandas da saída pelo Equalizer APO:
+  (Web API, PKCE), `discord_rpc.py` (RPC local pelo pipe), `rta.py` (grave/médio/agudo do som do PC pro Clock, loopback WASAPI + FFT; só liga com o Clock aberto),
+  `eq.py` (EQ de 10 bandas da saída pelo Equalizer APO:
   escreve `mesa.txt` na pasta config dele; ajuste salvo em `config/eq.json`), `secrets_store.py`, `certs.py`.
 - `web/`: HTML/CSS/JS puro, sem build (`index.html`, `styles.css`, `app.js`, `sw.js`).
 - `extension/`: extensão MV3 do Edge/Chrome (lê vídeo/tempo/fila do YouTube, recebe comandos;
@@ -50,6 +51,10 @@ View Transition). Tocar em MESACONTROL não faz nada.
 - **B · Barra lateral** (`data-layout="e"` + `data-deck="b"`): teclas do rodapé numa barra à
   esquerda, barra do player do Spotify em cima (vídeo 16:9 pequeno no lugar da capa), faders e
   pads quadrados embaixo, barra das partes à direita.
+- **Luizin** (`?layout=g`, `data-gu` no `#device`): o A com abas Mixer/Clock em cima e trava no Main
+  (`mesa.lockMain`). Clock (`#clock`): relógio Space Grotesk com o progresso da música, capa + vinil
+  (selo retrô na cor da capa), faders do Main e dos apps tocando, RTA (`{"t":"rta"}` pelo WS).
+  Dois dedos: A → B → Luizin → A.
 O, A antigo, C, D são tentativas velhas (só por `?layout=`; ver PRA-FAZER: limpar).
 
 ## Design (aprovado)

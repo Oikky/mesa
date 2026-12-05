@@ -226,6 +226,33 @@
     </form>
   </dialog>
 
+  <!-- layout do Luizin: abas Mixer/Clock em cima; o Clock é o relógio com o disco tocando -->
+  <nav class="gu-tabs" id="gu-tabs" role="tablist" aria-label="Tela" hidden>
+    <button role="tab" data-gu="mixer">Mixer</button><button role="tab" data-gu="clock">Clock</button>
+  </nav>
+  <section class="clock" id="clock" aria-label="Relógio e música" hidden>
+    <div class="clk" aria-hidden="true"><span id="ck-h">00</span><span class="ck-sep"><b id="ck-bar"></b><em><span id="ck-pos">0:00</span><span id="ck-dur">0:00</span></em></span><span id="ck-m">00</span></div>
+    <div class="ck-card">
+      <div class="ck-top">
+        <div class="ck-dw">
+          <div class="ck-sleeve" id="ck-art"></div>
+          <div class="ck-disc"><div class="ck-lab"><span class="st">STEREO</span><span class="sd">LADO A</span><span class="nm" id="ck-nm"></span></div></div>
+          <div class="ck-sheen"></div>
+        </div>
+        <div class="ck-info">
+          <div class="ck-t" id="ck-title">Nada tocando</div><div class="ck-a" id="ck-artist"></div>
+          <div class="ck-ctl">
+            <button data-k="prev" aria-label="Anterior"><svg><use href="/icons/sprite.svg#i-skip-back"/></svg></button>
+            <button class="pp" data-k="play" aria-label="Tocar ou pausar"><svg><use id="ck-play" href="/icons/sprite.svg#i-play"/></svg></button>
+            <button data-k="next" aria-label="Próxima"><svg><use href="/icons/sprite.svg#i-skip-forward"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="ck-mix" id="ck-mix"></div>
+    </div>
+    <div class="ck-rta" id="ck-rta" aria-hidden="true"></div>
+  </section>
+
   <template id="strip-tpl">
     <div class="strip">
       <div class="strip-head">

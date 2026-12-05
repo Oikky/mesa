@@ -17,7 +17,7 @@ let retry = 0;
 function connect() {
   if (ws && ws.readyState <= 1) return;
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.onopen = () => { retry = 0; setLink(true); };
+  ws.onopen = () => { retry = 0; setLink(true); guRta(true); };
   ws.onclose = (e) => {
     setLink(false);
     if (e.code === 4401) return askPair();  // notebook não conhece este tablet
@@ -46,6 +46,7 @@ function connect() {
       if (changed && slots.has("spotify")) send({ t: "panel", app: "spotify" });
     }
     else if (msg.t === "toast") toast(msg.d);
+    else if (msg.t === "rta") rtaLevels(msg.d);
   };
 }
 
@@ -160,6 +161,7 @@ function makeStrip(data, kind) {
   });
   s.chip.addEventListener("click", (e) => chipAction(s, e.currentTarget));
   s.iconBtn.addEventListener("click", () => openIconPop(s));
+  if (kind === "master") addLock(s);
   bindFader(s);
   bindHold(s);
   // entrou: a animação de chegada não repete quando o canal muda de lugar (mover no DOM reinicia animação)
@@ -673,9 +675,10 @@ function bindFader(s) {
     if (wait <= 0) flush();
     else if (!timer) timer = setTimeout(flush, wait);
   };
+  s.queue = queue; // os faders do Clock mandam pelo mesmo caminho
 
   s.track.addEventListener("pointerdown", (e) => {
-    if (s.kind === "ghost" || !onCap(e.clientY)) return;
+    if (s.kind === "ghost" || isLocked(s) || !onCap(e.clientY)) return;
     s.track.setPointerCapture(e.pointerId);
     s.dragging = true;
     s.el.classList.add("is-dragging");
@@ -1008,6 +1011,7 @@ function renderMedia(d) {
 
   if (d.art !== prevArt) paintArt();
   updateVideo();
+  guMedia();
   autoPanel();
   if (slots.has("spotify") && d.title !== prevTitle) send({ t: "panel", app: "spotify" });
 }
@@ -1020,6 +1024,7 @@ function paintArt() {
   artShown = url;
   const art = $("art");
   ambient(url);
+  guArt();
   if (!url) { art.style.backgroundImage = ""; return; }
   const img = new Image();
   img.onload = () => { if (artShown === url) art.style.backgroundImage = `url("${url}")`; };
@@ -2879,9 +2884,186 @@ keepAwake();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
+// ------------------------------------------------------------ layout do Luizin: abas Mixer / Clock
+// Mixer = layout A com trava no fader do Main. Clock = relógio grande com a música: capa e vinil
+// (sai da capa e gira enquanto toca), faders do Main e dos apps tocando e o RTA do som do PC.
+const clockEl = $("clock");
+const guTabs = $("gu-tabs");
+let guTab = store.get("mesa.gu") === "clock" ? "clock" : "mixer";
+let ckRaf = 0;
+
+function setGuTab(tab) {
+  guTab = tab;
+  store.set("mesa.gu", tab);
+  const gu = !!deviceEl.dataset.gu;
+  guTabs.hidden = !gu;
+  clockEl.hidden = !(gu && tab === "clock");
+  guTabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gu === tab)));
+  guRta();
+  if (!clockEl.hidden) {
+    guClock();
+    guMedia();
+    ckSig = null;
+    if (!ckRaf) ckRaf = requestAnimationFrame(ckLoop);
+  }
+}
+guTabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setGuTab(b.dataset.gu)));
+
+// trava do Main (só vale no layout do Luizin, onde a tecla aparece)
+const isLocked = (s) => !!s.locked && !!deviceEl.dataset.gu;
+function addLock(s) {
+  const foot = document.createElement("div");
+  foot.className = "strip-foot";
+  s.muteBtn.replaceWith(foot);
+  s.lockBtn = document.createElement("button");
+  s.lockBtn.className = "key lock-key";
+  s.lockBtn.innerHTML = icon("lock");
+  s.lockBtn.setAttribute("aria-label", "Travar o fader do Main");
+  foot.append(s.muteBtn, s.lockBtn);
+  const set = (on) => {
+    s.locked = on;
+    s.lockBtn.setAttribute("aria-pressed", String(on));
+    s.el.classList.toggle("is-locked", on);
+  };
+  s.lockBtn.addEventListener("click", () => { set(!s.locked); store.set("mesa.lockMain", s.locked ? "1" : ""); });
+  set(store.get("mesa.lockMain") === "1");
+}
+
+// RTA: o notebook só captura o som enquanto algum tablet está olhando o Clock
+let rtaSent = null;
+function guRta(force) {
+  const on = !clockEl.hidden && !document.hidden;
+  if (on !== rtaSent || force) { rtaSent = on; send({ t: "rta", on }); }
+}
+document.addEventListener("visibilitychange", () => guRta());
+
+function guClock() {
+  const d = new Date();
+  $("ck-h").textContent = String(d.getHours()).padStart(2, "0");
+  $("ck-m").textContent = String(d.getMinutes()).padStart(2, "0");
+}
+setInterval(() => { if (!clockEl.hidden) guClock(); }, 5000);
+
+function guMedia() {
+  if (clockEl.hidden) return;
+  $("ck-title").textContent = $("title").textContent;
+  $("ck-artist").textContent = media.active ? media.artist || "" : "";
+  $("ck-nm").textContent = media.active ? media.title || "" : "";
+  clockEl.classList.toggle("is-playing", !!(media.active && media.playing));
+  $("ck-play").setAttribute("href", `${SPRITE}#i-${media.playing ? "pause" : "play"}`);
+  for (const b of clockEl.querySelectorAll(".ck-ctl button")) b.disabled = $(b.dataset.k).disabled;
+  $("ck-dur").textContent = fmt(media.duration || 0);
+  guArt();
+}
+clockEl.querySelectorAll(".ck-ctl button").forEach((b) => b.addEventListener("click", () => $(b.dataset.k).click()));
+
+// capa na luva do disco; a cor dela pinta relógio, selo e brilho
+let ckArt;
+function guArt() {
+  if (artShown === ckArt) return;
+  const url = ckArt = artShown;
+  $("ck-art").style.backgroundImage = url ? `url("${url}")` : "";
+  if (!url) return clockEl.style.removeProperty("--a2");
+  colorOf(url).then((c) => {
+    if (ckArt !== url) return;
+    if (c) clockEl.style.setProperty("--a2", `rgb(${c.join(" ")})`);
+    else clockEl.style.removeProperty("--a2");
+  });
+}
+
+// faders do Clock: o Main e os apps/abas que estão tocando agora (mesmo estado dos faders do Mixer)
+let ckSig = null, ckCh = [];
+function ckFader(s) {
+  const el = document.createElement("div");
+  el.className = "ck-ch";
+  el.innerHTML = '<b></b><div class="ck-tr" role="slider" aria-valuemin="0" aria-valuemax="100"><i></i></div><span></span>';
+  const name = s.name.textContent;
+  el.querySelector("span").textContent = name;
+  const tr = el.querySelector(".ck-tr");
+  tr.setAttribute("aria-label", `Volume ${name}`);
+  const c = { s, el, tr, val: el.querySelector("b"), v: -1, m: null, dragging: false };
+  let y0 = 0, v0 = 0;
+  tr.addEventListener("pointerdown", (e) => {
+    if (isLocked(s) || !s.queue) return;
+    tr.setPointerCapture(e.pointerId);
+    c.dragging = s.dragging = true;
+    y0 = e.clientY;
+    v0 = s.v;
+  });
+  tr.addEventListener("pointermove", (e) => {
+    if (!c.dragging) return;
+    s.v = Math.min(1, Math.max(0, v0 + (y0 - e.clientY) / (tr.clientHeight || 1)));
+    paintStrip(s);
+    s.queue(s.v);
+  });
+  const end = () => {
+    if (!c.dragging) return;
+    c.dragging = s.dragging = false;
+    s.holdUntil = performance.now() + 600;
+    paintStrip(s);
+  };
+  tr.addEventListener("pointerup", end);
+  tr.addEventListener("pointercancel", end);
+  return c;
+}
+function guMix() {
+  const list = [...strips.values()].filter((s) => s.kind === "master" || ((s.kind === "app" || s.kind === "tab") && s.live));
+  list.sort((a, b) => (a.kind === "master") - (b.kind === "master")); // Main por último, como no Mixer
+  const sig = list.map((s) => `${s.id}:${s.name.textContent}`).join("|");
+  if (sig !== ckSig && !ckCh.some((c) => c.dragging)) {
+    ckSig = sig;
+    ckCh = list.map(ckFader);
+    $("ck-mix").replaceChildren(...ckCh.map((c) => c.el));
+  }
+  for (const c of ckCh) {
+    const s = c.s;
+    if (c.v !== s.v) {
+      c.v = s.v;
+      c.el.style.setProperty("--v", s.v);
+      c.val.textContent = Math.round(s.v * 100);
+      c.tr.setAttribute("aria-valuenow", Math.round(s.v * 100));
+    }
+    if (c.m !== s.mute) { c.m = s.mute; c.el.classList.toggle("is-muted", s.mute); }
+    c.el.classList.toggle("is-locked", isLocked(s));
+  }
+}
+
+// RTA: 3 colunas (grave, médio, agudo); sobe na hora, desce suave e o pico segura um pouco
+const RTA_SEGS = 26;
+const rtaCols = [0, 1, 2].map(() => {
+  const col = document.createElement("div");
+  col.className = "ck-col";
+  const segs = Array.from({ length: RTA_SEGS }, () => col.appendChild(document.createElement("i")));
+  $("ck-rta").append(col);
+  return { t: 0, l: 0, p: 0, pAt: 0, segs, on: -1, pk: -1 };
+});
+function rtaLevels(d) { d.forEach((v, i) => { if (rtaCols[i]) rtaCols[i].t = v; }); }
+
+let ckLast = 0;
+function ckLoop(now) {
+  if (clockEl.hidden) { ckRaf = 0; return; }
+  const dt = Math.min(0.1, (now - (ckLast || now)) / 1000);
+  ckLast = now;
+  const pos = currentPos();
+  $("ck-bar").style.setProperty("--p", media.duration ? Math.min(1, pos / media.duration).toFixed(4) : 0);
+  const t = fmt(pos);
+  if ($("ck-pos").textContent !== t) $("ck-pos").textContent = t;
+  guMix();
+  for (const c of rtaCols) {
+    c.l = c.t > c.l ? c.t : Math.max(c.t, c.l - dt * 1.6);
+    if (c.l >= c.p) { c.p = c.l; c.pAt = now; } else if (now - c.pAt > 700) c.p = Math.max(c.l, c.p - dt * 0.6);
+    const on = Math.round(c.l * RTA_SEGS), pk = Math.min(RTA_SEGS - 1, Math.round(c.p * RTA_SEGS));
+    if (on === c.on && pk === c.pk) continue;
+    c.on = on;
+    c.pk = pk;
+    c.segs.forEach((seg, i) => { seg.classList.toggle("on", i < on); seg.classList.toggle("pk", pk > 0 && i === pk && i >= on); });
+  }
+  ckRaf = requestAnimationFrame(ckLoop);
+}
+
 // ------------------------------------------------------------ layouts
-// E e B são o mesmo aparelho (B = E com trilho à esquerda, data-deck="b"); dois dedos (arrastar pra cima ou dois toques)
-// alternam entre os dois. O, A, C, D são tentativas antigas (só pelo ?layout= no endereço).
+// E e B são o mesmo aparelho (B = E com trilho à esquerda, data-deck="b"; Luizin = E com abas Mixer/Clock,
+// data-gu); dois dedos (arrastar pra cima ou dois toques) passam de um pro outro. O, A, C, D são tentativas antigas (só pelo ?layout= no endereço).
 const LAYOUTS = [
   ["o", "Original"],
   ["a", "A · Barra no topo"],
@@ -2889,6 +3071,7 @@ const LAYOUTS = [
   ["c", "C · Master à direita"],
   ["d", "D · Palco central"],
   ["e", "A · Painel"],
+  ["g", "Luizin · Mixer e Clock"],
 ];
 const portrait = matchMedia("(orientation: portrait)");
 let layoutId = "e";
@@ -2896,8 +3079,10 @@ let layoutId = "e";
 function setLayout(id) {
   if (!LAYOUTS.some(([k]) => k === id)) id = "e";
   layoutId = id;
-  deviceEl.dataset.layout = id === "b" ? "e" : id;
+  deviceEl.dataset.layout = id === "b" || id === "g" ? "e" : id;
   if (id === "b") deviceEl.dataset.deck = "b"; else delete deviceEl.dataset.deck;
+  if (id === "g") deviceEl.dataset.gu = "1"; else delete deviceEl.dataset.gu;
+  setGuTab(guTab);
   // tela "larga" (numa barra) ou "estreita" (numa coluna): muda como o vídeo se arruma
   const wide = id === "a" || (portrait.matches && (id === "o" || id === "c"));
   deviceEl.classList.toggle("lcd-wide", wide);
@@ -2940,13 +3125,13 @@ portrait.addEventListener("change", () => setLayout(layoutId));
     setTimeout(() => { deviceEl.style.transition = ""; shade.style.transition = ""; deviceEl.style.willChange = ""; }, 460);
   };
   const swapLayout = () => {
-    const id = layoutId === "b" ? "e" : "b";
+    const id = { e: "b", b: "g" }[layoutId] || "e"; // A -> B -> Luizin -> A
     const swap = () => {
       deviceEl.style.transition = "none";
       reset();
       deviceEl.style.willChange = "";
       setLayout(id);
-      toast(id === "b" ? "Layout\nB" : "Layout\nA");
+      toast({ b: "Layout\nB", g: "Layout\nLuizin" }[id] || "Layout\nA");
     };
     if (document.startViewTransition && !calm.matches) {
       cancelAnimationFrame(raf); raf = 0;

@@ -29,6 +29,13 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
   Spotify dele levou 429 e o Spotify mandou esperar 1 h (versão antiga perguntava demais; já corrigido).
 - [ ] Confirmar com ele depois da 1 h: fila do Spotify e do YouTube aparecendo no Opera. Se não,
       pedir o texto de http://127.0.0.1:8070/diag do PC dele.
+- [x] 05/12/2026: ele só conseguia "atalho" (abria pelo IP). Popup de instalar (commit 320eb3a) levou
+      pro endereço do Tailscale (`pcluizin-1…ts.net:10443`) e instalou. Se "não abrir": o app do
+      Tailscale do tablet dele desliga sozinho.
+- [x] 05/12/2026: **layout do Luizin** (`?layout=g`, ou dois dedos: A → B → Luizin): abas Mixer/Clock,
+      trava no fader do Main, Clock = relógio + capa com vinil (selo retrô) + faders do Main e dos apps
+      tocando + RTA de verdade (`server/rta.py`, numpy + soundcard: o Atualizar.bat instala).
+- [ ] Conferir o RTA com música tocando (faixa -50..-6 dBFS em `rta.py`; ajustar se ficar baixo/estourado).
 - [ ] Se o Spotify der 403 "conta não liberada": ele está usando o Client ID de outra pessoa → criar
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 

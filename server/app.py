@@ -48,6 +48,7 @@ from eq import Equalizer  # noqa: E402
 from spotify import Spotify, SpotifyError  # noqa: E402
 from tabs import Tabs  # noqa: E402
 import suggest  # noqa: E402
+from rta import Rta  # noqa: E402
 import tailscale  # noqa: E402
 import updates  # noqa: E402
 from video import Video  # noqa: E402
@@ -76,6 +77,7 @@ def from_thread(kind):
 
 mixer = Mixer(on_state=from_thread("mix"), on_meters=from_thread("lvl"))
 equalizer = Equalizer()
+rta = Rta(on_levels=from_thread("rta"))  # grave/médio/agudo pro Clock
 media = Media(on_change=lambda s: loop and asyncio.ensure_future(broadcast({"t": "media", "d": s})))
 video = Video()
 tabs = Tabs()
@@ -355,6 +357,8 @@ async def ws_endpoint(ws: WebSocket):
             t = msg.get("t")
             if t == "vol":
                 mixer.set_volume(msg["id"], msg["v"])
+            elif t == "rta":  # o tablet abriu/fechou o Clock
+                rta.want(ws, bool(msg.get("on")))
             elif t == "bal":
                 mixer.set_balance(msg["id"], msg["b"])
             elif t == "eq":
@@ -466,6 +470,7 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         clients.discard(ws)
+        rta.want(ws, False)
 
 
 @app.get("/mcicon/{inst}/{world}")
