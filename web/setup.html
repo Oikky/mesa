@@ -36,6 +36,9 @@
     a.btn:active, button.btn:active { transform: translateY(1px); }
     a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
     code.pair { grid-column: 2; justify-self: start; margin-top: 14px; padding: 12px 18px; border-radius: 6px; background: #08090a; font-size: 28px; letter-spacing: .12em; box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px rgba(0,0,0,.8); }
+    .ts { background: linear-gradient(180deg, #24262a, #1b1c1f); border-radius: 10px; padding: 22px; margin-bottom: 26px; display: grid; box-shadow: inset 0 0 0 1px var(--edge); }
+    .ts p, .ts .btn { grid-column: 1; }
+    .alt { color: var(--ink-2); margin-bottom: 14px; }
     .note { margin-top: 28px; color: var(--ink-2); font-size: 15px; }
   </style>
 </head>
@@ -43,6 +46,7 @@
   <main>
     <h1>MESA</h1>
     <p class="lead">Quatro passos no tablet, feitos uma vez só. Depois disso a Mesa abre pelo ícone na tela inicial, em tela cheia, sem barra de endereço.</p>
+    {{TS}}
     <ol>
       <li>
         <span class="n">1</span>

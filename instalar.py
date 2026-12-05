@@ -8,21 +8,20 @@ preenchido fica (Enter mantém).
   instalar.py --chaves     só trocar as chaves do Spotify/Discord
   instalar.py --tailscale  só (re)configurar o acesso pelo Tailscale
 """
-import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
 import venv
 from pathlib import Path
 
+from server import tailscale as ts  # só biblioteca padrão: funciona antes do .venv
+
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
 PY = VENV / "Scripts" / "python.exe"
 PYW = VENV / "Scripts" / "pythonw.exe"
 ENV = ROOT / ".env"
-TS_PORT = 10443  # porta do Tailscale que aponta pra Mesa (https://<pc>.<tailnet>.ts.net:10443)
 
 os.system("")  # liga as cores ANSI no console do Windows
 B, D, G, Y, R, X = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[31m", "\033[0m"
@@ -153,36 +152,17 @@ def start_now():
 
 
 # ------------------------------------------------------------------ Tailscale
-def ts_exe():
-    exe = shutil.which("tailscale")
-    if exe:
-        return exe
-    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")):
-        p = Path(base) / "Tailscale" / "tailscale.exe"
-        if base and p.exists():
-            return str(p)
-    return None
-
-
-def ts_json(exe, *args):
-    r = subprocess.run([exe, *args, "--json"], capture_output=True, text=True, encoding="utf-8")
-    try:
-        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}
-    except ValueError:
-        return {}
-
-
 def tailscale():
     """Publica a Mesa só pros aparelhos da sua rede Tailscale, com HTTPS de verdade (sem certificado
     pra instalar no tablet): https://<este-pc>.<sua-tailnet>.ts.net:10443"""
     title("Tailscale (acesso de qualquer lugar, só pros seus aparelhos)")
-    exe = ts_exe()
+    exe = ts.exe()
     if not exe:
         warn("Tailscale não está instalado neste PC.")
         print(f"  Instale em {B}https://tailscale.com/download/windows{X}, entre na sua conta e rode {B}Instalar.bat --tailscale{X}.")
         return None
     while True:
-        st = ts_json(exe, "status")
+        st = ts.run_json(exe, "status")
         if st.get("BackendState") != "Running":
             warn("O Tailscale não está conectado. Abra o Tailscale (ícone perto do relógio) e entre na sua conta.")
         elif not st.get("CertDomains"):
@@ -194,15 +174,14 @@ def tailscale():
             print(f"  Sem problema: depois rode {B}Instalar.bat --tailscale{X}.")
             return None
     host = st["Self"]["DNSName"].rstrip(".")
-    url = f"https://{host}:{TS_PORT}"
+    url = f"https://{host}:{ts.PORT}"
     # não passa por cima se a porta já serve outra coisa
-    web = (ts_json(exe, "serve", "status").get("Web") or {}).get(f"{host}:{TS_PORT}") or {}
-    proxy = ((web.get("Handlers") or {}).get("/") or {}).get("Proxy", "")
-    if proxy and "localhost:8443" not in proxy and "127.0.0.1:8443" not in proxy:
-        warn(f"A porta {TS_PORT} do Tailscale já aponta pra outra coisa ({proxy}); deixei como está.")
+    proxy = ts.proxy(exe, host)
+    if proxy and not ts.points_to_mesa(proxy):
+        warn(f"A porta {ts.PORT} do Tailscale já aponta pra outra coisa ({proxy}); deixei como está.")
         return None
     if not proxy:
-        r = subprocess.run([exe, "serve", "--bg", f"--https={TS_PORT}", "https+insecure://localhost:8443"],
+        r = subprocess.run([exe, "serve", "--bg", f"--https={ts.PORT}", "https+insecure://localhost:8443"],
                            capture_output=True, text=True, encoding="utf-8")
         if r.returncode:
             warn("Não deu pra configurar o Tailscale:")

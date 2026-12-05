@@ -48,6 +48,7 @@ from eq import Equalizer  # noqa: E402
 from spotify import Spotify, SpotifyError  # noqa: E402
 from tabs import Tabs  # noqa: E402
 import suggest  # noqa: E402
+import tailscale  # noqa: E402
 import updates  # noqa: E402
 from video import Video  # noqa: E402
 
@@ -81,7 +82,7 @@ tabs = Tabs()
 discord = Discord(on_change=from_thread("discord"))
 spotify = Spotify()
 spnow = {"playing": False, "title": ""}  # Spotify tocando (pela conta, vale pro Spotify Web também)
-upd = {"behind": 0, "ext": updates.extension_changed()}  # versão nova no git / extensão mudou
+upd = {"behind": 0, "ext": updates.extension_changed(), "ts": None}  # versão nova no git / extensão mudou / endereço do Tailscale
 ext_clients: set[WebSocket] = set()  # extensão do navegador (canal de volta pro YouTube)
 
 
@@ -608,6 +609,16 @@ setup = FastAPI()
 async def setup_page(req: Request):
     html = (WEB / "setup.html").read_text(encoding="utf-8")
     ip = (lan_ips() or ["127.0.0.1"])[0]
+    upd["ts"] = await asyncio.to_thread(tailscale.url)
+    if upd["ts"]:
+        ts = ("<div class='ts'><h2>Pelo Tailscale (recomendado)</h2>"
+              "<p>Com o app do Tailscale no tablet, logado na mesma conta, abra no Chrome:</p>"
+              f"<p><code>{upd['ts']}</code></p>"
+              "<p>Menu ⋮ › “Instalar app”. Não precisa de certificado e funciona em qualquer rede.</p>"
+              f"<a class='btn' href=\"{upd['ts']}\">Abrir pelo Tailscale</a></div>"
+              "<p class='alt'>Sem Tailscale, no mesmo Wi-Fi (o Chrome pode criar só um atalho, com barra de endereço):</p>")
+    else:
+        ts = ""
     # o código (e a chave de ligar/desligar) só aparecem no próprio notebook
     if not local_only(req):
         pair = "<p class='path'>Abra esta página no próprio notebook pra ver ou mudar.</p>"
@@ -617,7 +628,7 @@ async def setup_page(req: Request):
     else:
         pair = ("<p>Desligado: qualquer aparelho que alcance o notebook controla a Mesa.</p>"
                 "<form method='post' action='/pairing'><button class='btn' name='on' value='1'>Ligar código</button></form>")
-    return HTMLResponse(html.replace("{{APP_URL}}", f"https://{ip}:{HTTPS_PORT}/").replace("{{PAIR}}", pair))
+    return HTMLResponse(html.replace("{{APP_URL}}", f"https://{ip}:{HTTPS_PORT}/").replace("{{PAIR}}", pair).replace("{{TS}}", ts))
 
 
 @setup.post("/pairing")
@@ -766,6 +777,7 @@ async def main():
             lp.default_exception_handler(ctx)
     asyncio.get_running_loop().set_exception_handler(quiet)
     crt, key = ensure_certs()
+    upd["ts"] = await asyncio.to_thread(tailscale.url)
     https = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=HTTPS_PORT,
                                           ssl_certfile=crt, ssl_keyfile=key,
                                           log_level="warning", ws_ping_interval=10))
@@ -775,6 +787,8 @@ async def main():
     for ip in lan_ips():
         print(f"    app:          https://{ip}:{HTTPS_PORT}/")
         print(f"    configurar:   http://{ip}:{HTTP_PORT}/")
+    if upd["ts"]:
+        print(f"    tailscale:    {upd['ts']}  (instalar como app no tablet por aqui)")
     print("  Ctrl+C pra parar.\n")
     await asyncio.gather(https.serve(), http.serve())
 

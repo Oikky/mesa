@@ -1645,3 +1645,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 
 /* atributo hidden sempre vence (as teclas têm display próprio) */
 [hidden] { display: none !important; }
+
+/* popup de instalar (aberta como site) */
+.sheet-small { width: min(420px, calc(100vw - 32px)); }
+.install-text { margin: 0; font: 400 15px/1.5 var(--sans); color: var(--ink-2); }

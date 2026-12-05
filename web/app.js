@@ -2798,7 +2798,39 @@ function renderUpd(d) {
   b.title = d?.behind ? `${d.behind} novidade${d.behind > 1 ? "s" : ""} pra baixar` : "";
   if (d?.behind && !updSeen) { updSeen = true; toast("Tem versão nova\nda Mesa"); }
   if (d?.ext) toast("A extensão mudou:\nrecarregue no navegador");
+  tsUrl = d?.ts || null;
+  offerInstall();
 }
+
+// ------------------------------------------------------------ instalar como app
+// Aberta como site (aba do navegador) sem o app instalado: popup toda vez que abre. Se o Chrome
+// oferece instalar (beforeinstallprompt), o botão instala. Pelo IP (certificado da Mesa) o Chrome só
+// cria atalho, então, com o Tailscale configurado, o botão leva pro endereço dele.
+let installEvt = null, tsUrl = null, installShown = false;  // uma vez por abertura (não a cada reconexão)
+const asSite = matchMedia("(display-mode: browser)").matches;
+const onNotebook = ["localhost", "127.0.0.1"].includes(location.hostname);
+function offerInstall() {
+  const dlg = $("install");
+  if (!asSite || onNotebook || installShown || $("pair").open) return;
+  const viaIp = tsUrl && new URL(tsUrl).host !== location.host;
+  if (!viaIp && !installEvt) return;  // sem evento = já instalado (ou o navegador não instala)
+  $("install-text").textContent = viaIp
+    ? "Aberta por este endereço, o Chrome só cria um atalho. Pelo Tailscale ela instala como app, em tela cheia e sem barra de endereço."
+    : "A Mesa está aberta como site. Instalada, ela abre pelo ícone em tela cheia, sem barra de endereço.";
+  $("install-go").textContent = viaIp ? "Abrir pelo Tailscale" : "Instalar";
+  dlg.dataset.via = viaIp ? "ts" : "prompt";
+  installShown = true;
+  dlg.showModal();
+}
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; offerInstall(); });
+addEventListener("appinstalled", () => { installEvt = null; $("install").close(); });
+$("install-go").addEventListener("click", async () => {
+  const dlg = $("install");
+  if (dlg.dataset.via === "ts") { location.href = tsUrl; return; }
+  dlg.close();
+  installEvt?.prompt();
+  installEvt = null;  // o Chrome só deixa usar uma vez
+});
 $("dock-update").addEventListener("click", () => {
   send({ t: "update" });
   $("dock-update").classList.add("is-busy");

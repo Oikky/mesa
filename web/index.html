@@ -249,6 +249,18 @@
     </div>
   </template>
 
+  <!-- aberta como site (sem o app instalado): oferece instalar; pelo IP, manda pro Tailscale -->
+  <dialog class="sheet sheet-small" id="install">
+    <form method="dialog">
+      <header class="sheet-head">
+        <span class="silk">Instalar a Mesa</span>
+        <button class="key key-small" value="cancel" aria-label="Fechar"><svg><use href="/icons/sprite.svg#i-x"/></svg></button>
+      </header>
+      <p class="install-text" id="install-text"></p>
+      <footer class="sheet-foot"><button class="key" value="cancel">Agora não</button><button class="key key-lit" type="button" id="install-go">Instalar</button></footer>
+    </form>
+  </dialog>
+
   <script src="/app.js"></script>
 </body>
 </html>
