@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mesa · rascunhos do widget (Junção)</title>
+<title>Mesa · widget final</title>
 <style>
 @font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
@@ -19,9 +19,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 svg { width: 1em; height: 1em; fill: currentColor; }
 
 /* troca de rascunho */
-.pick { position: fixed; left: 50%; top: 12px; translate: -50% 0; display: flex; gap: 4px; z-index: 9; padding: 4px; border-radius: 99px; background: rgba(255,255,255,.07); }
-.pick button { font: 600 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a8a87; padding: 8px 13px; border-radius: 99px; }
-.pick button[aria-pressed="true"] { color: #08080a; background: #ededea; }
 .note { position: fixed; left: 50%; bottom: 10px; translate: -50% 0; font: 500 12px var(--mono); color: #8a8a87; letter-spacing: .04em; }
 
 /* a tela inicial do tablet (1280×800 = metade dos 2560×1600) */
@@ -32,7 +29,7 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .dock i { width: 56px; height: 56px; border-radius: 15px; background: #e8e8ea; opacity: .9; }
 .dock i:nth-child(3) { background: #111; box-shadow: inset 0 0 0 1px #333; }
 .screen { position: absolute; inset: 0; display: none; padding: 48px 56px; }
-body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4 { display: block; }
+#v1 { display: block; }
 
 /* ===== peças do Clock (mesma linguagem do layout do Luizin) ===== */
 .w { --a1: color-mix(in srgb, var(--a2) 55%, #fff); --a3: color-mix(in srgb, var(--a2) 30%, #000);
@@ -99,7 +96,7 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
 .a { font-size: 15px; }
 .ctl svg { width: 20px; height: 20px; }
 
-/* ===== A · Coluna: tag, título, artista e os controles num bloco só, alinhado à esquerda ===== */
+/* ===== final: coluna com tag, música, artista e controles sem fundo, alinhados à esquerda ===== */
 #v1 .info { display: flex; flex-direction: column; gap: 6px; }
 #v1 .side { display: flex; flex-direction: column; gap: 6px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.07); padding: 6px 0 6px 34px; }
 #v1 .t { font-size: 30px; line-height: 1.1; margin-top: 4px; }
@@ -107,34 +104,6 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
 #v1 .ctl .pp { width: 58px; height: 58px; }
 #v1 .ctl .pp svg { width: 22px; height: 22px; }
 
-/* ===== B · Teclas: título em cima, embaixo 3 teclas de borracha largas (a de tocar acesa) ===== */
-#v2 .side { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 28px 0; }
-#v2 .t { font-size: 28px; -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
-#v2 .info { display: flex; flex-direction: column; gap: 6px; }
-#v2 .ctl { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; }
-#v2 .ctl button, #v2 .ctl .pp { width: auto; height: 64px; border-radius: 14px; color: #c4c7cb;
-  background: linear-gradient(180deg, #1b1e22, #121417); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 0 #050607, 0 6px 14px rgba(0,0,0,.5); }
-#v2 .ctl .pp { color: #0a0d10; background: linear-gradient(180deg, #f1f2f3, #bfc2c6); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #6d7075, 0 0 22px rgba(255,255,255,.18); }
-#v2 .ctl .pp svg { width: 24px; height: 24px; }
-
-/* ===== C · Título grande + transporte vertical na borda direita ===== */
-#v3 .side { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 28px; }
-#v3 .info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-#v3 .src { order: 3; margin-top: 6px; }
-#v3 .t { font-size: 36px; line-height: 1.05; letter-spacing: -.01em; }
-#v3 .a { font-size: 17px; }
-#v3 .ctl { flex-direction: column; gap: 4px; padding-left: 26px; border-left: 1px solid rgba(255,255,255,.08); }
-#v3 .ctl .pp { width: 64px; height: 64px; margin: 6px 0; }
-#v3 .ctl .pp svg { width: 24px; height: 24px; }
-/* ===== A+B · visual da Coluna, teclas de borracha do B no lugar dos botões ===== */
-#v4 .info { display: flex; flex-direction: column; gap: 6px; }
-#v4 .side { display: flex; flex-direction: column; border-left: 1px solid rgba(255,255,255,.07); padding: 6px 0 6px 34px; }
-#v4 .t { font-size: 30px; line-height: 1.1; margin-top: 4px; }
-#v4 .ctl { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; margin-top: 22px; }
-#v4 .ctl button, #v4 .ctl .pp { width: auto; height: 58px; border-radius: 14px; color: #c4c7cb;
-  background: linear-gradient(180deg, #1b1e22, #121417); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 0 #050607, 0 6px 14px rgba(0,0,0,.5); }
-#v4 .ctl .pp { color: #0a0d10; background: linear-gradient(180deg, #f1f2f3, #bfc2c6); box-shadow: inset 0 1px 0 #fff, 0 2px 0 #6d7075, 0 0 22px rgba(255,255,255,.18); }
-#v4 .ctl .pp svg { width: 24px; height: 24px; }
 </style>
 </head>
 <body data-v="1">
@@ -145,9 +114,6 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
   <symbol id="next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6v12h2V6z"/></symbol>
 </svg>
 
-<nav class="pick" aria-label="Rascunhos">
-  <button data-v="1">A · Coluna</button><button data-v="2">B · Teclas</button><button data-v="3">C · Transporte vertical</button><button data-v="4">A+B</button>
-</nav>
 
 <div class="tab" id="tab">
   <section class="screen" id="v1"><div class="w">
@@ -159,39 +125,11 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
     </div>
   </div></section>
 
-  <section class="screen" id="v2"><div class="w">
-    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
-    <div class="side">
-      <div class="info"><div class="src"></div><div class="t"></div><div class="a"></div></div>
-      <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
-    </div>
-  </div></section>
-
-  <section class="screen" id="v3"><div class="w">
-    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
-    <div class="side">
-      <div class="info"><div class="src"></div><div class="t"></div><div class="a"></div></div>
-      <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
-    </div>
-  </div></section>
-  <section class="screen" id="v4"><div class="w">
-    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
-    <div class="side">
-      <div class="info"><div class="src"></div><div class="t"></div><div class="a"></div></div>
-      <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
-    </div>
-  </div></section>
 </div>
 <p class="note">rascunho · fundo = print atual do tablet · música e hora ao vivo da Mesa (/widget) · no Android vira imagem desenhada pelo app</p>
 
 <script>
 const $$ = (s) => document.querySelectorAll(s);
-const pick = (v) => { document.body.dataset.v = v; $$(".pick button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); };
-$$(".pick button").forEach((b) => b.onclick = () => pick(b.dataset.v));
-pick(new URLSearchParams(location.search).get("v") || "1");
 const fit = () => document.getElementById("tab").style.setProperty("--fit", Math.min(1, (innerWidth - 40) / 1280, (innerHeight - 110) / 800));
 addEventListener("resize", fit); fit();
 

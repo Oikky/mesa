@@ -48,6 +48,7 @@ class Media:
         self.art = {}          # hash -> (bytes, content-type)
         self._art_key = None   # (título, artista) da última capa lida
         self._art_id = None
+        self._art_try = 0.0    # última tentativa de ler a capa
         self._sent_at = 0.0
         self.manager = None
         self.shown = None      # app que o tablet mostra (id do controle de mídia do Windows)
@@ -116,8 +117,10 @@ class Media:
             info = s.get_playback_info()
             tl = s.get_timeline_properties()
             key = (props.title, props.artist)
-            if key != self._art_key:
-                self._art_key = key
+            # o YouTube às vezes ainda não tem a miniatura quando a música troca: sem capa, tenta de novo a cada 2 s
+            now = time.monotonic()
+            if key != self._art_key or (self._art_id is None and now - self._art_try >= 2):
+                self._art_key, self._art_try = key, now
                 self._art_id = await self._read_art(props.thumbnail)
             pos = seconds(tl.position)
             # a posição só atualiza quando o app avisa; corrige pelo tempo decorrido
