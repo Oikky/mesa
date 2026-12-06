@@ -33,7 +33,7 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .dock i { width: 56px; height: 56px; border-radius: 15px; background: #e8e8ea; opacity: .9; }
 .dock i:nth-child(3) { background: #111; box-shadow: inset 0 0 0 1px #333; }
 .screen { position: absolute; inset: 0; display: none; padding: 48px 56px; }
-body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4, body[data-v="5"] #v5 { display: block; }
+body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4, body[data-v="5"] #v5, body[data-v="6"] #v6 { display: block; }
 
 /* ===== peças do Clock (mesma linguagem do layout do Luizin) ===== */
 .w { --a1: color-mix(in srgb, var(--a2) 55%, #fff); --a3: color-mix(in srgb, var(--a2) 30%, #000);
@@ -131,6 +131,17 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
 #v5 .row2 { margin-top: auto; display: flex; gap: 22px; align-items: center; }
 #v5 .dw { --D: 132px; }
 #v5 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* ===== 6 · Junção: tamanho do 3 (6×2), visual do 4, lógica do 2 (capa+vinil manda, disco sai tocando) ===== */
+#v6 .w { left: 56px; top: 48px; width: 1168px; height: 300px; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 46px; padding: 26px 34px 26px 26px; }
+#v6 .dw { --D: 248px; }
+#v6 .stk { --fs: 112px; display: flex; flex-direction: column; }
+#v6 .stk .bar { margin: 12px 4px 0; }
+#v6 .stk .times { margin: 6px 4px 12px; }
+#v6 .side { align-self: stretch; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; }
+#v6 .ctl { align-self: flex-end; gap: 6px; }
+#v6 .ctl .pp { width: 56px; height: 56px; font-size: 20px; }
+#v6 .foot { display: flex; flex-direction: column; gap: 6px; }
+#v6 .t { font-size: 24px; }
 </style>
 </head>
 <body data-v="1">
@@ -142,7 +153,7 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
 </svg>
 
 <nav class="pick" aria-label="Rascunhos">
-  <button data-v="1">1 · Clock</button><button data-v="2">2 · Vinil</button><button data-v="3">3 · Faixa</button><button data-v="4">4 · Quadrado</button><button data-v="5">5 · Torre</button>
+  <button data-v="1">1 · Clock</button><button data-v="2">2 · Vinil</button><button data-v="3">3 · Faixa</button><button data-v="4">4 · Quadrado</button><button data-v="5">5 · Torre</button><button data-v="6">6 · Junção</button>
 </nav>
 
 <div class="tab" id="tab">
@@ -194,6 +205,16 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
     <div class="row2"><div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
       <div class="info"><div class="t"></div><div class="a"></div>
         <div class="ctl" style="margin-top:10px"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div></div></div>
+  </div></section>
+
+  <!-- 6 -->
+  <section class="screen" id="v6"><div class="w">
+    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
+    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
+    <div class="side">
+      <div class="ctl"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div>
+      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div></div>
+    </div>
   </div></section>
 
   <div class="dock"><i></i><i></i><i></i><i></i><i></i><i></i></div>
