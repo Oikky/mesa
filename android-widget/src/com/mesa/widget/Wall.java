@@ -29,17 +29,25 @@ public class Wall extends WallpaperService {
     // shortcut: se o widget mudar de linha, ajustar aqui
     static final int TOP = 182;
 
-    /** Largura e altura do cartão: as do widget, se ele estiver na tela; sem widget (tela inicial da Mesa), 81% da largura. */
-    static int[] size(Context c, int screenW) {
+    /**
+     * Onde o cartão fica na tela (px). A tela inicial da Mesa deixa arrastar e esticar ele (cardX/cardY/cardW);
+     * sem isso, o lugar do widget do launcher (ww/wh) ou 81% da largura, centralizado no topo.
+     */
+    static android.graphics.Rect card(Context c, int sw, int sh) {
         SharedPreferences sp = c.getSharedPreferences("mesa", 0);
-        int W = sp.getInt("ww", 0), full = sp.getInt("wh", 0);
-        if (W == 0) { W = Math.round(screenW * .81f); full = W * 300 / 1168; }
-        return new int[]{W, full};
-    }
-
-    /** Topo do cartão: na altura da 1ª linha da grade, ou no meio da tela (Ajustes > Posição). */
-    static int top(Context c, int cardH, int screenH) {
-        return "meio".equals(c.getSharedPreferences("mesa", 0).getString("posicao", "cima")) ? (screenH - cardH) / 2 : TOP;
+        int W = sp.getInt("cardW", 0), x, y;
+        if (W > 0) { x = sp.getInt("cardX", 0); y = sp.getInt("cardY", TOP); }
+        else {
+            W = sp.getInt("ww", 0);
+            int full = sp.getInt("wh", 0);
+            if (W == 0) { W = Math.round(sw * .81f); full = W * 300 / 1168; }
+            x = (sw - W) / 2; y = TOP + (full - Math.min(full, W * 300 / 1168)) / 2;
+        }
+        W = Math.min(W, sw);
+        int H = W * 300 / 1168;
+        // shortcut: posição guardada em px da tela deitada; em pé só é puxada pra dentro da tela
+        x = Math.max(0, Math.min(x, sw - W)); y = Math.max(0, Math.min(y, sh - H));
+        return new android.graphics.Rect(x, y, x + W, y + H);
     }
 
     /** O papel de parede ativo é este? (aí o desenho animado fica aqui e o widget vira só área de toque) */
@@ -98,7 +106,7 @@ public class Wall extends WallpaperService {
 
         @Override public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
             if ("wallV".equals(key)) h.post(() -> load(true));
-            if ("optV".equals(key)) h.post(() -> load(false));
+            if ("optV".equals(key) || "cardV".equals(key)) h.post(() -> load(false));
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder s, int f, int width, int height) {
@@ -139,7 +147,7 @@ public class Wall extends WallpaperService {
             cor = sp.getInt("wallCor", 0xFFC4532F);
             glow = new float[]{.55f, 1, 1.45f}[Math.max(0, Math.min(2, Integer.parseInt(sp.getString("brilho", "1"))))];
             Bitmap art = BitmapFactory.decodeFile(new File(getFilesDir(), "amb.png").getPath());
-            amb = ambient(art, cor, w, hh, "meio".equals(sp.getString("posicao", "cima")));
+            amb = ambient(art, cor, w, hh, Wall.card(Wall.this, w, hh));
             changed = fade ? SystemClock.uptimeMillis() : 0;
         }
 
@@ -176,8 +184,7 @@ public class Wall extends WallpaperService {
         /** O widget de verdade, animado: vinil girando, barra andando, relógio vivo, pontos piscando. */
         void card(Canvas cv) {
             Mesa.St st = Mesa.latest;
-            int[] sz = size(Wall.this, w);
-            int W = sz[0], full = sz[1];
+            android.graphics.Rect r = Wall.card(Wall.this, w, hh);
             if (st == null || w < hh) return;
             long now = SystemClock.uptimeMillis();
             float dt = last == 0 ? 0 : Math.min(.1f, (now - last) / 1000f);
@@ -189,7 +196,7 @@ public class Wall extends WallpaperService {
             slide = slide < 0 ? target : slide + (target - slide) * Math.min(1, dt * 2.2f);
             angle = (angle + dt * 72 * slide) % 360;
             cardCor = cardCor == 0 ? Mesa.latestCor : Draw.mix(Mesa.latestCor, cardCor, Math.min(1, dt * 1.5f));
-            int H = Math.min(full, W * 300 / 1168), top = top(Wall.this, full, hh) + (full - H) / 2, left = (w - W) / 2;
+            int W = r.width(), H = r.height(), top = r.top, left = r.left;
             Mesa.St s = st.copy();
             if (s.playing) s.pos = Math.min(s.dur > 0 ? s.dur : Double.MAX_VALUE, s.pos + (SystemClock.elapsedRealtime() - Mesa.latestAt) / 1000.0);
             float t = now / 1000f;
@@ -231,15 +238,16 @@ public class Wall extends WallpaperService {
      * Fundo pequeno (1/16 da tela) com a capa onde fica a capa do widget e a cor no resto do cartão,
      * desfocado; esticado na tela vira o brilho em volta do widget (igual ao modo ambiente do YouTube).
      */
-    static Bitmap ambient(Bitmap art, int col, int w, int h, boolean mid) {
+    static Bitmap ambient(Bitmap art, int col, int w, int h, android.graphics.Rect cr) {
         int sw = Math.max(8, w / 16), sh = Math.max(8, h / 16);
         Bitmap b = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         // posição do widget na tela inicial (deitado, largura toda: 9%–91% × 11%–42%); a capa esticada
         // embaixo do cartão inteiro vira um brilho com as várias cores dela (modo ambiente do YouTube)
-        float y0 = mid ? .22f : .02f;
-        RectF card = new RectF(sw * .04f, sh * y0, sw * .96f, sh * (y0 + .54f));  // um pouco maior que o cartão, pra vazar em volta
+        // um pouco maior que o cartão, pra vazar em volta
+        float fx = sw / (float) w, fy = sh / (float) h, mx = cr.width() * .06f, my = cr.height() * .35f;
+        RectF card = new RectF((cr.left - mx) * fx, (cr.top - my) * fy, (cr.right + mx) * fx, (cr.bottom + my) * fy);  // um pouco maior que o cartão, pra vazar em volta
         if (art != null) cv.drawBitmap(art, null, card, p);
         else { p.setColor(Draw.alpha(col, .5f)); cv.drawRect(card, p); }
         int r = Math.max(2, sw / 14);

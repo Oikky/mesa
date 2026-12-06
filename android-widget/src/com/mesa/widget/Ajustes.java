@@ -101,12 +101,11 @@ public class Ajustes extends Activity {
         section("Visual");
         choice("Relógio", "relogio", new String[]{"branco", "cor"}, new String[]{"Branco", "Cor da música"});
         choice("Cartão", "cartao", new String[]{"vidro", "limpo"}, new String[]{"Vidro", "Sem fundo"});
-        choice("Posição", "posicao", new String[]{"cima", "meio"}, new String[]{"Em cima", "No meio"});
         choice("Brilho do fundo", "brilho", new String[]{"0", "1", "2"}, new String[]{"Fraco", "Médio", "Forte"});
         toggle("Vinil saindo da capa", "vinil");
         toggle("Baterias quando nada toca", "aneis");
         toggle("Atalhos fixados embaixo do cartão", "atalhos");
-        col.addView(text("Fixar um app: segure ele na gaveta (puxar pra cima na tela inicial).", 13, 0x80FFFFFF));
+        col.addView(text("Fixar um app: segure ele na gaveta (puxar pra cima na tela inicial). Mover o cartão e pôr widgets: segure na tela inicial.", 13, 0x80FFFFFF));
 
         section("App");
         int mine = version(), pc = sp.getInt("apk", 0);

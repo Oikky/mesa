@@ -53,7 +53,8 @@ Só Android. No Chrome do tablet, abrir o endereço da Mesa com **`/app`** no fi
    cartão de vidro ou sem fundo, em cima ou no meio, brilho do fundo, vinil, baterias, atalhos.
 
 Na tela inicial: puxar pra cima abre os apps; segurar um app fixa ele embaixo do cartão; segurar na
-tela abre os Ajustes. Pra voltar ao launcher de antes: Configurações › Apps › Apps padrão › Tela inicial.
+tela entra no modo edição (grade de pontinhos): **+ Widgets** abre a galeria por app, com prévia;
+arrastar move, a bolinha do canto estica, o × tira. O cartão da Mesa também move e estica. Pra voltar ao launcher de antes: Configurações › Apps › Apps padrão › Tela inicial.
 O app atualiza junto com a Mesa: depois do `Atualizar.bat`, aparece **Atualização do app** no canto
 da tela inicial; tocar baixa a versão nova.
 
