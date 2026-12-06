@@ -955,8 +955,12 @@ function frame(now) {
     if (live !== s.live) { s.live = live; s.el.classList.toggle("is-live", live); }
     const lit = Math.ceil(s.level * SEGS) / SEGS;
     if (lit !== s.litShown) { s.meter.style.setProperty("--l", lit); s.litShown = lit; }
-    s.meter.style.setProperty("--h", Math.ceil(s.peak * SEGS) / SEGS);
-    s.meter.style.setProperty("--ho", s.peak > 0.02 ? 1 : 0);
+    const hold = s.peak > 0.02 ? Math.ceil(s.peak * SEGS) / SEGS : 0;
+    if (hold !== s.holdShown) {
+      s.meter.style.setProperty("--h", hold);
+      s.meter.style.setProperty("--ho", hold ? 1 : 0);
+      s.holdShown = hold;
+    }
   }
   tickTimeline();
   requestAnimationFrame(frame);
@@ -1041,7 +1045,9 @@ function tickTimeline() {
   if (!media.active || !media.duration || seeking) return;
   const pos = currentPos();
   $("bar").style.setProperty("--p", pos / media.duration);
-  $("pos").textContent = fmt(pos);
+  const t = fmt(pos);
+  // só quando muda: trocar o texto a cada quadro refazia o layout da página toda
+  if ($("pos").textContent !== t) $("pos").textContent = t;
 }
 
 // Colorido (padrão) ou preto e branco: no A pela tecla dos controles, no B tocando na barra.
