@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mesa · rascunhos do widget (estilo Clock)</title>
+<title>Mesa · rascunhos do widget (Junção)</title>
 <style>
 @font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
@@ -33,7 +33,7 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .dock i { width: 56px; height: 56px; border-radius: 15px; background: #e8e8ea; opacity: .9; }
 .dock i:nth-child(3) { background: #111; box-shadow: inset 0 0 0 1px #333; }
 .screen { position: absolute; inset: 0; display: none; padding: 48px 56px; }
-body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4, body[data-v="5"] #v5, body[data-v="6"] #v6 { display: block; }
+body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4 { display: block; }
 
 /* ===== peças do Clock (mesma linguagem do layout do Luizin) ===== */
 .w { --a1: color-mix(in srgb, var(--a2) 55%, #fff); --a3: color-mix(in srgb, var(--a2) 30%, #000);
@@ -85,63 +85,46 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
     repeating-linear-gradient(#e9e2cf 0 3px, #d6cdb5 3px 4px); background-size: cover; background-position: center; }
 .lab::after { content: ""; position: absolute; inset: 46%; border-radius: 50%; background: #e9e2cf; box-shadow: 0 0 0 1px #020304 inset; }
 
-/* ===== 1 · Clock 4×2: relógio empilhado + vinil (o Clock inteiro em miniatura) ===== */
-#v1 .w { left: 56px; top: 48px; width: 760px; height: 300px; display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; padding: 26px 30px 26px 40px; }
-#v1 .stack { --fs: 104px; display: flex; flex-direction: column; }
-#v1 .stack .bar { margin: 12px 4px 0; }
-#v1 .stack .times { margin: 6px 4px 12px; }
-#v1 .card { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: 100%; justify-content: center; }
-#v1 .top { display: flex; gap: 18px; align-items: center; }
-#v1 .dw { --D: 118px; }
-#v1 .info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-#v1 .t { font-size: 18px; }
+/* ===== base: a Junção (6×2: capa+vinil, relógio empilhado, controles no canto) ===== */
+.w { left: 56px; top: 48px; width: 1168px; height: 300px; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 46px; padding: 26px 34px 26px 26px; }
+.w .dw { --D: 248px; }
+.stk { --fs: 112px; display: flex; flex-direction: column; }
+.stk .bar { margin: 12px 4px 0; }
+.stk .times { margin: 6px 4px 12px; }
+.side { align-self: stretch; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; }
+.side .ctl { align-self: flex-end; gap: 6px; }
+.side .ctl .pp { width: 56px; height: 56px; font-size: 20px; }
+.foot { display: flex; flex-direction: column; gap: 6px; }
+.w .t { font-size: 24px; }
+.dots, .leds, .w > .line, .tm { display: none; }
 
-/* ===== 2 · Vinil grande: disco protagonista, relógio pequeno em cima ===== */
-#v2 .w { left: 56px; top: 48px; width: 760px; height: 300px; display: flex; align-items: center; gap: 30px; padding: 26px 34px; }
-#v2 .dw { --D: 248px; }
-#v2 .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-#v2 .clk { --fs: 64px; }
-#v2 .t { font-size: 22px; margin-top: 6px; }
+/* ===== 2 · Capa sangrando: a capa ocupa a altura toda colada na borda; o disco sai pro escuro ===== */
+#v2 .w { padding-left: 0; padding-top: 0; padding-bottom: 0; gap: 40px; }
+#v2 .dw { --D: 300px; }
+#v2 .sleeve { border-radius: 0; box-shadow: 18px 0 40px rgba(0,0,0,.5); }
+#v2 .sleeve::after { background: linear-gradient(90deg, transparent 70%, rgba(0,0,0,.35)); }
+#v2 .disc, #v2 .sheen { top: 6%; bottom: 6%; }
 
-/* ===== 3 · Faixa 6×2: relógio numa linha só com a barra de progresso embaixo ===== */
-#v3 .w { left: 56px; top: 48px; width: 1168px; height: 300px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 44px; padding: 30px 44px; }
-#v3 .hr { --fs: 150px; display: flex; flex-direction: column; }
-#v3 .hr .bar { margin-top: 16px; }
-#v3 .mid { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-#v3 .t { font-size: 26px; }
-#v3 .dw { --D: 170px; }
+/* ===== 3 · Linha do tempo na borda: a barra vira a base do widget; no relógio ficam dois pontos ===== */
+#v3 .stk .bar, #v3 .stk .times { display: none; }
+#v3 .dots { display: flex; gap: 14px; margin: 14px 8px 16px; }
+#v3 .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--a2); box-shadow: 0 0 10px var(--a2); animation: blink 2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+#v3 .w > .line { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; border-radius: 0; }
+#v3 .line b { border-radius: 0; }
+#v3 .tm { display: block; font: 500 13px var(--mono); letter-spacing: .05em; color: #a4aab0; }
+#v3 .tm span { color: #8a9096; }
 
-/* ===== 4 · Quadrado 2×2: só o relógio, o selo do disco espia atrás ===== */
-#v4 .w { left: 56px; top: 48px; width: 360px; height: 300px; padding: 26px 28px; display: flex; flex-direction: column; }
-#v4 .peek { position: absolute; right: -78px; bottom: -78px; width: 230px; height: 230px; opacity: .9; }
-#v4 .peek .disc, #v4 .peek .sheen { left: 0 !important; top: 0; bottom: 0; transition: none; }
-#v4 .clk { --fs: 96px; }
-#v4 .bar { width: 62%; margin-top: 14px; }
-#v4 .foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; width: 58%; }
-#v4 .t { font-size: 15px; -webkit-line-clamp: 1; }
-#v4 .pp { position: absolute; right: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; background: #c4c7cb; color: #0a0d10; display: grid; place-items: center; font-size: 16px; z-index: 3; }
-#v4 .pp .i-pause, #v4 .w.is-playing .pp .i-play { display: none; }
-#v4 .w.is-playing .pp .i-pause { display: block; }
-
-/* ===== 5 · Torre 3×3: relógio grande em cima, capa+vinil e controles embaixo ===== */
-#v5 .w { left: 56px; top: 48px; width: 560px; height: 460px; padding: 30px 34px; display: flex; flex-direction: column; }
-#v5 .row1 { display: flex; align-items: flex-end; justify-content: space-between; }
-#v5 .clk { --fs: 150px; }
-#v5 .bar { margin-top: 18px; }
-#v5 .row2 { margin-top: auto; display: flex; gap: 22px; align-items: center; }
-#v5 .dw { --D: 132px; }
-#v5 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-/* ===== 6 · Junção: tamanho do 3 (6×2), visual do 4, lógica do 2 (capa+vinil manda, disco sai tocando) ===== */
-#v6 .w { left: 56px; top: 48px; width: 1168px; height: 300px; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 46px; padding: 26px 34px 26px 26px; }
-#v6 .dw { --D: 248px; }
-#v6 .stk { --fs: 112px; display: flex; flex-direction: column; }
-#v6 .stk .bar { margin: 12px 4px 0; }
-#v6 .stk .times { margin: 6px 4px 12px; }
-#v6 .side { align-self: stretch; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; }
-#v6 .ctl { align-self: flex-end; gap: 6px; }
-#v6 .ctl .pp { width: 56px; height: 56px; font-size: 20px; }
-#v6 .foot { display: flex; flex-direction: column; gap: 6px; }
-#v6 .t { font-size: 24px; }
+/* ===== 4 · P&B da Mesa: tudo branco/cinza, capa sem cor, progresso em LEDs ===== */
+#v4 .w { --a2: #b9bcc0; --a1: #f4f4f1; --a3: #3a3d40; }
+#v4 .w::before { background: radial-gradient(ellipse 55% 75% at 22% 50%, rgba(255,255,255,.05), transparent 72%); }
+#v4 .clk { filter: none; }
+#v4 .sleeve, #v4 .lab { filter: grayscale(1) contrast(1.05); }
+#v4 .stk .bar { display: none; }
+#v4 .leds { display: flex; gap: 3px; margin: 14px 4px 0; }
+#v4 .leds i { flex: 1; height: 7px; border-radius: 1px; background: #14181c; }
+#v4 .leds i.on { background: #e9eaec; box-shadow: 0 0 6px rgba(255,255,255,.55); }
+#v4 .src::before { border-radius: 1px; }
 </style>
 </head>
 <body data-v="1">
@@ -153,68 +136,48 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
 </svg>
 
 <nav class="pick" aria-label="Rascunhos">
-  <button data-v="1">1 · Clock</button><button data-v="2">2 · Vinil</button><button data-v="3">3 · Faixa</button><button data-v="4">4 · Quadrado</button><button data-v="5">5 · Torre</button><button data-v="6">6 · Junção</button>
+  <button data-v="1">1 · Junção</button><button data-v="2">2 · Capa sangrando</button><button data-v="3">3 · Linha na borda</button><button data-v="4">4 · P&amp;B</button>
 </nav>
 
 <div class="tab" id="tab">
-  <!-- 1 -->
   <section class="screen" id="v1"><div class="w">
-    <div class="stack clk-box"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
-    <div class="card">
-      <div class="src"></div>
-      <div class="top"><div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-        <div class="info"><div class="t"></div><div class="a"></div></div></div>
+    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
+    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="leds"></div><div class="dots"><i></i><i></i></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
+    <div class="side">
       <div class="ctl"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div>
+      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div><div class="tm"><b class="pos">0:00</b> <span>/</span> <b class="dur">0:00</b></div></div>
     </div>
+    <div class="bar line"><b></b></div>
   </div></section>
 
-  <!-- 2 -->
   <section class="screen" id="v2"><div class="w">
     <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
+    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="leds"></div><div class="dots"><i></i><i></i></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
     <div class="side">
-      <span class="clk hm">00:00</span>
-      <div class="src"></div>
-      <div class="t"></div><div class="a"></div>
-      <div><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div></div>
       <div class="ctl"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div>
+      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div><div class="tm"><b class="pos">0:00</b> <span>/</span> <b class="dur">0:00</b></div></div>
     </div>
+    <div class="bar line"><b></b></div>
   </div></section>
 
-  <!-- 3 -->
   <section class="screen" id="v3"><div class="w">
-    <div class="hr"><span class="clk hm">00:00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div></div>
-    <div class="mid"><div class="src"></div><div class="t"></div><div class="a"></div>
-      <div class="ctl" style="margin-top:8px"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div></div>
     <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-  </div></section>
-
-  <!-- 4 -->
-  <section class="screen" id="v4"><div class="w">
-    <div class="peek"><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-    <button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button>
-    <span class="clk h">00</span><span class="clk m">00</span>
-    <div class="bar"><b></b></div>
-    <div class="foot"><div class="t"></div><div class="a"></div></div>
-  </div></section>
-
-  <!-- 5 -->
-  <section class="screen" id="v5"><div class="w">
-    <div class="src"></div>
-    <div class="row1"><span class="clk hm">00:00</span></div>
-    <div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
-    <div class="row2"><div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-      <div class="info"><div class="t"></div><div class="a"></div>
-        <div class="ctl" style="margin-top:10px"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div></div></div>
-  </div></section>
-
-  <!-- 6 -->
-  <section class="screen" id="v6"><div class="w">
-    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
-    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
+    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="leds"></div><div class="dots"><i></i><i></i></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
     <div class="side">
       <div class="ctl"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div>
-      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div></div>
+      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div><div class="tm"><b class="pos">0:00</b> <span>/</span> <b class="dur">0:00</b></div></div>
     </div>
+    <div class="bar line"><b></b></div>
+  </div></section>
+
+  <section class="screen" id="v4"><div class="w">
+    <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
+    <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="leds"></div><div class="dots"><i></i><i></i></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
+    <div class="side">
+      <div class="ctl"><button><svg><use href="#prev"/></svg></button><button class="pp"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button><svg><use href="#next"/></svg></button></div>
+      <div class="foot"><div class="src"></div><div class="t"></div><div class="a"></div><div class="tm"><b class="pos">0:00</b> <span>/</span> <b class="dur">0:00</b></div></div>
+    </div>
+    <div class="bar line"><b></b></div>
   </div></section>
 
   <div class="dock"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -268,6 +231,8 @@ function tick() {
   $$(".clk.hm").forEach((e) => e.textContent = `${h}:${m}`);
   const pos = Math.min(st.dur || 0, (st.pos || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
   $$(".bar").forEach((e) => e.style.setProperty("--p", st.dur ? pos / st.dur : 0));
+  const on = st.dur ? Math.round(pos / st.dur * 24) : 0;
+  $$(".leds").forEach((e) => { if (!e.children.length) e.innerHTML = "<i></i>".repeat(24); [...e.children].forEach((c, i) => c.classList.toggle("on", i < on)); });
   $$(".pos").forEach((e) => e.textContent = fmt(pos)); $$(".dur").forEach((e) => e.textContent = fmt(st.dur || 0));
 }
 poll(); setInterval(poll, 2000); setInterval(tick, 500); tick();
