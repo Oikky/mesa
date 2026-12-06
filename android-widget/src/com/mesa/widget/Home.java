@@ -231,6 +231,12 @@ public class Home extends Activity {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 int id = o.getInt("id");
+                if (o.has("k")) {  // widget da própria Mesa
+                    Cell t = new Cell(id, new Tile(this, o.getString("k")));
+                    layer.addView(t);
+                    t.place(o.getInt("x"), o.getInt("y"), o.getInt("w"), o.getInt("h"));
+                    continue;
+                }
                 AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
                 if (info == null) { host.deleteAppWidgetId(id); continue; }  // app desinstalado
                 Cell c = new Cell(id, host.createView(getApplicationContext(), id, info));
@@ -247,7 +253,9 @@ public class Home extends Activity {
             Cell c = (Cell) layer.getChildAt(i);
             if (c.id == CARD) continue;
             try {
-                a.put(new JSONObject().put("id", c.id).put("x", (int) c.getX()).put("y", (int) c.getY())
+                JSONObject o = new JSONObject();
+                if (c.getChildAt(0) instanceof Tile) o.put("k", ((Tile) c.getChildAt(0)).kind);
+                a.put(o.put("id", c.id).put("x", (int) c.getX()).put("y", (int) c.getY())
                         .put("w", c.getLayoutParams().width).put("h", c.getLayoutParams().height));
             } catch (Exception ignored) { /* números sempre entram */ }
         }
@@ -302,8 +310,23 @@ public class Home extends Activity {
         edit(true);
     }
 
+    /** Widget da própria Mesa: entra no meio, no tamanho dele em células. */
+    void addTile(String kind) {
+        openGallery(false);
+        int id = -100;
+        for (int i = 0; i < layer.getChildCount(); i++) id = Math.min(id, ((Cell) layer.getChildAt(i)).id - 1);
+        int[] sz = Tile.CELLS[java.util.Arrays.asList(Tile.KINDS).indexOf(kind)];
+        float k = cell();
+        int w = (int) (sz[0] * k), h = (int) (sz[1] * k);
+        Cell c = new Cell(id, new Tile(this, kind));
+        layer.addView(c);
+        c.place(snapX((root.getWidth() - w) / 2f), snapY((root.getHeight() - h) / 2f), w, h);
+        save();
+        edit(true);
+    }
+
     void remove(Cell c) {
-        host.deleteAppWidgetId(c.id);
+        if (c.id >= 0) host.deleteAppWidgetId(c.id);
         layer.removeView(c);
         save();
     }
@@ -356,13 +379,13 @@ public class Home extends Activity {
         // segurou: entra no modo edição e já sai arrastando sem precisar soltar
         final Runnable longPress = () -> { longFired = true; sx = getX(); sy = getY(); sw = getWidth(); sh = getHeight(); mode = 1; bringToFront(); edit(true); };
 
-        Cell(int id, AppWidgetHostView v) {
+        Cell(int id, View v) {
             super(Home.this);
             this.id = id;
             setWillNotDraw(false);
             line.setStyle(Paint.Style.STROKE); line.setStrokeWidth(dp(2)); line.setColor(0xB3FFFFFF);
             dot.setColor(Color.WHITE);
-            if (v != null) { v.setPadding(0, 0, 0, 0); addView(v, new LayoutParams(-1, -1)); }
+            if (v != null) { if (v instanceof AppWidgetHostView) v.setPadding(0, 0, 0, 0); addView(v, new LayoutParams(-1, -1)); }
         }
 
         void place(int x, int y, int w, int h) {
@@ -371,7 +394,7 @@ public class Home extends Activity {
             setLayoutParams(new FrameLayout.LayoutParams(w, h));
             setX(Math.max(0, Math.min(x, W - w)));
             setY(Math.max(0, Math.min(y, H - h)));
-            if (getChildCount() > 0) {
+            if (getChildAt(0) instanceof AppWidgetHostView) {
                 float d = getResources().getDisplayMetrics().density;
                 ((AppWidgetHostView) getChildAt(0)).updateAppWidgetSize(null, (int) (w / d), (int) (h / d), (int) (w / d), (int) (h / d));
             }
@@ -479,7 +502,7 @@ public class Home extends Activity {
             TextView n = text(pkg.equals(getPackageName()) ? "Mesa" : app(g.getValue().get(0)), 18, Color.WHITE);
             n.setPadding(dp(16), 0, 0, 0);
             head.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
-            int c = g.getValue().size();
+            int c = g.getValue().size() + (pkg.equals(getPackageName()) ? Tile.KINDS.length : 0);
             head.addView(text(c + (c == 1 ? " widget" : " widgets"), 14, 0x8CFFFFFF));
             TextView chev = text("›", 26, 0xB3FFFFFF);
             chev.setPadding(dp(18), 0, 0, dp(4));
@@ -494,6 +517,28 @@ public class Home extends Activity {
             hs.setHorizontalScrollBarEnabled(false);
             LinearLayout row = new LinearLayout(this);
             row.setPadding(0, dp(14), 0, dp(10));
+            if (pkg.equals(getPackageName())) for (String kd : Tile.KINDS) {  // os da Mesa: prévia ao vivo
+                LinearLayout box = new LinearLayout(this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                FrameLayout pv = new FrameLayout(this);
+                pv.setBackground(glass(dp(22)));
+                pv.setPadding(dp(14), dp(14), dp(14), dp(14));
+                pv.addView(new Tile(this, kd), new FrameLayout.LayoutParams(-1, -1));
+                box.addView(pv, new LinearLayout.LayoutParams(-1, dp(190)));
+                TextView tn = text(Tile.name(kd), 15, Color.WHITE);
+                tn.setPadding(dp(4), dp(10), dp(4), 0);
+                box.addView(tn);
+                TextView ts = text("Mesa · ao vivo", 13, 0x8CFFFFFF);
+                ts.setPadding(dp(4), 0, dp(4), 0);
+                box.addView(ts);
+                box.setOnClickListener(v -> addTile(kd));
+                // a prévia não pega o toque (senão o play tocaria a música)
+                pv.getChildAt(0).setEnabled(false);
+                pv.getChildAt(0).setClickable(false);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(300), -2);
+                tl.rightMargin = dp(20);
+                row.addView(box, tl);
+            }
             for (AppWidgetProviderInfo info : g.getValue()) {
                 View t = tile(info);
                 t.setOnClickListener(v -> add(info));

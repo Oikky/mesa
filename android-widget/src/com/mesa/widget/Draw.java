@@ -95,8 +95,11 @@ class Draw {
     static final int W62 = 0x9EFFFFFF, W55 = 0x8CFFFFFF, W18 = 0x2EFFFFFF;
 
     /** Cartão de vidro (estilo widget da Apple): translúcido, borda com brilho na quina e sombra embaixo. */
-    void render(Mesa.St s) {
-        if (!vidro) { if (s.idle) idle(s); else player(s); return; }
+    void render(Mesa.St s) { glass(() -> { if (s.idle) idle(s); else player(s); }); }
+
+    /** Fundo de vidro em volta do que body desenhar (sem fundo se o cartão estiver "limpo" nos Ajustes). */
+    void glass(Runnable body) {
+        if (!vidro) { body.run(); return; }
         cv.save();
         RectF r = new RectF(0, 0, W, H);
         float rad = 36 * u;
@@ -111,7 +114,7 @@ class Draw {
         cv.drawColor(0x380E0E12);
         p.setShader(new LinearGradient(0, 0, W * .35f, H * 1.9f, new int[]{0x29FFFFFF, 0x0DFFFFFF, 0x14FFFFFF}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
         cv.drawRect(r, p);
-        if (s.idle) idle(s); else player(s);
+        body.run();
         cv.restore();
         // borda: brilho forte na quina de cima à esquerda, some no meio, volta fraco embaixo à direita
         Paint e = new Paint(Paint.ANTI_ALIAS_FLAG);
