@@ -52,7 +52,16 @@ public class Mesa extends AppWidgetProvider {
         Bitmap art;
         String artKey;
         final List<Ring> rings = new ArrayList<>();
+
+        St copy() {
+            St s = new St();
+            s.idle = idle; s.playing = playing; s.fromTab = fromTab; s.src = src; s.title = title; s.artist = artist;
+            s.pos = pos; s.dur = dur; s.art = art; s.artKey = artKey; s.rings.addAll(rings);
+            return s;
+        }
     }
+
+    static volatile String drawnKey = "";
 
     static class Ring {
         final int icon; final String name; final int pct; final boolean charging;
@@ -81,7 +90,9 @@ public class Mesa extends AppWidgetProvider {
         }).start();
     }
 
-    static synchronized void update(Context c, String a) {
+    static void update(Context c, String a) { update(c, a, true); }
+
+    static synchronized void update(Context c, String a, boolean draw) {
         // comando: "t:" vai pro player do tablet, o resto pra Mesa no PC
         if (a != null && a.startsWith("t:")) { tabCommand(c, a.substring(2)); a = null; sleep(350); }
         JSONObject pc = null;
@@ -89,10 +100,15 @@ public class Mesa extends AppWidgetProvider {
         MediaController tab = tabController(c);
         St s = build(c, pc, tab);
         int a2 = Draw.accent(c, s.art);
-        if (s.art != null) Wall.publish(c, a2, s.art, s.artKey);
-        else Wall.publish(c, a2, null, null);
-        draw(c, s, a2);
+        Wall.publish(c, a2, s.art, s.art == null ? null : s.artKey);
+        latest = s; latestCor = a2; latestAt = SystemClock.elapsedRealtime();
+        if (draw) draw(c, s, a2);
     }
+
+    /** Último estado, pro papel de parede animar (posição da música conta a partir de latestAt). */
+    static volatile St latest;
+    static volatile int latestCor;
+    static volatile long latestAt;
 
     static St build(Context c, JSONObject pc, MediaController tab) {
         St s = new St();
@@ -245,6 +261,7 @@ public class Mesa extends AppWidgetProvider {
     }
 
     static void draw(Context c, St s, int a2) {
+        drawnKey = s.idle + "|" + s.fromTab;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         float dens = c.getResources().getDisplayMetrics().density;
         boolean land = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -256,10 +273,13 @@ public class Mesa extends AppWidgetProvider {
             if (wdp <= 0 || hdp <= 0) { wdp = 1168; hdp = 300; }
             int W = Math.round(wdp * dens), full = Math.round(hdp * dens);
             int H = Math.min(full, W * 300 / 1168), off = (full - H) / 2;  // estreito demais: mantém a proporção do desenho (centralizado)
-            Draw d = new Draw(c, W, H, a2);
-            Bitmap bmp = d.render(s);
+            c.getSharedPreferences("mesa", 0).edit().putInt("ww", W).putInt("wh", full).apply();
+            Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            Draw d = new Draw(c, new android.graphics.Canvas(bmp), W, H, a2);
+            d.render(s);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_player);
-            v.setImageViewBitmap(R.id.img, bmp);
+            if (land && Wall.active(c)) v.setImageViewResource(R.id.img, android.R.color.transparent);
+            else v.setImageViewBitmap(R.id.img, bmp);
             v.setOnClickPendingIntent(R.id.root, open(c));
             if (s.idle) v.setViewVisibility(R.id.row, android.view.View.GONE);
             else {

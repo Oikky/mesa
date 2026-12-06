@@ -34,15 +34,16 @@ class Draw {
     final int W, H, a1, a2, a3;
     final float u;
     final Canvas cv;
-    final Bitmap bmp;
+    // animação (o papel de parede mexe nisso a cada quadro; o widget usa os valores parados)
+    float slide = -1, angle, pulse = 1, ringT = 1, colon = 1;
+    static final android.util.SparseArray<Drawable> ICONS = new android.util.SparseArray<>();
     int[] buttons = new int[4];
 
-    Draw(Context c, int W, int H, int a2) {
+    Draw(Context c, Canvas cv, int W, int H, int a2) {
         this.c = c; this.W = W; this.H = H; this.a2 = a2;
         a1 = mix(a2, Color.WHITE, .55f); a3 = mix(a2, Color.BLACK, .30f);
         u = H / 300f;
-        bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-        cv = new Canvas(bmp);
+        this.cv = cv;
         if (grot == null) {
             grot = Typeface.createFromAsset(c.getAssets(), "grotesk.ttf");
             inter = Typeface.createFromAsset(c.getAssets(), "inter.ttf");
@@ -81,7 +82,8 @@ class Draw {
         return p;
     }
 
-    Bitmap render(Mesa.St s) {
+    void render(Mesa.St s) {
+        cv.save();
         // cartão preto com o brilho da cor da capa
         Path clip = new Path();
         clip.addRoundRect(new RectF(0, 0, W, H), 28 * u, 28 * u, Path.Direction.CW);
@@ -97,7 +99,7 @@ class Draw {
         Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(Math.max(1, u)); edge.setColor(0x0DFFFFFF);
         cv.drawPath(clip, edge);
-        return bmp;
+        cv.restore();
     }
 
     /** Texto com o degradê do relógio (a1 → a2 → escuro) e o brilho em volta. */
@@ -113,7 +115,8 @@ class Draw {
     }
 
     void icon(int res, float cx, float cy, float size, int color) {
-        Drawable d = c.getDrawable(res).mutate();
+        Drawable d = ICONS.get(res);
+        if (d == null) { d = c.getDrawable(res).mutate(); ICONS.put(res, d); }
         d.setTint(color);
         d.setBounds((int) (cx - size / 2), (int) (cy - size / 2), (int) (cx + size / 2), (int) (cy + size / 2));
         d.draw(cv);
@@ -127,7 +130,7 @@ class Draw {
     void player(Mesa.St s) {
         Calendar now = Calendar.getInstance();
         // vinil (atrás da capa): sai pra direita tocando
-        float D = .88f * H, cy = H / 2f, left = (s.playing ? .682f : .093f) * H, cx = left + D / 2, rad = D / 2;
+        float D = .88f * H, cy = H / 2f, left = (.093f + (.682f - .093f) * (slide < 0 ? (s.playing ? 1 : 0) : slide)) * H, cx = left + D / 2, rad = D / 2;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(0x99000000); p.setShadowLayer(30 * u, 0, 12 * u, 0x99000000);
         cv.drawCircle(cx, cy, rad, p);
@@ -146,7 +149,7 @@ class Draw {
             BitmapShader sh = new BitmapShader(s.art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             Matrix mx = new Matrix();
             float sc = 2 * lr / s.art.getWidth();
-            mx.setScale(sc, sc); mx.postTranslate(cx - lr, cy - lr); mx.postRotate((float) (s.pos * 72 % 360), cx, cy);
+            mx.setScale(sc, sc); mx.postTranslate(cx - lr, cy - lr); mx.postRotate(slide < 0 ? (float) (s.pos * 72 % 360) : angle, cx, cy);
             sh.setLocalMatrix(mx);
             p.setShader(sh);
         } else p.setColor(a2);
@@ -233,8 +236,8 @@ class Draw {
         sp.setLetterSpacing(.14f);
         String src = ((s.src.isEmpty() ? "Mesa" : s.src) + " · " + (s.playing ? "tocando" : "pausado")).toUpperCase(new Locale("pt", "BR"));
         Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dot.setColor(s.playing ? Color.WHITE : 0xFF3A3A3E);
-        if (s.playing) dot.setShadowLayer(8 * u, 0, 0, Color.WHITE);
+        dot.setColor(s.playing ? alpha(Color.WHITE, .35f + .65f * pulse) : 0xFF3A3A3E);
+        if (s.playing) dot.setShadowLayer(8 * u, 0, 0, alpha(Color.WHITE, pulse));
         cv.drawCircle(tx + 3 * u, yb - 4 * u, 3 * u, dot);
         cv.drawText(TextUtils.ellipsize(src, new TextPaint(sp), tw - 13 * u, TextUtils.TruncateAt.END).toString(), tx + 13 * u, yb, sp);
     }
@@ -246,7 +249,15 @@ class Draw {
         Rect b = new Rect();
         m.getTextBounds("00", 0, 2, b);
         float block = b.height() + 26 * u + 13 * u, y = (H - block) / 2f;
-        clock(String.format(Locale.ROOT, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)), pad, y - b.top, fs);
+        String hh = String.format(Locale.ROOT, "%02d", now.get(Calendar.HOUR_OF_DAY)), mm = String.format(Locale.ROOT, "%02d", now.get(Calendar.MINUTE));
+        m.setLetterSpacing(-.02f);
+        float xx = pad;
+        clock(hh, xx, y - b.top, fs);
+        xx += m.measureText(hh);
+        cv.saveLayerAlpha(xx, 0, xx + m.measureText(":"), H, (int) (255 * (.35f + .65f * colon)));
+        clock(":", xx, y - b.top, fs);
+        cv.restore();
+        clock(mm, xx + m.measureText(":"), y - b.top, fs);
         Paint dp = paint(mono, 13 * u, GRAY);
         dp.setLetterSpacing(.16f);
         cv.drawText((DAYS[now.get(Calendar.DAY_OF_WEEK) - 1] + " · " + now.get(Calendar.DAY_OF_MONTH) + " " + MON[now.get(Calendar.MONTH)])
@@ -269,7 +280,7 @@ class Draw {
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setShader(new LinearGradient(0, cy - rad, 0, cy + rad, a1, a2, Shader.TileMode.CLAMP));
             p.setShadowLayer(6 * u, 0, 0, alpha(a2, .55f));
-            cv.drawArc(new RectF(cx - rad, cy - rad, cx + rad, cy + rad), -90, 3.6f * Math.min(100, r.pct), false, p);
+            cv.drawArc(new RectF(cx - rad, cy - rad, cx + rad, cy + rad), -90, 3.6f * Math.min(100, r.pct) * ringT, false, p);
         }
         icon(r.icon, cx, cy, 38 * u, a1);
         if (r.charging) {
