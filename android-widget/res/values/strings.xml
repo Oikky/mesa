@@ -4,4 +4,5 @@
   <string name="n_wall">Mesa · Brilho</string><string name="d_wall">Fundo preto com o brilho da cor da música</string>
   <string name="n_listener">Mesa · mídia do tablet</string>
   <string name="n_home">Mesa · Início</string>
+  <string name="n_ajustes">Ajustes da Mesa</string>
 </resources>

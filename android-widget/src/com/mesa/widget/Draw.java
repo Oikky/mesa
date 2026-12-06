@@ -38,12 +38,21 @@ class Draw {
     float slide = -1, angle, pulse = 1, ringT = 1, colon = 1;
     static final android.util.SparseArray<Drawable> ICONS = new android.util.SparseArray<>();
     int[] buttons = new int[4];
+    static String tlKey;
+    static StaticLayout tlCache;
+    // escolhas dos Ajustes
+    final boolean corClock, vinil, vidro, aneis;
 
     Draw(Context c, Canvas cv, int W, int H, int a2) {
         this.c = c; this.W = W; this.H = H; this.a2 = a2;
         a1 = mix(a2, Color.WHITE, .55f); a3 = mix(a2, Color.BLACK, .30f);
         u = H / 300f;
         this.cv = cv;
+        android.content.SharedPreferences o = c.getSharedPreferences("mesa", 0);
+        corClock = "cor".equals(o.getString("relogio", "branco"));
+        vidro = !"limpo".equals(o.getString("cartao", "vidro"));
+        vinil = o.getBoolean("vinil", true);
+        aneis = o.getBoolean("aneis", true);
         if (grot == null) {
             grot = Typeface.createFromAsset(c.getAssets(), "grotesk.ttf");
             inter = Typeface.createFromAsset(c.getAssets(), "inter.ttf");
@@ -87,6 +96,7 @@ class Draw {
 
     /** Cartão de vidro (estilo widget da Apple): translúcido, borda com brilho na quina e sombra embaixo. */
     void render(Mesa.St s) {
+        if (!vidro) { if (s.idle) idle(s); else player(s); return; }
         cv.save();
         RectF r = new RectF(0, 0, W, H);
         float rad = 36 * u;
@@ -113,7 +123,7 @@ class Draw {
     }
 
     Paint num(float size) {
-        Paint p = paint(interSemi, size, Color.WHITE);
+        Paint p = paint(interSemi, size, corClock ? a1 : Color.WHITE);
         p.setLetterSpacing(-.035f);
         p.setFontFeatureSettings("tnum");
         return p;
@@ -140,9 +150,15 @@ class Draw {
 
     void player(Mesa.St s) {
         Calendar now = Calendar.getInstance();
-        float pad = 26 * u, cs = H - 2 * pad, vinW = cs * 380f / 248f;
+        float pad = 26 * u, cs = H - 2 * pad, vinW = vinil ? cs * 380f / 248f : cs;
         float sl = slide < 0 ? (s.playing ? 1 : 0) : slide;
         // vinil atrás da capa: sai pra direita tocando, gira
+        if (vinil) disc(s, cs, vinW, sl, pad);
+        cover(s, cs, pad);
+        stackAndSide(s, now, pad, vinW);
+    }
+
+    void disc(Mesa.St s, float cs, float vinW, float sl, float pad) {
         float D = cs * .9f, cy = H / 2f, cx = pad + vinW * (.08f + .38f * sl) + D / 2, rd = D / 2;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(0xFF0C0C0E);
@@ -152,6 +168,7 @@ class Draw {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(.8f * u); p.setColor(0x1FFFFFFF);
         for (float f = .36f; f < .98f; f += .045f) cv.drawCircle(cx, cy, rd * f, p);
         p.setStyle(Paint.Style.FILL);
+        p.setColor(Color.WHITE);  // a cor do sulco (12%) deixava a capinha do selo quase preta
         float lr = rd * .34f;
         if (s.art != null) {
             BitmapShader bs = new BitmapShader(s.art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -167,7 +184,9 @@ class Draw {
         cv.drawCircle(cx, cy, lr, p);
         p.setStyle(Paint.Style.FILL); p.setColor(0xFF0C0C0E);
         cv.drawCircle(cx, cy, rd * .04f, p);
+    }
 
+    void cover(Mesa.St s, float cs, float pad) {
         // capa arredondada com sombra
         RectF cover = new RectF(pad, pad, pad + cs, pad + cs);
         float cr = 18 * u;
@@ -188,7 +207,9 @@ class Draw {
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE); ring.setStrokeWidth(u); ring.setColor(0x1FFFFFFF);
         cv.drawRoundRect(cover, cr, cr, ring);
+    }
 
+    void stackAndSide(Mesa.St s, Calendar now, float pad, float vinW) {
         // relógio empilhado: HH, barra, tempos, MM (branco, Inter)
         float x0 = pad + vinW + 36 * u, sw = 150 * u, fs = 112 * u;
         Paint m = num(fs);
@@ -226,8 +247,14 @@ class Draw {
         TextPaint tp = new TextPaint(paint(interSemi, 28 * u, Color.WHITE));
         tp.setLetterSpacing(-.01f);
         String title = s.title.isEmpty() ? "Nada tocando" : s.title;
-        StaticLayout tl = StaticLayout.Builder.obtain(title, 0, title.length(), tp, (int) tw).setMaxLines(2)
-                .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.0f).setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+        // o papel de parede redesenha 60×/s: o título só é diagramado de novo quando muda
+        String tk = title + "|" + (int) tw + "|" + u;
+        if (!tk.equals(tlKey)) {
+            tlCache = StaticLayout.Builder.obtain(title, 0, title.length(), tp, (int) tw).setMaxLines(2)
+                    .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.0f).setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+            tlKey = tk;
+        }
+        StaticLayout tl = tlCache;
         yb -= tl.getHeight();
         cv.save(); cv.translate(tx, yb); tl.draw(cv); cv.restore();
         yb -= 10 * u;
@@ -244,7 +271,9 @@ class Draw {
         m.getTextBounds("00", 0, 2, b);
         float block = b.height() + 22 * u + 12 * u, y = (H - block) / 2f;
         String hh = String.format(Locale.ROOT, "%02d", now.get(Calendar.HOUR_OF_DAY)), mm = String.format(Locale.ROOT, "%02d", now.get(Calendar.MINUTE));
-        float xx = pad, base = y - b.top;
+        int n = aneis ? Math.min(5, s.rings.size()) : 0;
+        float x0 = n == 0 ? (W - m.measureText(hh + ":" + mm)) / 2f : pad;  // sem baterias: relógio no meio
+        float xx = x0, base = y - b.top;
         cv.drawText(hh, xx, base, m);
         xx += m.measureText(hh);
         Paint cl = num(fs);
@@ -252,9 +281,9 @@ class Draw {
         cv.drawText(":", xx, base, cl);
         cv.drawText(mm, xx + m.measureText(":"), base, m);
         label(DAYS_LONG[now.get(Calendar.DAY_OF_WEEK) - 1] + ", " + now.get(Calendar.DAY_OF_MONTH) + " " + MON[now.get(Calendar.MONTH)],
-                pad + 4 * u, y + b.height() + 22 * u + 10 * u, W / 2f);
+                x0 + 4 * u, y + b.height() + 22 * u + 10 * u, W / 2f);
 
-        int n = Math.min(5, s.rings.size());
+
         float rw = 104 * u, gap = 30 * u, x = W - pad - n * rw - (n - 1) * gap;
         float top = (H - (rw + 14 * u + 20 * u)) / 2f;
         for (int i = 0; i < n; i++, x += rw + gap) ring(s.rings.get(i), x, top, rw);

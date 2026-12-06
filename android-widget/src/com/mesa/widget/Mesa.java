@@ -38,9 +38,8 @@ import org.json.JSONObject;
  * nada tocando há 15 s vira relógio + anéis de bateria. Tudo desenhado num bitmap (Draw).
  */
 public class Mesa extends AppWidgetProvider {
-    // shortcut: endereço fixo do Tailscale deste notebook; pra outro PC, trocar aqui (ou virar configuração)
-    static final String BASE = "https://baioz-note.tail79b93c.ts.net:10443";
-    static final String WEBAPK = "org.chromium.webapk.a4ebc90c4b04426be_v2";
+    /** Endereço da Mesa no PC (Ajustes, ou o botão "Configurar" da página /app do PC). Vazio: só o tablet. */
+    static String base(Context c) { return c.getSharedPreferences("mesa", 0).getString("base", ""); }
     static final String CMD = "com.mesa.widget.CMD";
     static final long IDLE_AFTER = 15000;  // pausou: espera 15 s antes de virar a tela parada
 
@@ -96,7 +95,7 @@ public class Mesa extends AppWidgetProvider {
         // comando: "t:" vai pro player do tablet, o resto pra Mesa no PC
         if (a != null && a.startsWith("t:")) { tabCommand(c, a.substring(2)); a = null; sleep(350); }
         JSONObject pc = null;
-        try { pc = fetchPc(a); } catch (Exception ignored) { /* PC fora do ar: segue só com o tablet */ }
+        try { pc = fetchPc(c, a); } catch (Exception ignored) { /* PC fora do ar: segue só com o tablet */ }
         MediaController tab = tabController(c);
         St s = build(c, pc, tab);
         int a2 = Draw.accent(c, s.art);
@@ -230,7 +229,9 @@ public class Mesa extends AppWidgetProvider {
         } finally { h.disconnect(); }
     }
 
-    static JSONObject fetchPc(String a) throws Exception {
+    static JSONObject fetchPc(Context c, String a) throws Exception {
+        String BASE = base(c);
+        if (BASE.isEmpty()) return null;
         JSONObject s = new JSONObject(new String(get(BASE + "/widget" + (a == null ? "" : "?a=" + a), a == null ? "GET" : "POST"), "UTF-8"));
         String u = s.optString("art", ""), yt = s.optString("yt", "");
         if (yt.isEmpty() || "null".equals(yt)) yt = null;
@@ -248,6 +249,7 @@ public class Mesa extends AppWidgetProvider {
             if (bm == null && !u.isEmpty() && !"null".equals(u)) { byte[] b = get(BASE + u, "GET"); bm = BitmapFactory.decodeByteArray(b, 0, b.length); }
             if (bm != null) { pcArt = square(bm); pcArtUrl = key; }
         }
+        c.getSharedPreferences("mesa", 0).edit().putInt("apk", s.optInt("apk")).apply();  // versão do app no PC
         return s;
     }
 
@@ -266,8 +268,9 @@ public class Mesa extends AppWidgetProvider {
     }
 
     static PendingIntent open(Context c) {
-        Intent i = c.getPackageManager().getLaunchIntentForPackage(WEBAPK);
-        if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(BASE + "/"));
+        // o app da Mesa instalado pelo Chrome (WebAPK) pega o próprio endereço; sem endereço, abre os Ajustes
+        Intent i = base(c).isEmpty() ? new Intent(c, Ajustes.class)
+                : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(base(c) + "/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(c, 99, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

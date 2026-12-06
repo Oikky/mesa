@@ -42,6 +42,21 @@ Se o Windows perguntar do firewall na primeira vez, permitir em **rede privada**
 código uma vez (tipo `ABCD-EFGH`, aparece nessa página); sem ele o PC não aceita comando nenhum.
 Desligar e ligar de novo gera outro código (e todo tablet precisa digitar de novo).
 
+### App da Mesa no tablet (opcional: widget, fundo animado e tela inicial limpa)
+
+Só Android. No Chrome do tablet, abrir o endereço da Mesa com **`/app`** no fim
+(`https://seu-pc.sua-rede.ts.net:10443/app`):
+1. **Baixar o app** e instalar (o Chrome pede pra permitir instalar desta fonte: permitir).
+2. **Configurar**: liga o app neste PC e abre os Ajustes.
+3. Nos Ajustes, tocar em cada permissão até ficar tudo com ✓ (música do tablet, fones, papel de
+   parede, tela inicial). Ali também dá pra mudar o visual: relógio branco ou na cor da música,
+   cartão de vidro ou sem fundo, em cima ou no meio, brilho do fundo, vinil, baterias, atalhos.
+
+Na tela inicial: puxar pra cima abre os apps; segurar um app fixa ele embaixo do cartão; segurar na
+tela abre os Ajustes. Pra voltar ao launcher de antes: Configurações › Apps › Apps padrão › Tela inicial.
+O app atualiza junto com a Mesa: depois do `Atualizar.bat`, aparece **Atualização do app** no canto
+da tela inicial; tocar baixa a versão nova.
+
 ### Extensão do navegador (opcional, recomendada)
 
 Mostra o vídeo do YouTube na tela da Mesa e deixa mudar volume e saída **de cada aba**.

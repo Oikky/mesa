@@ -29,6 +29,19 @@ public class Wall extends WallpaperService {
     // shortcut: se o widget mudar de linha, ajustar aqui
     static final int TOP = 182;
 
+    /** Largura e altura do cartão: as do widget, se ele estiver na tela; sem widget (tela inicial da Mesa), 81% da largura. */
+    static int[] size(Context c, int screenW) {
+        SharedPreferences sp = c.getSharedPreferences("mesa", 0);
+        int W = sp.getInt("ww", 0), full = sp.getInt("wh", 0);
+        if (W == 0) { W = Math.round(screenW * .81f); full = W * 300 / 1168; }
+        return new int[]{W, full};
+    }
+
+    /** Topo do cartão: na altura da 1ª linha da grade, ou no meio da tela (Ajustes > Posição). */
+    static int top(Context c, int cardH, int screenH) {
+        return "meio".equals(c.getSharedPreferences("mesa", 0).getString("posicao", "cima")) ? (screenH - cardH) / 2 : TOP;
+    }
+
     /** O papel de parede ativo é este? (aí o desenho animado fica aqui e o widget vira só área de toque) */
     static boolean active(Context c) {
         android.app.WallpaperInfo i = android.app.WallpaperManager.getInstance(c).getWallpaperInfo();
@@ -51,7 +64,12 @@ public class Wall extends WallpaperService {
     class E extends Engine implements SharedPreferences.OnSharedPreferenceChangeListener {
         final Handler h = new Handler(Looper.getMainLooper());
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        // quadro a quadro no ritmo da tela (vsync), em vez de um timer de 33 ms que às vezes pula
+        final android.view.Choreographer ch = android.view.Choreographer.getInstance();
+        final android.view.Choreographer.FrameCallback vsync = t -> frame();
         final Runnable frame = this::frame;
+        LinearGradient shade;
+        float glow = 1;
         int w = 1, hh = 1, cor, prevCor;
         Bitmap amb, prevAmb;
         long changed;
@@ -71,6 +89,7 @@ public class Wall extends WallpaperService {
         @Override public void onDestroy() {
             getSharedPreferences("mesa", 0).unregisterOnSharedPreferenceChangeListener(this);
             h.removeCallbacks(frame);
+            ch.removeFrameCallback(vsync);
         }
 
         @Override public WallpaperColors onComputeColors() {
@@ -79,10 +98,12 @@ public class Wall extends WallpaperService {
 
         @Override public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
             if ("wallV".equals(key)) h.post(() -> load(true));
+            if ("optV".equals(key)) h.post(() -> load(false));
         }
 
         @Override public void onSurfaceChanged(SurfaceHolder s, int f, int width, int height) {
             w = width; hh = height;
+            shade = new LinearGradient(0, hh * .45f, 0, hh, 0, 0xB3000000, Shader.TileMode.CLAMP);
             load(false);
             frame();
         }
@@ -90,6 +111,7 @@ public class Wall extends WallpaperService {
         @Override public void onVisibilityChanged(boolean v) {
             visible = v;
             h.removeCallbacks(frame);
+            ch.removeFrameCallback(vsync);
             if (v) { last = 0; frame(); startPoll(); }
         }
 
@@ -115,13 +137,15 @@ public class Wall extends WallpaperService {
             prevCor = fade ? cor : sp.getInt("wallCor", 0xFFC4532F);
             prevAmb = fade ? amb : null;
             cor = sp.getInt("wallCor", 0xFFC4532F);
+            glow = new float[]{.55f, 1, 1.45f}[Math.max(0, Math.min(2, Integer.parseInt(sp.getString("brilho", "1"))))];
             Bitmap art = BitmapFactory.decodeFile(new File(getFilesDir(), "amb.png").getPath());
-            amb = ambient(art, cor, w, hh);
+            amb = ambient(art, cor, w, hh, "meio".equals(sp.getString("posicao", "cima")));
             changed = fade ? SystemClock.uptimeMillis() : 0;
         }
 
         void frame() {
             h.removeCallbacks(frame);
+            ch.removeFrameCallback(vsync);
             SurfaceHolder s = getSurfaceHolder();
             Canvas cv = null;
             try {
@@ -130,7 +154,7 @@ public class Wall extends WallpaperService {
             } catch (Exception ignored) {
                 /* superfície ainda não pronta */
             } finally { if (cv != null) s.unlockCanvasAndPost(cv); }
-            if (visible) h.postDelayed(frame, 33);
+            if (visible) ch.postFrameCallback(vsync);
         }
 
         void paint(Canvas cv) {
@@ -141,7 +165,8 @@ public class Wall extends WallpaperService {
             if (f < 1) layer(cv, prevAmb, prevCor, t, 1 - f);
             layer(cv, amb, cor, t, f);
             // escurece embaixo, onde ficam os ícones
-            p.setShader(new LinearGradient(0, hh * .45f, 0, hh, 0, 0xB3000000, Shader.TileMode.CLAMP));
+            if (shade == null) shade = new LinearGradient(0, hh * .45f, 0, hh, 0, 0xB3000000, Shader.TileMode.CLAMP);
+            p.setShader(shade);
             p.setAlpha(255);
             cv.drawRect(0, 0, w, hh, p);
             p.setShader(null);
@@ -151,9 +176,9 @@ public class Wall extends WallpaperService {
         /** O widget de verdade, animado: vinil girando, barra andando, relógio vivo, pontos piscando. */
         void card(Canvas cv) {
             Mesa.St st = Mesa.latest;
-            SharedPreferences sp = getSharedPreferences("mesa", 0);
-            int W = sp.getInt("ww", 0), full = sp.getInt("wh", 0);
-            if (st == null || W == 0 || w < hh) return;
+            int[] sz = size(Wall.this, w);
+            int W = sz[0], full = sz[1];
+            if (st == null || w < hh) return;
             long now = SystemClock.uptimeMillis();
             float dt = last == 0 ? 0 : Math.min(.1f, (now - last) / 1000f);
             last = now;
@@ -164,7 +189,7 @@ public class Wall extends WallpaperService {
             slide = slide < 0 ? target : slide + (target - slide) * Math.min(1, dt * 2.2f);
             angle = (angle + dt * 72 * slide) % 360;
             cardCor = cardCor == 0 ? Mesa.latestCor : Draw.mix(Mesa.latestCor, cardCor, Math.min(1, dt * 1.5f));
-            int H = Math.min(full, W * 300 / 1168), top = TOP + (full - H) / 2, left = (w - W) / 2;
+            int H = Math.min(full, W * 300 / 1168), top = top(Wall.this, full, hh) + (full - H) / 2, left = (w - W) / 2;
             Mesa.St s = st.copy();
             if (s.playing) s.pos = Math.min(s.dur > 0 ? s.dur : Double.MAX_VALUE, s.pos + (SystemClock.elapsedRealtime() - Mesa.latestAt) / 1000.0);
             float t = now / 1000f;
@@ -186,17 +211,17 @@ public class Wall extends WallpaperService {
         void layer(Canvas cv, Bitmap a, int col, float t, float alpha) {
             double s1 = Math.sin(t * 2 * Math.PI / 23), c1 = Math.cos(t * 2 * Math.PI / 31), s2 = Math.sin(t * 2 * Math.PI / 41);
             if (a != null) {
-                p.setAlpha((int) (255 * alpha * (.8f + .12f * (float) s1)));
+                p.setAlpha((int) (255 * Math.min(1, alpha * glow * (.8f + .12f * (float) s1))));
                 float dx = (float) (c1 * w * .015), dy = (float) (s2 * hh * .015);
                 cv.drawBitmap(a, null, new RectF(-w * .04f + dx, -hh * .04f + dy, w * 1.04f + dx, hh * 1.04f + dy), p);
             }
             p.setAlpha(255);
             int a3 = Draw.mix(col, Color.BLACK, .30f);
             float gx = w * (.24f + .05f * (float) c1), gy = hh * (.22f + .06f * (float) s1);
-            p.setShader(new RadialGradient(gx, gy, Math.max(w, hh) * .38f, Draw.alpha(col, .20f * alpha), 0, Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(gx, gy, Math.max(w, hh) * .38f, Draw.alpha(col, Math.min(1, .20f * alpha * glow)), 0, Shader.TileMode.CLAMP));
             cv.drawRect(0, 0, w, hh, p);
             float hx = w * (.78f + .06f * (float) s2), hy = hh * (.8f + .05f * (float) c1);
-            p.setShader(new RadialGradient(hx, hy, Math.max(w, hh) * .32f, Draw.alpha(a3, .30f * alpha), 0, Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(hx, hy, Math.max(w, hh) * .32f, Draw.alpha(a3, Math.min(1, .30f * alpha * glow)), 0, Shader.TileMode.CLAMP));
             cv.drawRect(0, 0, w, hh, p);
             p.setShader(null);
         }
@@ -206,14 +231,15 @@ public class Wall extends WallpaperService {
      * Fundo pequeno (1/16 da tela) com a capa onde fica a capa do widget e a cor no resto do cartão,
      * desfocado; esticado na tela vira o brilho em volta do widget (igual ao modo ambiente do YouTube).
      */
-    static Bitmap ambient(Bitmap art, int col, int w, int h) {
+    static Bitmap ambient(Bitmap art, int col, int w, int h, boolean mid) {
         int sw = Math.max(8, w / 16), sh = Math.max(8, h / 16);
         Bitmap b = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         // posição do widget na tela inicial (deitado, largura toda: 9%–91% × 11%–42%); a capa esticada
         // embaixo do cartão inteiro vira um brilho com as várias cores dela (modo ambiente do YouTube)
-        RectF card = new RectF(sw * .04f, sh * .02f, sw * .96f, sh * .56f);  // um pouco maior que o cartão, pra vazar em volta
+        float y0 = mid ? .22f : .02f;
+        RectF card = new RectF(sw * .04f, sh * y0, sw * .96f, sh * (y0 + .54f));  // um pouco maior que o cartão, pra vazar em volta
         if (art != null) cv.drawBitmap(art, null, card, p);
         else { p.setColor(Draw.alpha(col, .5f)); cv.drawRect(card, p); }
         int r = Math.max(2, sw / 14);

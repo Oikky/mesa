@@ -502,7 +502,48 @@ def widget_state():
         "pos": m.get("position") or 0, "dur": m.get("duration") or 0,
         "vol": mx.get("vol", 0), "mute": bool(mx.get("mute")), "out": mx.get("short") or mx.get("name") or "",
         "laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []]),
+        "apk": apk_version(),
     }
+
+
+APK = ROOT / "android-widget" / "mesa-widget.apk"
+
+
+def apk_version():
+    """Versão do app Android que está no repositório (o app compara e avisa que tem atualização)."""
+    try:
+        return int((ROOT / "android-widget" / "VERSION").read_text().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+@app.get("/app")
+async def app_page(req: Request):
+    """Página pra abrir no Chrome do tablet: baixa o app da Mesa e configura o endereço deste PC num toque."""
+    host = req.headers.get("x-forwarded-host") or req.headers.get("host") or ""
+    base = f"https://{host}"
+    return HTMLResponse(APP_PAGE.replace("{{BASE}}", base).replace("{{V}}", str(apk_version())))
+
+
+@app.get("/app/mesa.apk")
+async def app_apk():
+    if not APK.exists():
+        return Response(status_code=404)
+    return FileResponse(APK, media_type="application/vnd.android.package-archive", filename="mesa.apk",
+                        headers={"Cache-Control": "no-cache"})
+
+
+APP_PAGE = """<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>App da Mesa</title>
+<style>body{margin:0;background:#0b0b0d;color:#e8e8ea;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}
+main{max-width:560px;padding:32px}h1{font-size:28px;margin:0 0 6px}p{color:#a4a7ab}ol{padding-left:22px}li{margin:14px 0}
+a.b{display:inline-block;margin-top:6px;padding:14px 22px;border-radius:14px;background:#fff;color:#0b0b0d;font-weight:600;text-decoration:none}
+a.s{background:#222326;color:#fff}code{color:#fff}</style>
+<main><h1>App da Mesa no tablet</h1><p>Widget, papel de parede animado e tela inicial limpa. Versão {{V}}.</p><ol>
+<li>Baixe e instale (o Chrome pede pra permitir instalar apps desta fonte: permita).<br><a class="b" href="/app/mesa.apk">Baixar o app</a></li>
+<li>Ligue o app neste PC: <code>{{BASE}}</code><br><a class="b s" href="mesa://config?base={{BASE}}">Configurar</a></li>
+<li>Nos Ajustes que abrirem, toque em cada item da lista (o que toca no tablet, fones, papel de parede, tela inicial).</li>
+</ol><p>Pra atualizar depois: quando aparecer “Atualização do app” na tela inicial, toque nela.</p></main></html>"""
 
 
 @app.api_route("/widget", methods=["GET", "POST"])
