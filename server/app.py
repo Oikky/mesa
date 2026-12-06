@@ -488,6 +488,33 @@ async def art(h: str):
     return Response(data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
 
 
+def widget_state():
+    m, mx = media.snapshot(), (mixer.state() or {}).get("master") or {}
+    return {
+        "title": m.get("title") or "", "artist": m.get("artist") or "", "source": m.get("source") or "",
+        "playing": bool(m.get("playing")), "art": m.get("art"),
+        "vol": mx.get("vol", 0), "mute": bool(mx.get("mute")), "out": mx.get("short") or mx.get("name") or "",
+    }
+
+
+@app.api_route("/widget", methods=["GET", "POST"])
+async def widget(req: Request, a: str = ""):
+    """Widget da tela inicial do tablet (app Android nativo): estado e comandos sem WebSocket."""
+    # navegador de outro site manda Origin; o widget nativo não manda nenhum
+    if (req.headers.get("origin") and not own_origin(req)) or not paired(req):
+        return Response(status_code=403)
+    if req.method == "POST":
+        mx = (mixer.state() or {}).get("master") or {}
+        if a in ("toggle", "next", "prev"):
+            await media.command(a)
+        elif a in ("up", "down") and mx:
+            mixer.set_volume("master", mx.get("vol", 0) + (0.05 if a == "up" else -0.05))
+        elif a == "mute" and mx:
+            mixer.set_mute("master", not mx.get("mute"))
+        await asyncio.sleep(0.35)  # o mixer aplica na thread dele
+    return widget_state()
+
+
 pair_lock = asyncio.Lock()
 
 
