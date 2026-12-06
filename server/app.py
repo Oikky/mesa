@@ -493,6 +493,7 @@ def widget_state():
     return {
         "title": m.get("title") or "", "artist": m.get("artist") or "", "source": m.get("source") or "",
         "playing": bool(m.get("playing")), "art": m.get("art"),
+        "pos": m.get("position") or 0, "dur": m.get("duration") or 0,
         "vol": mx.get("vol", 0), "mute": bool(mx.get("mute")), "out": mx.get("short") or mx.get("name") or "",
     }
 
