@@ -21,6 +21,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Correção de segurança: **aprovado o código de pareamento** (27/10/2026). Fazer agora (ver "Próximo").
 
 ## Amigo (Luiz) usando a Mesa — 22/10/2026
+- Tablet dele (06/12): **Redmi Pad SE** 11", 8 GB, 256 GB (Snapdragon 680, GPU fraca, tela 1920×1200
+  90 Hz). Gaveta de apps travava (vídeo no WhatsApp); correção no app v6. Se ainda pesar: modo leve.
 - [ ] 06/12: ele vai instalar o app Android pelo `/app` e escolher entre os rascunhos B+C do widget (resposta no WhatsApp).
 - [ ] Testar no tablet: botões do cartão (tocar/pular) com música, cartão em pé (o fundo só desenha deitado).
 - Repo público: https://github.com/Oikky/mesa (branch main). Ele instalou em `C:\Users\luizg\Mesa`
