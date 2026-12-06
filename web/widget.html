@@ -189,7 +189,8 @@ function artColor(url) {
       const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
       if (mx - mn > 50 && mx > 70) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     }
-    if (n) { const c = `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`; document.documentElement.style.setProperty("--a2", c); localStorage.setItem("mesa.widgetCor", c); }
+    const c = n >= 8 ? `rgb(${r / n | 0},${g / n | 0},${b / n | 0})` : "#b9bcc0"; // sem cor: cinza
+    document.documentElement.style.setProperty("--a2", c); localStorage.setItem("mesa.widgetCor", c);
   };
   img.src = url;
 }

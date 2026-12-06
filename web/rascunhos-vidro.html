@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa · rascunhos de vidro</title>
+<style>
+@font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url(fonts/inter-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@property --a2 { syntax: "<color>"; inherits: true; initial-value: #8a5cc4; }
+
+:root { --sans: "Inter", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: #050507; color: #fff; font: 400 14px/1.35 var(--sans); display: grid; place-items: center; overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+svg { width: 1em; height: 1em; fill: currentColor; }
+.pick { position: fixed; top: 10px; left: 50%; translate: -50% 0; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #111214; font: 500 12px var(--sans); z-index: 5; }
+.pick button { padding: 6px 12px; border-radius: 8px; color: #8a8a87; white-space: nowrap; }
+.pick button[aria-pressed="true"] { background: #26282b; color: #e8e8e6; }
+.note { position: fixed; left: 50%; bottom: 10px; translate: -50% 0; font: 500 12px var(--sans); color: #77777a; }
+
+/* a tela do tablet (1280×800): preto com a capa desfocada atrás, igual ao papel de parede "Brilho" */
+.tab { position: relative; width: 1280px; height: 800px; border-radius: 26px; overflow: hidden; scale: var(--fit, 1); isolation: isolate;
+  background: #000; box-shadow: 0 0 0 10px #111, 0 30px 80px rgba(0,0,0,.6); }
+.amb { position: absolute; inset: -12%; z-index: -1; background: center / cover; filter: blur(70px) saturate(1.5); opacity: .75;
+  mask: linear-gradient(#000 25%, transparent 75%); animation: drift 24s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(2%, 1.5%) scale(1.04); } }
+.bar-top { position: absolute; top: 14px; left: 26px; right: 26px; display: flex; justify-content: space-between; font: 600 15px var(--sans); }
+.dock { position: absolute; left: 50%; bottom: 20px; translate: -50% 0; display: flex; gap: 14px; padding: 14px 18px; border-radius: 30px; }
+.dock i { width: 56px; height: 56px; border-radius: 15px; background: rgba(255,255,255,.18); }
+.screen { position: absolute; inset: 0; display: none; }
+body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4"] #v4, body[data-v="5"] #v5, body[data-v="6"] #v6 { display: block; }
+
+/* ===== vidro (Liquid Glass): translúcido, desfoca o que tem atrás, borda com brilho na quina ===== */
+.glass { position: absolute; border-radius: 36px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 45%, rgba(255,255,255,.08)), rgba(14,14,18,.22);
+  backdrop-filter: blur(30px) saturate(1.7) brightness(1.05); -webkit-backdrop-filter: blur(30px) saturate(1.7);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.35), inset 0 -1px 1px rgba(255,255,255,.08), 0 18px 40px rgba(0,0,0,.28); }
+.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.7), rgba(255,255,255,.08) 28%, transparent 55%, rgba(255,255,255,.12) 80%, rgba(255,255,255,.4));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.dock.glass { position: absolute; border-radius: 30px; }
+
+/* tipografia estilo widget da Apple: rótulo pequeno, número grande, secundário com transparência */
+.lbl { font: 600 12px var(--sans); letter-spacing: .02em; text-transform: uppercase; color: rgba(255,255,255,.62); }
+.sub { color: rgba(255,255,255,.62); }
+.num { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.035em; line-height: .9; }
+.t { font: 600 22px/1.15 var(--sans); letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.a { font-size: 15px; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prog { height: 5px; border-radius: 9px; background: rgba(255,255,255,.18); overflow: hidden; }
+.prog b { display: block; height: 100%; border-radius: inherit; background: #fff; transform-origin: left; transform: scaleX(var(--p, 0)); }
+.times { display: flex; justify-content: space-between; font: 500 11px var(--sans); color: rgba(255,255,255,.55); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.ctl { display: flex; align-items: center; justify-content: space-between; }
+.ctl button { display: grid; place-items: center; width: 52px; height: 52px; font-size: 26px; }
+.ctl .pp { font-size: 34px; }
+.ctl .pp .i-pause, .playing .ctl .pp .i-play { display: none; }
+.playing .ctl .pp .i-pause { display: block; }
+.cover { aspect-ratio: 1; border-radius: 18px; background: linear-gradient(150deg, var(--a2), #111) center / cover; box-shadow: 0 10px 26px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.12); }
+
+/* vinil pequeno saindo da capa (a ideia do Clock), em versão limpa */
+.vin { position: relative; flex: none; }
+.vin .disc { position: absolute; top: 5%; bottom: 5%; aspect-ratio: 1; left: 8%; border-radius: 50%; transition: left .9s cubic-bezier(.3,.7,.2,1);
+  background: radial-gradient(circle, transparent 0 30%, #0c0c0e 30.5%), repeating-radial-gradient(circle, #0c0c0e 0 3px, #19191c 3.5px 4px);
+  box-shadow: 0 8px 20px rgba(0,0,0,.45); animation: spin 5s linear infinite paused; }
+.vin .disc::after { content: ""; position: absolute; inset: 33%; border-radius: 50%; background: inherit; background: var(--art, var(--a2)) center / cover; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.playing .vin .disc { left: 46%; animation-play-state: running; }
+.vin .cover { position: relative; height: 100%; z-index: 1; }
+@keyframes spin { to { rotate: 360deg; } }
+
+/* anéis de bateria (estilo Baterias do iOS) na cor da capa */
+.rings { display: flex; justify-content: space-around; }
+.ring { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ring .o { position: relative; width: var(--rs, 76px); height: var(--rs, 76px); }
+.ring .o > svg { width: 100%; height: 100%; rotate: -90deg; fill: none; }
+.ring .trk { stroke: rgba(255,255,255,.16); }
+.ring .val { stroke: var(--ring, #fff); stroke-linecap: round; transition: stroke-dasharray 1s cubic-bezier(.3,.7,.2,1); }
+.ring .ic { position: absolute; inset: 0; display: grid; place-items: center; }
+.ring .ic svg { width: 40%; height: 40%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ring b { font: 600 15px var(--sans); font-variant-numeric: tabular-nums; }
+
+/* ===== A · Um vidro só: capa + vinil, relógio empilhado com a barra, música e controles ===== */
+#v1 .glass.w { left: 56px; top: 64px; width: 1168px; height: 300px; padding: 26px; display: grid; grid-template-columns: auto auto 1fr; gap: 36px; align-items: center; }
+#v1 .vin { height: 248px; width: 380px; }
+#v1 .stk { display: flex; flex-direction: column; width: 150px; }
+#v1 .stk .num { font-size: 112px; }
+#v1 .stk .prog { margin: 14px 4px 0; }
+#v1 .stk .times { margin: 6px 4px 14px; }
+#v1 .side { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 12px; }
+#v1 .t { font-size: 28px; margin-top: 4px; }
+#v1 .ctl { margin-top: 20px; padding: 0 10px; }
+
+/* ===== B · Grade da Apple: relógio pequeno, música média, baterias média ===== */
+#v2 .g { position: absolute; top: 64px; }
+#v2 .clock { left: 56px; width: 260px; height: 260px; padding: 22px 24px; display: flex; flex-direction: column; }
+#v2 .clock .num { font-size: 92px; }
+#v2 .clock .date { margin-top: auto; }
+#v2 .clock .date b { display: block; font: 600 20px var(--sans); color: #fff; text-transform: none; letter-spacing: 0; }
+#v2 .music { left: 340px; width: 560px; height: 260px; padding: 22px; display: grid; grid-template-columns: auto 1fr; gap: 22px; }
+#v2 .music .vin { height: 216px; width: 216px; }
+#v2 .music .vin .disc { display: none; }
+#v2 .music .side { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
+#v2 .music .prog { margin-top: auto; }
+#v2 .music .ctl { margin-top: 10px; }
+#v2 .bat { left: 924px; width: 300px; height: 260px; padding: 22px 18px; display: flex; flex-direction: column; }
+#v2 .bat .rings { margin: auto 0; }
+#v2 .bat .ring { --rs: 78px; }
+#v2 .bat .ring b { font-size: 13px; }
+
+/* ===== C · Colorido (Tinted): vidro tingido com a cor da capa, tudo monocromático por cima ===== */
+#v3 .glass { background: linear-gradient(160deg, color-mix(in srgb, var(--a2) 55%, rgba(255,255,255,.2)), color-mix(in srgb, var(--a2) 25%, transparent) 60%);
+  backdrop-filter: blur(34px) saturate(1.2); }
+#v3 .w { left: 56px; top: 64px; width: 1168px; height: 300px; padding: 30px 34px; display: grid; grid-template-columns: auto 1fr auto; gap: 40px; align-items: center; }
+#v3 .cover { height: 240px; filter: grayscale(1) contrast(1.05); mix-blend-mode: luminosity; }
+#v3 .mid { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#v3 .mid .t { font-size: 34px; }
+#v3 .mid .prog { margin-top: 16px; }
+#v3 .mid .ctl { margin-top: 12px; max-width: 320px; }
+#v3 .clk { text-align: right; }
+#v3 .clk .num { font-size: 150px; }
+#v3 .clk .lbl { margin-top: 10px; }
+#v3 .rings { gap: 22px; justify-content: flex-end; margin-top: 18px; }
+#v3 .ring { --rs: 54px; }
+#v3 .ring b { font-size: 12px; }
+
+/* ===== B+C: a grade da Apple (B) com o vidro tingido pela capa (C) ===== */
+.tint { background: linear-gradient(160deg, color-mix(in srgb, var(--a2) 55%, rgba(255,255,255,.2)), color-mix(in srgb, var(--a2) 25%, transparent) 60%) !important;
+  backdrop-filter: blur(34px) saturate(1.2) !important; }
+.mono { filter: grayscale(1) contrast(1.05); mix-blend-mode: luminosity; }
+:is(#v4, #v6) .g { position: absolute; top: 64px; }
+:is(#v4, #v6) .clock { left: 56px; width: 260px; height: 260px; padding: 22px 24px; display: flex; flex-direction: column; }
+:is(#v4, #v6) .clock .num { font-size: 92px; }
+:is(#v4, #v6) .clock .date { margin-top: auto; }
+:is(#v4, #v6) .clock .date b { display: block; font: 600 20px var(--sans); color: #fff; text-transform: none; letter-spacing: 0; }
+:is(#v4, #v6) .music { left: 340px; width: 560px; height: 260px; padding: 22px; display: grid; grid-template-columns: auto 1fr; gap: 22px; }
+:is(#v4, #v6) .music .vin { height: 216px; width: 216px; }
+:is(#v4, #v6) .music .vin .disc { display: none; }
+:is(#v4, #v6) .music .side { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
+:is(#v4, #v6) .music .prog { margin-top: auto; }
+:is(#v4, #v6) .music .ctl { margin-top: 10px; }
+:is(#v4, #v6) .bat { left: 924px; width: 300px; height: 260px; padding: 22px 18px; display: flex; flex-direction: column; }
+:is(#v4, #v6) .bat .rings { margin: auto 0; }
+:is(#v4, #v6) .bat .ring { --rs: 78px; }
+/* 5 · relógio grande do C num widget largo + música média; só o relógio tingido */
+#v5 .g { position: absolute; top: 64px; height: 280px; }
+#v5 .clockbig { left: 56px; width: 470px; padding: 26px 30px; display: flex; flex-direction: column; }
+#v5 .clockbig .num { font-size: 132px; }
+#v5 .clockbig .lbl { margin-top: 10px; }
+#v5 .clockbig .rings { justify-content: flex-start; gap: 22px; margin-top: auto; }
+#v5 .clockbig .ring { --rs: 50px; flex-direction: row; gap: 10px; }
+#v5 .clockbig .ring b { font-size: 14px; }
+#v5 .music { left: 550px; width: 674px; padding: 24px; display: grid; grid-template-columns: auto 1fr; gap: 26px; }
+#v5 .music .vin { height: 232px; width: 360px; }
+#v5 .music .side { display: flex; flex-direction: column; min-width: 0; padding-top: 6px; }
+#v5 .music .t { font-size: 26px; margin-top: 6px; }
+#v5 .music .prog { margin-top: auto; }
+#v5 .music .ctl { margin-top: 8px; }
+</style>
+</head>
+<body data-v="1">
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M11 12.9 19.5 18a1 1 0 0 0 1.5-.86V6.86A1 1 0 0 0 19.5 6L11 11.1a1 1 0 0 0 0 1.8zM2.5 12.9 11 18V6l-8.5 5.1a1 1 0 0 0 0 1.8z"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M13 12.9 4.5 18A1 1 0 0 1 3 17.14V6.86A1 1 0 0 1 4.5 6L13 11.1a1 1 0 0 1 0 1.8zM21.5 12.9 13 18V6l8.5 5.1a1 1 0 0 1 0 1.8z"/></symbol>
+  <symbol id="laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></symbol>
+  <symbol id="tablet" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+</svg>
+<nav class="pick" aria-label="Rascunhos">
+  <button data-v="1">A · Vidro único</button><button data-v="2">B · Grade da Apple</button><button data-v="3">C · Colorido</button><button data-v="4">B+C 1 · Grade colorida</button><button data-v="5">B+C 2 · Relógio largo</button><button data-v="6">B+C 3 · Só a música colorida</button>
+</nav>
+
+<div class="tab" id="tab">
+  <div class="amb"></div>
+  <div class="bar-top"><span class="hm">00:00</span><span>100%</span></div>
+
+  <section class="screen" id="v1">
+    <div class="glass w card">
+      <div class="vin"><div class="disc"></div><div class="cover"></div></div>
+      <div class="stk"><span class="num hh">00</span><div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="num mm">00</span></div>
+      <div class="side"><div class="lbl src"></div><div class="t"></div><div class="a"></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="v2">
+    <div class="glass g clock"><span class="num hh">00</span><span class="num mm">00</span><div class="lbl date"><span class="dow"></span><b class="day"></b></div></div>
+    <div class="glass g music card">
+      <div class="vin"><div class="disc"></div><div class="cover"></div></div>
+      <div class="side"><div class="lbl src"></div><div class="t" style="margin-top:8px"></div><div class="a" style="margin-top:4px"></div>
+        <div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </div>
+    <div class="glass g bat"><div class="lbl">Baterias</div><div class="rings"></div></div>
+  </section>
+
+  <section class="screen" id="v3">
+    <div class="glass w card">
+      <div class="cover"></div>
+      <div class="mid"><div class="lbl src"></div><div class="t"></div><div class="a"></div>
+        <div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+      <div class="clk"><span class="num hm">00:00</span><div class="lbl date2"></div><div class="rings"></div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="v4">
+    <div class="glass g clock tint"><span class="num hh">00</span><span class="num mm">00</span><div class="lbl date"><span class="dow"></span><b class="day"></b></div></div>
+    <div class="glass g music card tint">
+      <div class="vin"><div class="disc"></div><div class="cover mono"></div></div>
+      <div class="side"><div class="lbl src"></div><div class="t" style="margin-top:8px"></div><div class="a" style="margin-top:4px"></div>
+        <div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </div>
+    <div class="glass g bat tint"><div class="lbl">Baterias</div><div class="rings"></div></div>
+  </section>
+
+  <section class="screen" id="v5">
+    <div class="glass g clockbig tint"><span class="num hm">00:00</span><div class="lbl date2"></div><div class="rings"></div></div>
+    <div class="glass g music card">
+      <div class="vin"><div class="disc"></div><div class="cover"></div></div>
+      <div class="side"><div class="lbl src"></div><div class="t"></div><div class="a" style="margin-top:4px"></div>
+        <div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="v6">
+    <div class="glass g clock "><span class="num hh">00</span><span class="num mm">00</span><div class="lbl date"><span class="dow"></span><b class="day"></b></div></div>
+    <div class="glass g music card tint">
+      <div class="vin"><div class="disc"></div><div class="cover "></div></div>
+      <div class="side"><div class="lbl src"></div><div class="t" style="margin-top:8px"></div><div class="a" style="margin-top:4px"></div>
+        <div class="prog"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div>
+        <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </div>
+    <div class="glass g bat "><div class="lbl">Baterias</div><div class="rings"></div></div>
+  </section>
+
+  <div class="dock glass"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<p class="note">rascunho · fundo = papel de parede "Brilho" (capa desfocada) · música, hora e baterias ao vivo</p>
+
+<script>
+const $$ = (s) => document.querySelectorAll(s);
+const fit = () => document.getElementById("tab").style.setProperty("--fit", Math.min(1, (innerWidth - 40) / 1280, (innerHeight - 110) / 800));
+addEventListener("resize", fit); fit();
+$$(".pick button").forEach((b) => b.onclick = () => { document.body.dataset.v = b.dataset.v; $$(".pick button").forEach((x) => x.setAttribute("aria-pressed", x === b)); });
+$$(".pick button")[0].setAttribute("aria-pressed", "true");
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"], MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+let st = { title: "", artist: "", source: "", playing: false, pos: 0, dur: 0 }, at = performance.now(), artUrl = null, ringKey = "";
+
+function artColor(url) {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = c.height = 24;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (mx - mn > 50 && mx > 70) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    }
+    document.documentElement.style.setProperty("--a2", n >= 8 ? `rgb(${r / n | 0},${g / n | 0},${b / n | 0})` : "#b9bcc0"); // sem cor: cinza
+  };
+  img.src = url;
+}
+
+// YouTube: a 1280×720; se o vídeo não tiver (vem um quadro de 120×90), a 320×180 (as outras têm faixas pretas)
+const thumbs = {};
+function ytThumb(id) {
+  return thumbs[id] ??= new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok(img.naturalWidth > 120 ? img.src : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
+    img.onerror = () => ok(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
+    img.src = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+  });
+}
+
+function rings(list) {
+  const C = 2 * Math.PI * 44;
+  const html = list.map((d) => `<div class="ring"><div class="o"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44" stroke-width="9"/><circle class="val" cx="50" cy="50" r="44" stroke-width="9" stroke-dasharray="${C * (d.pct ?? 0) / 100} ${C}"/></svg>
+    <div class="ic"><svg><use href="#${d.ic}"/></svg></div></div><b>${d.pct == null ? "—" : d.pct + "%"}${d.charging ? " ⚡︎" : ""}</b></div>`).join("");
+  $$(".rings").forEach((e) => e.innerHTML = html);
+}
+
+async function poll() {
+  const [a, b] = await Promise.allSettled([fetch("/widget", { cache: "no-store" }).then((r) => r.json()), fetch("tablet-dados.json", { cache: "no-store" }).then((r) => r.json())]);
+  if (a.status === "fulfilled") { st = a.value; at = performance.now(); }
+  const tab = b.status === "fulfilled" ? b.value : null;
+  // capa em alta do YouTube quando dá (a do Windows é 150×83)
+  const art = st.yt ? await ytThumb(st.yt) : st.art;
+  if (art !== artUrl) {
+    artUrl = art;
+    $$(".cover, .amb").forEach((e) => e.style.backgroundImage = art ? `url(${art})` : "");
+    $$(".vin .disc").forEach((e) => e.style.setProperty("--art", art ? `url(${art})` : ""));
+    if (st.art) artColor(st.art);
+  }
+  $$(".t").forEach((e) => e.textContent = st.title || "Nada tocando");
+  $$(".a").forEach((e) => e.textContent = st.artist || "");
+  $$(".src").forEach((e) => e.textContent = st.source ? `${st.source} · ${st.playing ? "Tocando" : "Pausado"}` : "Mesa");
+  $$(".card").forEach((e) => e.classList.toggle("playing", !!st.playing));
+  const list = [];
+  if (st.laptop) list.push({ ic: "laptop", ...st.laptop });
+  if (tab?.battery) list.push({ ic: "tablet", ...tab.battery });
+  for (const d of st.bt || []) list.push({ ic: "headphones", pct: d.pct });
+  const k = JSON.stringify(list);
+  if (k !== ringKey) { ringKey = k; rings(list); }
+}
+function tick() {
+  const d = new Date(), h = String(d.getHours()).padStart(2, "0"), m = String(d.getMinutes()).padStart(2, "0");
+  $$(".hh").forEach((e) => e.textContent = h); $$(".mm").forEach((e) => e.textContent = m); $$(".hm").forEach((e) => e.textContent = `${h}:${m}`);
+  $$(".dow").forEach((e) => e.textContent = DAYS[d.getDay()]); $$(".day").forEach((e) => e.textContent = `${d.getDate()} de ${MON[d.getMonth()]}`);
+  $$(".date2").forEach((e) => e.textContent = `${DAYS[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}`);
+  const pos = Math.min(st.dur || 0, (st.pos || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
+  $$(".prog").forEach((e) => e.style.setProperty("--p", st.dur ? pos / st.dur : 0));
+  $$(".pos").forEach((e) => e.textContent = fmt(pos)); $$(".dur").forEach((e) => e.textContent = fmt(st.dur || 0));
+}
+poll(); setInterval(poll, 2000); setInterval(tick, 500); tick();
+</script>
+</body>
+</html>
