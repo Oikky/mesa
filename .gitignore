@@ -30,3 +30,4 @@ graphify-out/
 .ruff_cache/
 node_modules/
 web/tablet-fundo.png
+web/tablet-dados.json

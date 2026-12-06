@@ -37,6 +37,7 @@ if sys.stdout is None or sys.stderr is None:
         log.replace(log.with_suffix(".old.log"))
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
+import battery  # noqa: E402
 from certs import DIR as CERT_DIR, ensure_certs, lan_ips  # noqa: E402
 import icons  # noqa: E402
 from media import Media  # noqa: E402
@@ -489,12 +490,14 @@ async def art(h: str):
 
 
 def widget_state():
-    m, mx = media.snapshot(), (mixer.state() or {}).get("master") or {}
+    st = mixer.state() or {}
+    m, mx = media.snapshot(), st.get("master") or {}
     return {
         "title": m.get("title") or "", "artist": m.get("artist") or "", "source": m.get("source") or "",
         "playing": bool(m.get("playing")), "art": m.get("art"),
         "pos": m.get("position") or 0, "dur": m.get("duration") or 0,
         "vol": mx.get("vol", 0), "mute": bool(mx.get("mute")), "out": mx.get("short") or mx.get("name") or "",
+        "laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []]),
     }
 
 

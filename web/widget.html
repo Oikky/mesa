@@ -106,29 +106,68 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 #v1 .ctl button:not(.pp) { width: 58px; height: 58px; color: #e4e6e8; }
 #v1 .ctl button:not(.pp) svg { width: 30px; height: 30px; }
 
+/* ===== parado: relógio + anéis de bateria (cor do relógio) ===== */
+.w { transition: --a2 1.2s, opacity .5s, visibility .5s; }
+body:not([data-mode="idle"]) .w.idle, body[data-mode="idle"] .w.play { opacity: 0; visibility: hidden; }
+.w.idle { grid-template-columns: auto 1fr; gap: 56px; padding: 0 56px; }
+.w.idle::before { background: radial-gradient(ellipse 50% 80% at 18% 50%, color-mix(in srgb, var(--a2) 24%, transparent), transparent 72%),
+  radial-gradient(ellipse 45% 60% at 80% 85%, color-mix(in srgb, var(--a3) 30%, transparent), transparent 70%); }
+.idle .when { display: flex; flex-direction: column; gap: 14px; }
+.idle .clk { --fs: 168px; }
+.idle .date { font: 500 13px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8a9096; padding-left: 6px; }
+.rings { display: flex; justify-content: flex-end; gap: 26px; min-width: 0; }
+.ring { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 128px; }
+.ring .o { position: relative; width: 128px; height: 128px; color: var(--a1); }
+.ring .o > svg { width: 100%; height: 100%; rotate: -90deg; fill: none; overflow: visible; }
+.ring .trk { stroke: color-mix(in srgb, var(--a2) 14%, #121519); }
+.ring .val { stroke: url(#rg); stroke-linecap: round; transition: stroke-dasharray .8s cubic-bezier(.3,.7,.2,1); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--a2) 55%, transparent)); }
+.ring .ic { position: absolute; inset: 0; display: grid; place-items: center; }
+.ring .ic svg { width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ring .bolt { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 50%; display: none; place-items: center; background: #020304; }
+.ring.chg .bolt { display: grid; }
+.ring .bolt svg { width: 16px; height: 16px; fill: var(--a1); stroke: none; }
+.ring b { font: 700 26px/1 var(--grot); letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: #dcdee0; }
+.ring b small { font-size: 15px; color: #8a9096; margin-left: 1px; }
+.ring span { font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #8a9096; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ring.low b { color: #fff; }
+
+/* seletor só do rascunho, pra ver os 3 estados */
+.pick { position: fixed; top: 10px; left: 50%; translate: -50% 0; display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #111214; font: 500 12px var(--mono); }
+.pick button { padding: 6px 10px; border-radius: 7px; color: #8a8a87; }
+.pick button[aria-pressed="true"] { background: #26282b; color: #e8e8e6; }
 </style>
 </head>
-<body data-v="1">
+<body data-v="1" data-mode="play">
 <svg width="0" height="0" style="position:absolute">
   <symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></symbol>
   <symbol id="prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></symbol>
   <symbol id="next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6v12h2V6z"/></symbol>
+  <symbol id="laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></symbol>
+  <symbol id="tablet" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: var(--a1)"/><stop offset="1" style="stop-color: var(--a2)"/></linearGradient>
 </svg>
+<nav class="pick" aria-label="Estado">
+  <button data-f="">Automático</button><button data-f="pc">PC tocando</button><button data-f="tab">Tablet tocando</button><button data-f="idle">Parado</button><button data-f="solo">Parado sem PC</button>
+</nav>
 
 
 <div class="tab" id="tab">
-  <section class="screen" id="v1"><div class="w">
+  <section class="screen" id="v1"><div class="w play">
     <div class="dw"><div class="sleeve"></div><div class="disc"><div class="lab"></div></div><div class="sheen"></div></div>
     <div class="stk"><span class="clk h">00</span><div class="bar"><b></b></div><div class="times"><span class="pos">0:00</span><span class="dur">0:00</span></div><span class="clk m">00</span></div>
     <div class="side">
       <div class="info"><div class="src"></div><div class="t"></div><div class="a"></div></div>
       <div class="ctl"><button aria-label="Anterior"><svg><use href="#prev"/></svg></button><button class="pp" aria-label="Tocar ou pausar"><svg class="i-play"><use href="#play"/></svg><svg class="i-pause"><use href="#pause"/></svg></button><button aria-label="Próxima"><svg><use href="#next"/></svg></button></div>
     </div>
-  </div></section>
+  </div>
+  <div class="w idle"><div class="when"><span class="clk hm">00:00</span><span class="date"></span></div><div class="rings"></div></div>
+  </section>
 
 </div>
-<p class="note">rascunho · fundo = print atual do tablet · música e hora ao vivo da Mesa (/widget) · no Android vira imagem desenhada pelo app</p>
+<p class="note">rascunho · fundo = print atual do tablet · PC ao vivo (/widget) · tablet ao vivo pelo adb (no app vem do próprio Android) · no Android vira imagem desenhada pelo app</p>
 
 <script>
 const $$ = (s) => document.querySelectorAll(s);
@@ -136,9 +175,10 @@ const fit = () => document.getElementById("tab").style.setProperty("--fit", Math
 addEventListener("resize", fit); fit();
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-let st = { title: "Nada tocando", artist: "", source: "", playing: false, pos: 0, dur: 0 }, at = performance.now(), artUrl = null;
+let st = { title: "", artist: "", source: "", playing: false, pos: 0, dur: 0 }, at = performance.now(), artUrl = null;
 
 // cor da capa: média dos pixels mais saturados (mesma ideia do tablet)
+const saved = localStorage.getItem("mesa.widgetCor"); if (saved) document.documentElement.style.setProperty("--a2", saved);
 function artColor(url) {
   const img = new Image();
   img.onload = () => {
@@ -149,29 +189,81 @@ function artColor(url) {
       const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
       if (mx - mn > 50 && mx > 70) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     }
-    if (n) document.documentElement.style.setProperty("--a2", `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`);
+    if (n) { const c = `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`; document.documentElement.style.setProperty("--a2", c); localStorage.setItem("mesa.widgetCor", c); }
   };
   img.src = url;
 }
 
+// fontes: a Mesa no PC (/widget) e o próprio tablet (no rascunho, coletor adb → tablet-dados.json)
+let pc = null, tab = null, force = "", pausedAt = 0, last = "";
+const APPS = { "com.google.android.youtube": "YouTube", "com.google.android.apps.youtube.music": "YT Music", "com.spotify.music": "Spotify", "com.android.chrome": "Chrome" };
+const SAMPLE = { app: "com.spotify.music", title: "Exemplo do tablet", artist: "(nada tocando no tablet agora)", playing: true, pos: 42, dur: 200, at: Date.now() / 1000 };
+const IDLE_AFTER = 15000; // pausou: espera 15 s antes de virar a tela parada
+
 async function poll() {
-  try {
-    st = await (await fetch("/widget", { cache: "no-store" })).json(); at = performance.now();
-    if (st.art !== artUrl) {
-      artUrl = st.art;
-      $$(".sleeve, .lab").forEach((e) => e.style.backgroundImage = artUrl ? `url(${artUrl})` : "");
-      if (artUrl) artColor(artUrl);
-    }
-    $$(".t").forEach((e) => e.textContent = st.title || "Nada tocando");
-    $$(".a").forEach((e) => e.textContent = st.artist);
-    $$(".src").forEach((e) => e.textContent = `${st.source || "Mesa"} · ${st.playing ? "tocando" : "pausado"}`);
-    $$(".w").forEach((e) => e.classList.toggle("is-playing", st.playing));
-  } catch { /* Mesa fora: fica o último estado */ }
+  const [a, b] = await Promise.allSettled([fetch("/widget", { cache: "no-store" }).then((r) => r.json()), fetch("tablet-dados.json", { cache: "no-store" }).then((r) => r.json())]);
+  pc = a.status === "fulfilled" ? a.value : null;
+  tab = b.status === "fulfilled" ? b.value : null;
+  if (force === "solo") pc = null;
+  render();
 }
+
+function pick() {
+  const tm = tab?.media;
+  if (force === "pc" || (!force && pc?.playing)) return { ...pc, from: "pc" };
+  if (force === "tab" || (!force && tm?.playing)) {
+    const m = tm?.playing ? tm : SAMPLE;
+    return { title: m.title, artist: m.artist, source: "Tablet · " + (APPS[m.app] || m.app.split(".").pop()), playing: true, art: null, dur: m.dur,
+      pos: m.pos + (Date.now() / 1000 - (tab?.at || m.at)), from: "tab" };
+  }
+  return null;
+}
+
+function rings() {
+  const list = [];
+  if (pc?.laptop) list.push({ ic: "laptop", name: "Notebook", ...pc.laptop });
+  if (tab?.battery) list.push({ ic: "tablet", name: "Tablet", ...tab.battery });
+  if (tab?.headset) list.push({ ic: "headphones", name: tab.headset.name, pct: tab.headset.pct });
+  for (const d of pc?.bt || []) list.push({ ic: "headphones", name: d.name, pct: d.pct });
+  const C = 2 * Math.PI * 44;
+  document.querySelector(".rings").innerHTML = list.slice(0, 5).map((d) => {
+    const p = d.pct ?? 0;
+    return `<div class="ring${d.charging ? " chg" : ""}${p <= 20 ? " low" : ""}"><div class="o">
+      <svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="44" stroke-width="8"/><circle class="val" cx="50" cy="50" r="44" stroke-width="8" stroke-dasharray="${C * p / 100} ${C}"/></svg>
+      <div class="ic"><svg><use href="#${d.ic}"/></svg></div><div class="bolt"><svg><use href="#bolt"/></svg></div></div>
+      <b>${d.pct == null ? "—" : d.pct + "<small>%</small>"}</b><span>${d.name}</span></div>`;
+  }).join("");
+}
+
+function render() {
+  const cur = pick();
+  if (cur) { st = cur; at = performance.now(); pausedAt = 0; }
+  else if (force === "idle" || force === "solo") pausedAt = 1;
+  else if (!pausedAt) pausedAt = Date.now();
+  const idle = !cur && (force || Date.now() - pausedAt >= IDLE_AFTER || !st.title);
+  document.body.dataset.mode = idle ? "idle" : "play";
+  if (!cur && !idle && pc) { st = { ...pc }; at = performance.now(); } // pausado há pouco: continua no player
+  if (st.art !== artUrl) {
+    artUrl = st.art;
+    $$(".sleeve, .lab").forEach((e) => e.style.backgroundImage = artUrl ? `url(${artUrl})` : "");
+    if (artUrl) artColor(artUrl);
+  }
+  $$(".t").forEach((e) => e.textContent = st.title || "Nada tocando");
+  $$(".a").forEach((e) => e.textContent = st.artist || "");
+  $$(".src").forEach((e) => e.textContent = `${st.source || "Mesa"} · ${st.playing ? "tocando" : "pausado"}`);
+  $$(".w.play").forEach((e) => e.classList.toggle("is-playing", !!st.playing));
+  const key = JSON.stringify([pc?.laptop, pc?.bt, tab?.battery, tab?.headset]);
+  if (key !== last) { last = key; rings(); }
+}
+
+$$(".pick button").forEach((b) => b.onclick = () => { force = b.dataset.f; $$(".pick button").forEach((x) => x.setAttribute("aria-pressed", x === b)); poll(); });
+$$(".pick button")[0].setAttribute("aria-pressed", "true");
+const DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 function tick() {
   const d = new Date(), h = String(d.getHours()).padStart(2, "0"), m = String(d.getMinutes()).padStart(2, "0");
   $$(".clk.h").forEach((e) => e.textContent = h); $$(".clk.m").forEach((e) => e.textContent = m);
   $$(".clk.hm").forEach((e) => e.textContent = `${h}:${m}`);
+  $$(".date").forEach((e) => e.textContent = `${DAYS[d.getDay()]} · ${d.getDate()} ${MON[d.getMonth()]}`);
   const pos = Math.min(st.dur || 0, (st.pos || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
   $$(".bar").forEach((e) => e.style.setProperty("--p", st.dur ? pos / st.dur : 0));
   const on = st.dur ? Math.round(pos / st.dur * 24) : 0;
