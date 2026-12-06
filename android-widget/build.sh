@@ -8,7 +8,7 @@ KS="$HOME/Android/mesa-widget.jks"
 rm -rf out && mkdir -p out/gen out/classes out/dex
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass mesamesa -keypass mesamesa -alias mesa -keyalg RSA -validity 10000 -dname "CN=Mesa" >/dev/null
 "$BT/aapt2" compile --dir res -o out/res.zip
-"$BT/aapt2" link out/res.zip -I "$JAR" --manifest AndroidManifest.xml --java out/gen --min-sdk-version 31 --target-sdk-version 35 -o out/base.apk
+"$BT/aapt2" link out/res.zip -I "$JAR" -A assets --manifest AndroidManifest.xml --java out/gen --min-sdk-version 31 --target-sdk-version 35 -o out/base.apk
 javac -source 17 -target 17 -cp "$JAR" -d out/classes $(find src out/gen -name '*.java') 2>&1 | grep -v "warning: \[options\]" || true
 "$BT/d8.bat" --min-api 31 --lib "$JAR" --output out/dex $(find out/classes -name '*.class')
 cp out/base.apk out/unsigned.apk

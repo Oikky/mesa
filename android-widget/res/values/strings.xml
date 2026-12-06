@@ -1,6 +1,6 @@
 <resources>
   <string name="app_name">Mesa Widget</string>
-  <string name="n_player">Mesa · Player</string><string name="d_player">Capa, música e controles</string>
-  <string name="n_volume">Mesa · Volume</string><string name="d_volume">Volume do notebook com teclas</string>
-  <string name="n_strip">Mesa · Barra</string><string name="d_strip">Faixa fina: música + volume</string>
+  <string name="n_player">Mesa</string><string name="d_player">Música (do PC ou do tablet), hora e baterias</string>
+  <string name="n_wall">Mesa · Brilho</string><string name="d_wall">Fundo preto com o brilho da cor da música</string>
+  <string name="n_listener">Mesa · mídia do tablet</string>
 </resources>

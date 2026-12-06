@@ -1,4 +1,0 @@
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="150dp" android:minHeight="180dp"
-  android:targetCellWidth="2" android:targetCellHeight="2" android:initialLayout="@layout/w_volume" android:previewLayout="@layout/w_volume"
-  android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
-  android:description="@string/d_volume"/>

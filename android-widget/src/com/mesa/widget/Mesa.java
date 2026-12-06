@@ -4,29 +4,67 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.bluetooth.BluetoothClass;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Os 3 widgets compartilham tudo: busca o /widget da Mesa uma vez e desenha todos. */
+/**
+ * Widget da tela inicial: o que toca no PC (Mesa) ou no próprio tablet, com o relógio do Clock;
+ * nada tocando há 15 s vira relógio + anéis de bateria. Tudo desenhado num bitmap (Draw).
+ */
 public class Mesa extends AppWidgetProvider {
     // shortcut: endereço fixo do Tailscale deste notebook; pra outro PC, trocar aqui (ou virar configuração)
     static final String BASE = "https://baioz-note.tail79b93c.ts.net:10443";
     static final String WEBAPK = "org.chromium.webapk.a4ebc90c4b04426be_v2";
     static final String CMD = "com.mesa.widget.CMD";
-    static final Class<?>[] ALL = {Player.class, Volume.class, Strip.class};
-    static String artUrl;
-    static Bitmap art;
+    static final long IDLE_AFTER = 15000;  // pausou: espera 15 s antes de virar a tela parada
+
+    /** O que o widget mostra. */
+    static class St {
+        boolean idle, playing, fromTab;
+        String src = "", title = "", artist = "";
+        double pos, dur;
+        Bitmap art;
+        String artKey;
+        final List<Ring> rings = new ArrayList<>();
+    }
+
+    static class Ring {
+        final int icon; final String name; final int pct; final boolean charging;
+        Ring(int icon, String name, int pct, boolean charging) { this.icon = icon; this.name = name; this.pct = pct; this.charging = charging; }
+    }
+
+    static String pcArtUrl;
+    static Bitmap pcArt;
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { run(c, null); }
+
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { run(c, null); }
 
     @Override public void onReceive(Context c, Intent i) {
         if (CMD.equals(i.getAction())) run(c, i.getStringExtra("a"));
@@ -37,15 +75,137 @@ public class Mesa extends AppWidgetProvider {
         PendingResult pr = goAsync();
         Context app = c.getApplicationContext();
         new Thread(() -> {
-            try { draw(app, fetch(a)); }
-            catch (Exception e) { draw(app, null); }
+            try { update(app, a); }
+            catch (Exception e) { android.util.Log.e("Mesa", "update", e); }
             finally { schedule(app); pr.finish(); }
         }).start();
     }
 
+    static synchronized void update(Context c, String a) {
+        // comando: "t:" vai pro player do tablet, o resto pra Mesa no PC
+        if (a != null && a.startsWith("t:")) { tabCommand(c, a.substring(2)); a = null; sleep(350); }
+        JSONObject pc = null;
+        try { pc = fetchPc(a); } catch (Exception ignored) { /* PC fora do ar: segue só com o tablet */ }
+        MediaController tab = tabController(c);
+        St s = build(c, pc, tab);
+        int a2 = Draw.accent(c, s.art);
+        if (s.art != null) Wall.publish(c, a2, s.art, s.artKey);
+        else Wall.publish(c, a2, null, null);
+        draw(c, s, a2);
+    }
+
+    static St build(Context c, JSONObject pc, MediaController tab) {
+        St s = new St();
+        PlaybackState ts = tab == null ? null : tab.getPlaybackState();
+        boolean tabPlaying = ts != null && ts.getState() == PlaybackState.STATE_PLAYING;
+        boolean pcPlaying = pc != null && pc.optBoolean("playing");
+        SharedPreferences p = c.getSharedPreferences("mesa", 0);
+        long now = System.currentTimeMillis();
+        if (pcPlaying || tabPlaying) p.edit().putLong("lastPlay", now).apply();
+        boolean recent = now - p.getLong("lastPlay", 0) < IDLE_AFTER;
+        boolean pcHas = pc != null && !pc.optString("title").isEmpty();
+        if (pcPlaying || (!tabPlaying && recent && pcHas)) fromPc(s, pc);
+        else if (tabPlaying || (recent && tab != null && tab.getMetadata() != null)) fromTab(c, s, tab, ts);
+        else s.idle = true;
+
+        BatteryManager bm = c.getSystemService(BatteryManager.class);
+        if (pc != null) {
+            JSONObject l = pc.optJSONObject("laptop");
+            if (l != null) s.rings.add(new Ring(R.drawable.ic_laptop, "Notebook", l.optInt("pct"), l.optBoolean("charging")));
+        }
+        s.rings.add(new Ring(R.drawable.ic_tablet, "Tablet", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging()));
+        headsets(c, s.rings);
+        JSONArray bt = pc == null ? null : pc.optJSONArray("bt");
+        for (int i = 0; bt != null && i < bt.length(); i++) {
+            JSONObject d = bt.optJSONObject(i);
+            if (d != null) s.rings.add(new Ring(R.drawable.ic_headphones, d.optString("name"), d.optInt("pct", -1), false));
+        }
+        return s;
+    }
+
+    static void fromPc(St s, JSONObject pc) {
+        s.playing = pc.optBoolean("playing");
+        s.title = pc.optString("title");
+        s.artist = pc.optString("artist");
+        s.src = pc.optString("source", "Mesa");
+        s.pos = pc.optDouble("pos", 0);
+        s.dur = pc.optDouble("dur", 0);
+        s.art = pcArt;
+        s.artKey = pcArtUrl;
+    }
+
+    static void fromTab(Context c, St s, MediaController mc, PlaybackState ps) {
+        MediaMetadata md = mc.getMetadata();
+        s.fromTab = true;
+        s.playing = ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
+        if (md != null) {
+            CharSequence t = md.getText(MediaMetadata.METADATA_KEY_TITLE);
+            if (t == null) t = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            CharSequence ar = md.getText(MediaMetadata.METADATA_KEY_ARTIST);
+            if (ar == null) ar = md.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+            s.title = t == null ? "" : t.toString();
+            s.artist = ar == null ? "" : ar.toString();
+            s.dur = md.getLong(MediaMetadata.METADATA_KEY_DURATION) / 1000.0;
+            Bitmap b = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+            s.art = b == null ? null : square(b);
+            s.artKey = b == null ? null : mc.getPackageName() + "|" + s.title;
+        }
+        if (ps != null) {
+            long p = ps.getPosition();
+            if (s.playing) p += (long) ((SystemClock.elapsedRealtime() - ps.getLastPositionUpdateTime()) * ps.getPlaybackSpeed());
+            s.pos = Math.max(0, p / 1000.0);
+        }
+        String app = mc.getPackageName();
+        try { app = c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(app, 0)).toString(); }
+        catch (Exception ignored) { /* fica o nome do pacote */ }
+        s.src = "Tablet · " + app;
+    }
+
+    /** Fones Bluetooth conectados no tablet (classe áudio), com bateria quando o fone informa. */
+    static void headsets(Context c, List<Ring> out) {
+        try {
+            BluetoothManager bm = c.getSystemService(BluetoothManager.class);
+            if (bm == null || bm.getAdapter() == null || !bm.getAdapter().isEnabled()) return;
+            for (BluetoothDevice d : bm.getAdapter().getBondedDevices()) {
+                BluetoothClass k = d.getBluetoothClass();
+                if (k == null || k.getMajorDeviceClass() != BluetoothClass.Device.Major.AUDIO_VIDEO) continue;
+                // shortcut: isConnected/getBatteryLevel são API escondida (lista cinza); se um Android novo bloquear, some o anel do fone
+                if (!(Boolean) BluetoothDevice.class.getMethod("isConnected").invoke(d)) continue;
+                int lvl = (Integer) BluetoothDevice.class.getMethod("getBatteryLevel").invoke(d);
+                out.add(new Ring(R.drawable.ic_headphones, d.getName() == null ? "Fone" : d.getName(), lvl, false));
+            }
+        } catch (Exception ignored) { /* sem permissão de Bluetooth: sem anel do fone */ }
+    }
+
+    static MediaController tabController(Context c) {
+        try {
+            MediaSessionManager m = c.getSystemService(MediaSessionManager.class);
+            List<MediaController> l = m.getActiveSessions(new ComponentName(c, Listener.class));
+            MediaController first = null;
+            for (MediaController mc : l) {
+                PlaybackState ps = mc.getPlaybackState();
+                if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) return mc;
+                if (first == null && mc.getMetadata() != null) first = mc;
+            }
+            return first;
+        } catch (SecurityException e) { return null; }  // acesso a notificações não liberado
+    }
+
+    static void tabCommand(Context c, String a) {
+        MediaController mc = tabController(c);
+        if (mc == null) return;
+        MediaController.TransportControls t = mc.getTransportControls();
+        PlaybackState ps = mc.getPlaybackState();
+        if ("toggle".equals(a)) { if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) t.pause(); else t.play(); }
+        else if ("next".equals(a)) t.skipToNext();
+        else if ("prev".equals(a)) t.skipToPrevious();
+    }
+
     static byte[] get(String url, String method) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(4000); h.setReadTimeout(5000); h.setRequestMethod(method);
+        h.setConnectTimeout(2500); h.setReadTimeout(4000); h.setRequestMethod(method);
         try (InputStream in = h.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192]; int n;
@@ -54,21 +214,23 @@ public class Mesa extends AppWidgetProvider {
         } finally { h.disconnect(); }
     }
 
-    static JSONObject fetch(String a) throws Exception {
+    static JSONObject fetchPc(String a) throws Exception {
         JSONObject s = new JSONObject(new String(get(BASE + "/widget" + (a == null ? "" : "?a=" + a), a == null ? "GET" : "POST"), "UTF-8"));
         String u = s.optString("art", "");
-        if (u.isEmpty() || "null".equals(u)) { artUrl = null; art = null; }
-        else if (!u.equals(artUrl)) {
+        if (u.isEmpty() || "null".equals(u)) { pcArtUrl = null; pcArt = null; }
+        else if (!u.equals(pcArtUrl)) {
             byte[] b = get(BASE + u, "GET");
             Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length);
-            if (bm != null) {
-                int side = Math.min(bm.getWidth(), bm.getHeight());  // corta quadrado (miniatura do YouTube é 16:9)
-                bm = Bitmap.createBitmap(bm, (bm.getWidth() - side) / 2, (bm.getHeight() - side) / 2, side, side);
-                art = Bitmap.createScaledBitmap(bm, 320, 320, true);
-                artUrl = u;
-            }
+            if (bm != null) { pcArt = square(bm); pcArtUrl = u; }
         }
         return s;
+    }
+
+    /** Corta quadrado (miniatura do YouTube é 16:9) e reduz pra 400 px. */
+    static Bitmap square(Bitmap bm) {
+        int side = Math.min(bm.getWidth(), bm.getHeight());
+        bm = Bitmap.createBitmap(bm, (bm.getWidth() - side) / 2, (bm.getHeight() - side) / 2, side, side);
+        return Bitmap.createScaledBitmap(bm, 400, 400, true);
     }
 
     static PendingIntent cmd(Context c, String a, int code) {
@@ -82,76 +244,55 @@ public class Mesa extends AppWidgetProvider {
         return PendingIntent.getActivity(c, 99, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static void draw(Context c, JSONObject s) {
+    static void draw(Context c, St s, int a2) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        boolean on = s != null, playing = on && s.optBoolean("playing");
-        boolean mute = on && s.optBoolean("mute");
-        int vol = on ? (int) Math.round(s.optDouble("vol", 0) * 100) : 0;
-        String title = on ? s.optString("title") : "Mesa desligada";
-        if (on && title.isEmpty()) title = "Nada tocando";
-        String artist = on ? s.optString("artist") : "toque pra abrir";
-        String src = on ? s.optString("source").toUpperCase() : "OFFLINE";
-        String volTxt = on ? (mute ? "MUDO" : String.valueOf(vol)) : "--";
-        for (Class<?> k : ALL) {
-            int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
-            if (ids.length == 0) continue;
-            RemoteViews v;
-            if (k == Player.class) {
-                v = new RemoteViews(c.getPackageName(), R.layout.w_player);
-                v.setTextViewText(R.id.title, title);
-                v.setTextViewText(R.id.artist, artist);
-                v.setTextViewText(R.id.src, src + (playing ? " · TOCANDO" : on ? " · PAUSADO" : ""));
-                v.setTextViewText(R.id.vol, on ? "VOL " + volTxt : "");
-                v.setImageViewResource(R.id.btn_play, playing ? R.drawable.ic_pause : R.drawable.ic_play);
-                v.setOnClickPendingIntent(R.id.btn_prev, cmd(c, "prev", 1));
-                v.setOnClickPendingIntent(R.id.btn_play, cmd(c, "toggle", 2));
-                v.setOnClickPendingIntent(R.id.btn_next, cmd(c, "next", 3));
-                setArt(v);
-            } else if (k == Volume.class) {
-                v = new RemoteViews(c.getPackageName(), R.layout.w_volume);
-                v.setTextViewText(R.id.vol, volTxt);
-                v.setTextViewText(R.id.label, mute ? "MASTER · MUDO" : "MASTER");
-                v.setTextViewText(R.id.out, on ? s.optString("out") : "Mesa desligada");
-                v.setProgressBar(R.id.bar, 100, mute ? 0 : vol, false);
-                v.setImageViewResource(R.id.led, on && !mute ? R.drawable.led_on : R.drawable.led_off);
-                v.setImageViewResource(R.id.btn_mute, mute ? R.drawable.ic_mute : R.drawable.ic_vol);
-                v.setOnClickPendingIntent(R.id.btn_down, cmd(c, "down", 4));
-                v.setOnClickPendingIntent(R.id.btn_mute, cmd(c, "mute", 5));
-                v.setOnClickPendingIntent(R.id.btn_up, cmd(c, "up", 6));
-                v.setOnClickPendingIntent(R.id.btn_open, open(c));
-            } else {
-                v = new RemoteViews(c.getPackageName(), R.layout.w_strip);
-                v.setTextViewText(R.id.title, title);
-                v.setTextViewText(R.id.artist, artist.isEmpty() ? src : artist);
-                v.setTextViewText(R.id.vol, volTxt.equals("MUDO") ? "×" : volTxt);
-                v.setImageViewResource(R.id.btn_play, playing ? R.drawable.ic_pause : R.drawable.ic_play);
-                v.setOnClickPendingIntent(R.id.btn_play, cmd(c, "toggle", 7));
-                v.setOnClickPendingIntent(R.id.btn_next, cmd(c, "next", 8));
-                v.setOnClickPendingIntent(R.id.btn_down, cmd(c, "down", 9));
-                v.setOnClickPendingIntent(R.id.btn_up, cmd(c, "up", 10));
-                setArt(v);
-            }
-            if (k != Volume.class)
-                v.setImageViewResource(R.id.led, playing ? R.drawable.led_on : R.drawable.led_off);
+        float dens = c.getResources().getDisplayMetrics().density;
+        boolean land = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        String pre = s.fromTab ? "t:" : "";
+        for (int id : m.getAppWidgetIds(new ComponentName(c, Player.class))) {
+            Bundle o = m.getAppWidgetOptions(id);
+            int wdp = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 1168);
+            int hdp = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300);
+            if (wdp <= 0 || hdp <= 0) { wdp = 1168; hdp = 300; }
+            int W = Math.round(wdp * dens), full = Math.round(hdp * dens);
+            int H = Math.min(full, W * 300 / 1168), off = (full - H) / 2;  // estreito demais: mantém a proporção do desenho (centralizado)
+            Draw d = new Draw(c, W, H, a2);
+            Bitmap bmp = d.render(s);
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_player);
+            v.setImageViewBitmap(R.id.img, bmp);
             v.setOnClickPendingIntent(R.id.root, open(c));
-            m.updateAppWidget(ids, v);
+            if (s.idle) v.setViewVisibility(R.id.row, android.view.View.GONE);
+            else {
+                v.setViewVisibility(R.id.row, android.view.View.VISIBLE);
+                int[] r = d.buttons;  // esquerda, topo, direita, base em px do bitmap
+                v.setViewPadding(R.id.row, r[0], r[1] + off, W - r[2], full - off - r[3]);
+                v.setOnClickPendingIntent(R.id.btn_prev, cmd(c, pre + "prev", 1));
+                v.setOnClickPendingIntent(R.id.btn_play, cmd(c, pre + "toggle", 2));
+                v.setOnClickPendingIntent(R.id.btn_next, cmd(c, pre + "next", 3));
+            }
+            m.updateAppWidget(id, v);
         }
     }
 
-    static void setArt(RemoteViews v) {
-        if (art != null) v.setImageViewBitmap(R.id.art, art);
-        else v.setImageViewResource(R.id.art, R.drawable.ic_launcher);
-    }
-
-    /** Atualiza de novo em 15 s enquanto tiver widget; RTC (sem WAKEUP) não acorda o tablet de tela apagada. */
+    /** Próxima atualização: na virada do minuto (relógio) ou em 15 s se estiver tocando (barra). RTC não acorda o tablet. */
     static void schedule(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        boolean any = false;
-        for (Class<?> k : ALL) any |= m.getAppWidgetIds(new ComponentName(c, k)).length > 0;
+        boolean any = m.getAppWidgetIds(new ComponentName(c, Player.class)).length > 0;
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent pi = PendingIntent.getBroadcast(c, 0, new Intent(c, Player.class).setAction(CMD),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (any) am.set(AlarmManager.RTC, System.currentTimeMillis() + 15000, pi);
-        else am.cancel(pi);
+        if (!any) { am.cancel(pi); return; }
+        long now = System.currentTimeMillis(), minute = (now / 60000 + 1) * 60000 + 300;
+        boolean playing = now - c.getSharedPreferences("mesa", 0).getLong("lastPlay", 0) < IDLE_AFTER + 5000;
+        am.set(AlarmManager.RTC, playing ? Math.min(minute, now + 15000) : minute, pi);
+    }
+
+    static void refresh(Context c) { c.sendBroadcast(new Intent(c, Player.class).setAction(CMD)); }
+
+    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); } }
+
+    static void save(File f, Bitmap b) {
+        try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        catch (Exception ignored) { /* o fundo fica sem a capa */ }
     }
 }
