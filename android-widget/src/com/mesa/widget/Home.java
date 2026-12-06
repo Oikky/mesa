@@ -69,6 +69,7 @@ public class Home extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Wall.hold = false;  // gaveta começa fechada (Home recriado com ela aberta não congela o fundo)
         Window w = getWindow();
         w.setDecorFitsSystemWindows(false);
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -674,8 +675,11 @@ public class Home extends Activity {
         if (open) {
             drawer.setVisibility(View.VISIBLE);
             drawer.setAlpha(0); drawer.setTranslationY(dp(60));
-            drawer.animate().alpha(1).translationY(0).setDuration(220).start();
+            // widgets ao vivo (relógio, vinil) param de desenhar escondidos atrás da gaveta: rolagem lisa
+            drawer.animate().alpha(1).translationY(0).setDuration(220)
+                    .withEndAction(() -> { layer.setVisibility(View.INVISIBLE); pins.setAlpha(0); Wall.hold = true; }).start();
         } else {
+            layer.setVisibility(View.VISIBLE); pins.setAlpha(1); Wall.hold = false;
             drawer.animate().alpha(0).translationY(dp(60)).setDuration(180).withEndAction(() -> drawer.setVisibility(View.GONE)).start();
         }
     }
@@ -683,13 +687,24 @@ public class Home extends Activity {
     void load() {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> l = getPackageManager().queryIntentActivities(i, 0);
+        labels.clear(); icons.clear();  // app instalado/atualizado desde a última vez
         l.sort((a, b) -> label(a).compareToIgnoreCase(label(b)));
         apps.clear();
         apps.addAll(l);
         ((BaseAdapter) drawer.getAdapter()).notifyDataSetChanged();
     }
 
-    String label(ResolveInfo r) { return r.loadLabel(getPackageManager()).toString(); }
+    // nome e ícone custam ida ao sistema + decodificar: lidos uma vez só (senão a gaveta engasga rolando)
+    final java.util.HashMap<String, String> labels = new java.util.HashMap<>();
+    final java.util.HashMap<String, Drawable> icons = new java.util.HashMap<>();
+
+    String label(ResolveInfo r) {
+        return labels.computeIfAbsent(key(r), k -> r.loadLabel(getPackageManager()).toString());
+    }
+
+    Drawable icon(ResolveInfo r) {
+        return icons.computeIfAbsent(key(r), k -> r.loadIcon(getPackageManager()));
+    }
 
     // ---------------- miudezas ----------------
 
@@ -747,7 +762,7 @@ public class Home extends Activity {
                 box.addView(t, lp);
             }
             ResolveInfo r = apps.get(i);
-            ((ImageView) box.getChildAt(0)).setImageDrawable(r.loadIcon(getPackageManager()));
+            ((ImageView) box.getChildAt(0)).setImageDrawable(icon(r));
             ((TextView) box.getChildAt(1)).setText(label(r));
             return box;
         }

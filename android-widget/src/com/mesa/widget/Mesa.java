@@ -41,7 +41,7 @@ public class Mesa extends AppWidgetProvider {
     /** Endereço da Mesa no PC (Ajustes, ou o botão "Configurar" da página /app do PC). Vazio: só o tablet. */
     static String base(Context c) { return c.getSharedPreferences("mesa", 0).getString("base", ""); }
     static final String CMD = "com.mesa.widget.CMD";
-    static final long IDLE_AFTER = 15000;  // pausou: espera 15 s antes de virar a tela parada
+    static final long IDLE_AFTER = 15000;  // pausou: depois disso atualiza só de minuto em minuto
 
     /** O que o widget mostra. */
     static class St {
@@ -117,10 +117,10 @@ public class Mesa extends AppWidgetProvider {
         SharedPreferences p = c.getSharedPreferences("mesa", 0);
         long now = System.currentTimeMillis();
         if (pcPlaying || tabPlaying) p.edit().putLong("lastPlay", now).apply();
-        boolean recent = now - p.getLong("lastPlay", 0) < IDLE_AFTER;
+        // pausado continua aparecendo (dá pra dar play dali); tela parada só sem nada pra tocar
         boolean pcHas = pc != null && !pc.optString("title").isEmpty();
-        if (pcPlaying || (!tabPlaying && recent && pcHas)) fromPc(s, pc);
-        else if (tabPlaying || (recent && tab != null && tab.getMetadata() != null)) fromTab(c, s, tab, ts);
+        if (pcPlaying || (!tabPlaying && pcHas)) fromPc(s, pc);
+        else if (tabPlaying || (tab != null && tab.getMetadata() != null)) fromTab(c, s, tab, ts);
         else s.idle = true;
 
         BatteryManager bm = c.getSystemService(BatteryManager.class);
@@ -271,7 +271,20 @@ public class Mesa extends AppWidgetProvider {
         // o app da Mesa instalado pelo Chrome (WebAPK) pega o próprio endereço; sem endereço, abre os Ajustes
         Intent i = base(c).isEmpty() ? new Intent(c, Ajustes.class)
                 : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(base(c) + "/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String pkg = base(c).isEmpty() ? null : webApk(c, i);
+        if (pkg != null) i.setPackage(pkg);  // direto no app, sem passar pelo Chrome na frente
         return PendingIntent.getActivity(c, 99, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** O WebAPK (app da Mesa instalado pelo Chrome) que abre esse endereço, ou null. */
+    static String webApk(Context c, Intent view) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String p = r.activityInfo.packageName;
+            if (p.startsWith("org.chromium.webapk") && !pm.queryIntentActivities(new Intent(view).setPackage(p), 0).isEmpty()) return p;
+        }
+        return null;
     }
 
     static void draw(Context c, St s, int a2) {

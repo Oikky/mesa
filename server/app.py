@@ -496,6 +496,10 @@ def widget_state():
     v = video.snapshot() or {}
     # a capa do Windows pro YouTube é minúscula (150×83): sendo o mesmo vídeo, o widget baixa a miniatura grande
     yt = v.get("id") if v.get("title") and v["title"].strip() == (m.get("title") or "").strip() else None
+    if not m.get("title") and v.get("title"):  # Windows larga a aba pausada há tempo; a extensão ainda tem
+        yt = v["id"]
+        m = {"title": v["title"], "source": "YouTube", "playing": v.get("playing"),
+             "position": v.get("t"), "duration": v.get("dur")}
     return {
         "yt": yt,
         "title": m.get("title") or "", "artist": m.get("artist") or "", "source": m.get("source") or "",

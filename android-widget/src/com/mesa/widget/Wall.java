@@ -57,6 +57,9 @@ public class Wall extends WallpaperService {
     }
 
     /** Chamado pelo widget a cada atualização; só grava quando a capa ou a cor mudam. */
+    /** Home liga com a gaveta de apps aberta (ela cobre o fundo). */
+    static volatile boolean hold;
+
     static void publish(Context c, int color, Bitmap art, String key) {
         SharedPreferences p = c.getSharedPreferences("mesa", 0);
         String k = key == null ? "" : key;
@@ -154,6 +157,8 @@ public class Wall extends WallpaperService {
         void frame() {
             h.removeCallbacks(frame);
             ch.removeFrameCallback(vsync);
+            // gaveta aberta por cima: não disputa a thread com a rolagem; volta em até 200 ms
+            if (hold) { if (visible) h.postDelayed(frame, 200); return; }
             SurfaceHolder s = getSurfaceHolder();
             Canvas cv = null;
             try {

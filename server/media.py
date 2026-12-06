@@ -61,6 +61,13 @@ class Media:
         while True:
             try:
                 await self._poll()
+            except OSError as e:  # serviço de mídia do Windows reiniciou (RPC): o manager antigo morreu
+                print("[media]", repr(e), "- reconectando")
+                await asyncio.sleep(2)
+                try:
+                    self.manager = await Manager.request_async()
+                except OSError:
+                    pass
             except Exception as e:
                 print("[media]", repr(e))
             await asyncio.sleep(0.5)
