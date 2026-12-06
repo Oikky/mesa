@@ -232,21 +232,32 @@ public class Mesa extends AppWidgetProvider {
 
     static JSONObject fetchPc(String a) throws Exception {
         JSONObject s = new JSONObject(new String(get(BASE + "/widget" + (a == null ? "" : "?a=" + a), a == null ? "GET" : "POST"), "UTF-8"));
-        String u = s.optString("art", "");
-        if (u.isEmpty() || "null".equals(u)) { pcArtUrl = null; pcArt = null; }
-        else if (!u.equals(pcArtUrl)) {
-            byte[] b = get(BASE + u, "GET");
-            Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length);
-            if (bm != null) { pcArt = square(bm); pcArtUrl = u; }
+        String u = s.optString("art", ""), yt = s.optString("yt", "");
+        if (yt.isEmpty() || "null".equals(yt)) yt = null;
+        String key = yt != null ? "yt:" + yt : u;
+        if (yt == null && (u.isEmpty() || "null".equals(u))) { pcArtUrl = null; pcArt = null; }
+        else if (!key.equals(pcArtUrl)) {
+            Bitmap bm = null;
+            if (yt != null) {  // miniatura grande do YouTube (1280×720; sem ela, a de 480×360)
+                for (String q : new String[]{"maxresdefault", "hqdefault"}) {
+                    try { byte[] b = get("https://i.ytimg.com/vi/" + yt + "/" + q + ".jpg", "GET"); bm = BitmapFactory.decodeByteArray(b, 0, b.length); }
+                    catch (Exception ignored) { /* tenta a próxima */ }
+                    if (bm != null) break;
+                }
+            }
+            if (bm == null && !u.isEmpty() && !"null".equals(u)) { byte[] b = get(BASE + u, "GET"); bm = BitmapFactory.decodeByteArray(b, 0, b.length); }
+            if (bm != null) { pcArt = square(bm); pcArtUrl = key; }
         }
         return s;
     }
 
-    /** Corta quadrado (miniatura do YouTube é 16:9) e reduz pra 400 px. */
+    /** Corta quadrado (miniatura do YouTube é 16:9) e limita a 640 px. */
     static Bitmap square(Bitmap bm) {
-        int side = Math.min(bm.getWidth(), bm.getHeight());
+        // 4:3 do YouTube (hqdefault) tem faixas pretas em cima e embaixo: conta só o 16:9 do meio
+        int h = bm.getWidth() * 3 == bm.getHeight() * 4 ? bm.getWidth() * 9 / 16 : bm.getHeight();
+        int side = Math.min(bm.getWidth(), h);
         bm = Bitmap.createBitmap(bm, (bm.getWidth() - side) / 2, (bm.getHeight() - side) / 2, side, side);
-        return Bitmap.createScaledBitmap(bm, 400, 400, true);
+        return side > 640 ? Bitmap.createScaledBitmap(bm, 640, 640, true) : bm;
     }
 
     static PendingIntent cmd(Context c, String a, int code) {

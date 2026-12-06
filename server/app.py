@@ -492,7 +492,11 @@ async def art(h: str):
 def widget_state():
     st = mixer.state() or {}
     m, mx = media.snapshot(), st.get("master") or {}
+    v = video.snapshot() or {}
+    # a capa do Windows pro YouTube é minúscula (150×83): sendo o mesmo vídeo, o widget baixa a miniatura grande
+    yt = v.get("id") if v.get("title") and v["title"].strip() == (m.get("title") or "").strip() else None
     return {
+        "yt": yt,
         "title": m.get("title") or "", "artist": m.get("artist") or "", "source": m.get("source") or "",
         "playing": bool(m.get("playing")), "art": m.get("art"),
         "pos": m.get("position") or 0, "dur": m.get("duration") or 0,
