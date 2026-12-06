@@ -33,7 +33,8 @@ HTTP_PORT = 8070
 if sys.stdout is None or sys.stderr is None:
     (ROOT / "logs").mkdir(exist_ok=True)
     log = ROOT / "logs" / "mesa.log"
-    if log.exists() and log.stat().st_size > 1_000_000:
+    # só o vigia gira o log (o filho não consegue renomear arquivo aberto pelo pai no Windows)
+    if not os.environ.get("MESA_CHILD") and log.exists() and log.stat().st_size > 1_000_000:
         log.replace(log.with_suffix(".old.log"))
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
@@ -874,5 +875,28 @@ async def main():
     await asyncio.gather(https.serve(), http.serve())
 
 
+def supervise():
+    """Sem janela, a Mesa roda num processo filho: se ele cair (crash nativo do COM/áudio não deixa
+    rastro no log), volta sozinho em 2 s. Parar Mesa.bat mata os dois (mesma linha de comando)."""
+    import time
+    while True:
+        t0 = time.monotonic()
+        code = subprocess.call([sys.executable, __file__], env={**os.environ, "MESA_CHILD": "1"})
+        if code == 0:  # saída normal (ex.: já tinha outra Mesa rodando)
+            return
+        print(f"[mesa] servidor saiu (código {code}); reiniciando")
+        if time.monotonic() - t0 < 10:  # caindo logo ao ligar: não ficar em loop rápido
+            time.sleep(30)
+        time.sleep(2)
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    import faulthandler
+    faulthandler.enable(sys.stderr)  # crash nativo deixa a pilha no log
+    if sys.executable.lower().endswith("pythonw.exe") and not os.environ.get("MESA_CHILD"):
+        if already_running():
+            print(f"  A Mesa já está rodando (porta {HTTPS_PORT} ocupada).")
+        else:
+            supervise()
+    else:
+        asyncio.run(main())
