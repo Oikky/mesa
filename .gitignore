@@ -29,3 +29,4 @@ graphify-out/
 .pytest_cache/
 .ruff_cache/
 node_modules/
+web/tablet-fundo.png

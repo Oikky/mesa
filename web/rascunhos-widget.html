@@ -26,8 +26,7 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 
 /* a tela inicial do tablet (1280×800 = metade dos 2560×1600) */
 .tab { position: relative; width: 1280px; height: 800px; border-radius: 26px; overflow: hidden; scale: var(--fit, 1);
-  background: radial-gradient(120% 70% at 85% 30%, #4b3fd8 0, #2a1f8f 25%, transparent 55%),
-              radial-gradient(90% 60% at 20% 95%, #3a2fc0 0, #1b1460 40%, transparent 70%), #020205;
+  background: #020205 url(tablet-fundo.png?v=1) center / cover; /* print de verdade da tela inicial do tablet (fora do git) */
   box-shadow: 0 0 0 10px #111, 0 30px 80px rgba(0,0,0,.6); }
 .dock { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; display: flex; gap: 14px; padding: 14px 18px; border-radius: 22px; background: rgba(40,40,52,.55); backdrop-filter: blur(20px); }
 .dock i { width: 56px; height: 56px; border-radius: 15px; background: #e8e8ea; opacity: .9; }
@@ -180,9 +179,8 @@ body[data-v="1"] #v1, body[data-v="2"] #v2, body[data-v="3"] #v3, body[data-v="4
     <div class="bar line"><b></b></div>
   </div></section>
 
-  <div class="dock"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
-<p class="note">rascunho · dados reais da Mesa (/widget) · no Android vira imagem desenhada pelo app</p>
+<p class="note">rascunho · fundo = print atual do tablet · música e hora ao vivo da Mesa (/widget) · no Android vira imagem desenhada pelo app</p>
 
 <script>
 const $$ = (s) => document.querySelectorAll(s);
