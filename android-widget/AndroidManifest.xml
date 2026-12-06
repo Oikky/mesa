@@ -5,6 +5,12 @@
   <queries><package android:name="org.chromium.webapk.a4ebc90c4b04426be_v2"/></queries>
   <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
   <application android:label="@string/app_name" android:icon="@drawable/ic_launcher">
+    <!-- tela inicial própria (fica junto do launcher do Lenovo; troca em Apps padrão > Tela inicial) -->
+    <activity android:name=".Home" android:label="@string/n_home" android:exported="true" android:launchMode="singleTask"
+      android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar" android:excludeFromRecents="true"
+      android:stateNotNeeded="true" android:resumeWhilePausing="true" android:screenOrientation="unspecified">
+      <intent-filter><action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
     <receiver android:name=".Player" android:label="@string/n_player" android:exported="true">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/info_player"/></receiver>
