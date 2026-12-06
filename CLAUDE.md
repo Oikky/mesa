@@ -19,6 +19,8 @@ call do Discord, volume/saída de jogos).
 ## Compartilhar / atualizar
 - Repositório git próprio nesta pasta (branch `main`). Fora do git: `.env`, `config/secrets.json`,
   `config/pads.json`, `config/channels.json`, `config/pad-images/`, `certs/`, `logs/`, `.venv/`.
+- PC novo do zero: mandar só `Instalar Mesa (do zero).bat` (instala Git/Python pelo winget, clona
+  https://github.com/Oikky/mesa em `%USERPROFILE%\Mesa` e chama o `Instalar.bat`, que pede as chaves).
 - Amigo instala com `Instalar.bat` (`instalar.py`: venv, deps, chaves, iniciar com o Windows) e
   atualiza com `Atualizar.bat` ou pela tecla de atualizar no tablet (`server/updates.py`).
 - Dependência nova: pôr no `requirements.txt` (o Atualizar.bat instala). Commits: `Área: o que mudou`.

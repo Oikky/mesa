@@ -21,6 +21,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Correção de segurança: **aprovado o código de pareamento** (27/10/2026). Fazer agora (ver "Próximo").
 
 ## Amigo (Luiz) usando a Mesa — 22/10/2026
+- [ ] 06/12: ele vai instalar o app Android pelo `/app` e escolher entre os rascunhos B+C do widget (resposta no WhatsApp).
+- [ ] Testar no tablet: botões do cartão (tocar/pular) com música, cartão em pé (o fundo só desenha deitado).
 - Repo público: https://github.com/Oikky/mesa (branch main). Ele instalou em `C:\Users\luizg\Mesa`
   com `Instalar.bat`, usa **Opera** e a **própria rede Tailscale** (`Instalar.bat --tailscale`).
 - Pra mandar atualização pra ele: commit + `git push` daqui; ele toca na seta do tablet ou roda
@@ -40,6 +42,10 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 
 ## Próximo
+- [ ] Tela inicial do tablet (app v4): montar a tela do usuário com os widgets novos da Mesa (Tocando
+      agora, Vinil, Relógio, Calendário, Baterias) e testar no tablet: tocar play/próxima nos widgets,
+      esticar e conferir o desenho, widget de outro app entrando depois do CRIAR (correção do "cancelado"),
+      tirar com ×, continuar lá depois de reiniciar, modo retrato.
 - [ ] Avisar o Luiz: existe o código do tablet opcional (desligado por padrão); se quiser, liga em
       http://127.0.0.1:8070 no PC dele, passo 4.
 - [ ] Testar volume por aba de verdade (depois de recarregar a extensão): duas abas tocando, sub-faders,
@@ -51,6 +57,9 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [ ] Ideia pra depois: "sub-canais" em outros apps com várias sessões de áudio do mesmo .exe.
 
 ## Depois
+- [x] Lenovo travando (04/12/2026): o grão do fundo (SVG feTurbulence) era refeito a cada quadro na
+      tela 2560×1600; foi pra uma camada própria (`.device::before`). Relógio do player e marca de pico
+      só mexem no DOM quando mudam. Era ~20 fps com a GPU a 158% de CPU; agora ~30 fps e o vídeo tocando.
 - [ ] Testar de verdade no Lenovo (TB336FU): vários dedos ao mesmo tempo, tela cheia, tela sem apagar,
       reconexão, vídeo sincronizado, painel, segurar pra reiniciar/desligar.
 - [ ] Testar Spotify e Discord com as contas reais (ainda não rodaram com dados de verdade).
@@ -68,6 +77,19 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       aparecer o que tocou antes (permissão nova `user-read-recently-played`).
 
 ## Feito (resumo)
+- 06/12/2026: Mesa caindo sozinha (crash nativo sem rastro): vigia em `app.py` religa o servidor e
+  `faulthandler` grava a pilha no log; `media.py` reconecta quando o serviço de mídia do Windows reinicia.
+  App v6: widget abre direto o WebAPK (sem o Chrome na frente), música pausada continua no widget,
+  gaveta de apps lisa (ícones em cache, widgets e papel de parede pausam atrás dela; 36 → 8 ms por quadro).
+  Falta: play pelo widget quando só a extensão vê o YouTube; ver o tablet do Gu.
+- 06/12/2026: tela inicial da Mesa com widgets (commits def4ef9 e b9cbc97, app v4): widgets de qualquer
+  app (galeria em sanfona por app, Mesa primeiro, com prévia), grade de pontinhos pra alinhar, mover/esticar/×,
+  cartão arrastável; 5 widgets próprios ao vivo (`Tile.java`). Texto de atualização mandado pro Luiz no chat.
+- 06/12/2026: app Android da Mesa (`android-widget/`, commit 907e8b7): widget Vidro único, papel de parede
+  animado (60 fps), tela inicial própria (gaveta puxando pra cima, atalhos fixados), Ajustes (endereço,
+  permissões, visual). Amigo instala por `https://<pc>.ts.net:10443/app`; app avisa atualização
+  (somar 1 em `android-widget/VERSION` + `sh build.sh` antes de subir). Explicação + rascunhos mandados pro Luiz.
+- 06/12/2026: widgets da Mesa na tela inicial do Lenovo (app nativo `android-widget/`, 3 rascunhos: Player, Volume, Barra) lendo `GET/POST /widget`. Falta: escolher o favorito, endereço configurável (hoje fixo no Tailscale deste PC), testar os botões com música.
 - 03/12/2026: tablet novo Lenovo TB336FU configurado: Tailscale (`lenovo-idea-tab`), Mesa instalada
   como app pelo Chrome (WebAPK, tela cheia), notificações do Chrome recusadas.
 - 27/10/2026: polimento do A/B: nome dos pads sempre embaixo e no tamanho do pad (quebra em 2 linhas
