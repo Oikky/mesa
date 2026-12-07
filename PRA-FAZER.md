@@ -53,8 +53,10 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       6 → 7 pelo navegador sem cabo (simulando o Luiz); depois publicar uma v8 (somar 1 em
       `android-widget/VERSION`, `sh build.sh`, commit + push) e ver o fluxo novo: liberar instalação →
       Baixando → "Atualizar?" do Android → app reabre na v8.
-- [ ] Causa do crash da Mesa: o vigia religa, mas a causa não foi achada. Procurar `Fatal Python error`
-      no `logs/mesa.log` (faulthandler grava a pilha) e atacar o módulo (COM/áudio/WinRT).
+- [ ] Causa do crash da Mesa: 06/12 22:30 conferido: desde o vigia (19:02) nenhum crash de verdade
+      (sem `Fatal Python error`; o único "servidor saiu" tinha código -1 = `Stop-Process` do
+      `Parar Mesa.bat`). Agora o log tem hora no "Mesa rodando" e no "servidor saiu". Se cair de novo:
+      código ≠ -1 + pilha do faulthandler logo acima → atacar o módulo (COM/áudio/WinRT).
 - [ ] Widget/launcher: play não funciona quando só a extensão vê o YouTube (Windows já largou a sessão
       da aba pausada). Precisa de um comando novo na extensão (play/pause na aba) + `/widget` mandar pra ela.
 - [ ] Conferir a reconexão do `media.py` quando o serviço de mídia do Windows reinicia (log `[media] … - reconectando`).

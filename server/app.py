@@ -12,6 +12,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -869,7 +870,7 @@ async def main():
                                           log_level="warning", ws_ping_interval=10))
     http = uvicorn.Server(uvicorn.Config(setup, host="0.0.0.0", port=HTTP_PORT, log_level="warning"))
     http.install_signal_handlers = lambda: None
-    print(f"\n  Mesa rodando em {socket.gethostname()}")
+    print(f"\n  Mesa rodando em {socket.gethostname()} ({time.strftime('%d/%m %H:%M:%S')})")
     for ip in lan_ips():
         print(f"    app:          https://{ip}:{HTTPS_PORT}/")
         print(f"    configurar:   http://{ip}:{HTTP_PORT}/")
@@ -882,13 +883,13 @@ async def main():
 def supervise():
     """Sem janela, a Mesa roda num processo filho: se ele cair (crash nativo do COM/áudio não deixa
     rastro no log), volta sozinho em 2 s. Parar Mesa.bat mata os dois (mesma linha de comando)."""
-    import time
     while True:
         t0 = time.monotonic()
         code = subprocess.call([sys.executable, __file__], env={**os.environ, "MESA_CHILD": "1"})
         if code == 0:  # saída normal (ex.: já tinha outra Mesa rodando)
             return
-        print(f"[mesa] servidor saiu (código {code}); reiniciando")
+        # -1 (4294967295) = morto pelo Stop-Process do Parar Mesa.bat, não é crash
+        print(f"[mesa] {time.strftime('%d/%m %H:%M:%S')} servidor saiu (código {code}); reiniciando", flush=True)
         if time.monotonic() - t0 < 10:  # caindo logo ao ligar: não ficar em loop rápido
             time.sleep(30)
         time.sleep(2)
