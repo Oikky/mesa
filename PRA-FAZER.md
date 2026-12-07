@@ -22,7 +22,12 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Amigo (Luiz) usando a Mesa — 22/10/2026
 - Tablet dele (06/12): **Redmi Pad SE** 11", 8 GB, 256 GB (Snapdragon 680, GPU fraca, tela 1920×1200
-  90 Hz). Gaveta de apps travava (vídeo no WhatsApp); correção no app v6. Se ainda pesar: modo leve.
+  90 Hz). Gaveta de apps travava (vídeo no WhatsApp); correção no app v6 (já no GitHub, app v7).
+- [ ] Ele atualizar: tecla de atualizar da Mesa no tablet (PC dá git pull) → "Atualização do app" na
+      tela inicial. 6 → 7 ainda vai pelo navegador (a v6 baixa pelo Chrome); da v8 em diante é dentro
+      do app (1ª vez o Android pede "liberar a Mesa a instalar apps", depois só "Atualizar").
+- [ ] Perguntar se a gaveta de apps ficou lisa no Redmi. Se ainda pesar: propor "modo leve" (relógio
+      de ponteiro/vinil a menos fps, papel de parede sem animação contínua) — decisão do usuário.
 - [ ] 06/12: ele vai instalar o app Android pelo `/app` e escolher entre os rascunhos B+C do widget (resposta no WhatsApp).
 - [ ] Testar no tablet: botões do cartão (tocar/pular) com música, cartão em pé (o fundo só desenha deitado).
 - Repo público: https://github.com/Oikky/mesa (branch main). Ele instalou em `C:\Users\luizg\Mesa`
@@ -44,6 +49,16 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 
 ## Próximo
+- [ ] **Testar a atualização por dentro do app** (feita na v7, nunca testada): o usuário vai fazer
+      6 → 7 pelo navegador sem cabo (simulando o Luiz); depois publicar uma v8 (somar 1 em
+      `android-widget/VERSION`, `sh build.sh`, commit + push) e ver o fluxo novo: liberar instalação →
+      Baixando → "Atualizar?" do Android → app reabre na v8.
+- [ ] Causa do crash da Mesa: o vigia religa, mas a causa não foi achada. Procurar `Fatal Python error`
+      no `logs/mesa.log` (faulthandler grava a pilha) e atacar o módulo (COM/áudio/WinRT).
+- [ ] Widget/launcher: play não funciona quando só a extensão vê o YouTube (Windows já largou a sessão
+      da aba pausada). Precisa de um comando novo na extensão (play/pause na aba) + `/widget` mandar pra ela.
+- [ ] Conferir a reconexão do `media.py` quando o serviço de mídia do Windows reinicia (log `[media] … - reconectando`).
+- [ ] Arquivos soltos fora do git: `web/rascunhos-suspensa.html` (rascunho, 04/12) e `rw1-4.png` — perguntar se sobe ou apaga.
 - [ ] Tela inicial do tablet (app v4): montar a tela do usuário com os widgets novos da Mesa (Tocando
       agora, Vinil, Relógio, Calendário, Baterias) e testar no tablet: tocar play/próxima nos widgets,
       esticar e conferir o desenho, widget de outro app entrando depois do CRIAR (correção do "cancelado"),
@@ -83,7 +98,9 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
   `faulthandler` grava a pilha no log; `media.py` reconecta quando o serviço de mídia do Windows reinicia.
   App v6: widget abre direto o WebAPK (sem o Chrome na frente), música pausada continua no widget,
   gaveta de apps lisa (ícones em cache, widgets e papel de parede pausam atrás dela; 36 → 8 ms por quadro).
-  Falta: play pelo widget quando só a extensão vê o YouTube; ver o tablet do Gu.
+  `/widget` usa a aba do YouTube da extensão quando o Windows não tem sessão de mídia.
+  App v7 (commit b356659): atualização baixa e instala por dentro do app (PackageInstaller, sem navegador).
+  Mesa não ligava no login: o Windows tinha o atalho desativado (StartupApproved = 03); reativado.
 - 06/12/2026: tela inicial da Mesa com widgets (commits def4ef9 e b9cbc97, app v4): widgets de qualquer
   app (galeria em sanfona por app, Mesa primeiro, com prévia), grade de pontinhos pra alinhar, mover/esticar/×,
   cartão arrastável; 5 widgets próprios ao vivo (`Tile.java`). Texto de atualização mandado pro Luiz no chat.

@@ -13,6 +13,13 @@ call do Discord, volume/saída de jogos).
 - Liga sozinho no login: atalho `Mesa (servidor).lnk` na pasta Inicializar (pythonw, sem janela).
   `Parar Mesa.bat` / `Iniciar Mesa (sem janela).bat` / `Iniciar Mesa.bat` (com console).
   Log: `logs/mesa.log`. Recriar/remover o atalho: `Iniciar com o Windows.ps1 [-Remover]`.
+  Sem janela, `app.py` vira **vigia**: roda o servidor num processo filho (`MESA_CHILD=1`) e religa em
+  2 s se ele cair (30 s se cair logo ao ligar); `faulthandler` grava no log a pilha de crash nativo.
+  São 4 processos `pythonw` (o venv põe um intermediário em cada); `Parar Mesa.bat` mata todos.
+- App Android (`android-widget/`, sem Gradle: `sh build.sh`): mudou → somar 1 em `VERSION` antes de
+  compilar; o APK vai no git e o PC serve em `/app/mesa.apk`. Desde a v7 o app se atualiza sozinho
+  ("Atualização do app" na tela inicial → baixa e instala por dentro, o Android só confirma).
+  O widget abre o WebAPK da Mesa direto (sem o Chrome aparecer antes).
 - Mudou algo em `web/`: o tablet recarrega sozinho (versão no endereço do CSS/JS + aviso pelo WS).
   Mudou algo em `server/`: reiniciar com os .bat (o tablet reconecta sozinho).
 
@@ -94,6 +101,15 @@ do CLAUDE.md global (impeccable etc.).
   4 s depois de tocar (some a camada de controles); legenda desligada no player.
 - `[hidden]` precisa de `display:none !important` (as teclas têm display próprio).
 - pythonw não tem console: stdout/stderr vão pro `logs/mesa.log`.
+- Mesa não liga no login com o atalho existindo: o Windows desativou ele (registro
+  `HKCU\...\Explorer\StartupApproved\StartupFolder`, valor `Mesa (servidor).lnk` começando com 03;
+  02 = ligado). Conferir isso antes de caçar bug.
+- Mesa "caída" no launcher do tablet com o servidor de pé: bateria do Notebook aparecendo = conectado;
+  "nada tocando" pode ser o Windows sem sessão de mídia (conferir com winrt antes de mexer).
+- Tela inicial do app (Home + papel de parede) roda numa thread só: coisa animando atrás da gaveta
+  trava a rolagem. Medir com `adb shell dumpsys gfxinfo com.mesa.widget` (reset antes).
+- Editar arquivo com `Get-Content`/`Set-Content` no PowerShell 5 estraga acentos e fim de linha:
+  usar a ferramenta de edição.
 
 ## Comunicação
 pt-BR, direto. Decisões de produto são minhas: perguntar antes. Commits: `Área: o que mudou`.
