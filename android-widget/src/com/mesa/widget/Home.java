@@ -145,7 +145,7 @@ public class Home extends Activity {
         drawer.setVisibility(View.GONE);
         drawer.setAdapter(new Apps());
         drawer.setOnItemClickListener((p, v, i, id) -> launch(key(apps.get(i))));
-        drawer.setOnItemLongClickListener((p, v, i, id) -> { addApp(key(apps.get(i))); return true; });
+        drawer.setOnItemLongClickListener((p, v, i, id) -> { appMenu(v, key(apps.get(i))); return true; });
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
 
         gallery = new ScrollView(this);  // galeria: um grupo por app (sanfona), a Mesa primeiro
@@ -719,6 +719,11 @@ public class Home extends Activity {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     removeCallbacks(flip); flipDir = 0;
+                    boolean still = Math.hypot(rx - downX, ry - downY) < slop;
+                    if (still && app != null && mode == 1 && !longFired && e.getActionMasked() == MotionEvent.ACTION_UP) {
+                        appMenu(this, app);  // app na tela, modo edição: tocar sem arrastar abre o menu dele
+                    }
+                    longFired = false;
                     if (target != null) {
                         c = target[0]; r = target[1];
                         if (target.length > 2) { w = target[2]; h = target[3]; }
@@ -936,7 +941,41 @@ public class Home extends Activity {
         }
     }
 
+    /** Segurar um app na gaveta: pôr na tela inicial, informações ou desinstalar. */
+    void appMenu(View anchor, String k) {
+        String pkg = k.split("/", 2)[0];
+        anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
+        if (anchor.getParent() != layer) m.getMenu().add(0, 1, 0, "Pôr na tela inicial");  // já está na tela: não repete
+        m.getMenu().add(0, 2, 1, "Informações do app");
+        boolean system = false;
+        try { system = (getPackageManager().getApplicationInfo(pkg, 0).flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0; }
+        catch (Exception ignored) { /* trata como app normal */ }
+        if (!system && !pkg.equals(getPackageName())) m.getMenu().add(0, 3, 2, "Desinstalar");  // app do sistema não sai
+        m.setOnMenuItemClickListener(it -> {
+            android.net.Uri u = android.net.Uri.parse("package:" + pkg);
+            if (it.getItemId() == 1) addApp(k);
+            else if (it.getItemId() == 2) startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u));
+            else startActivity(new Intent(Intent.ACTION_DELETE, u));  // o Android pergunta "Desinstalar?"
+            return true;
+        });
+        m.show();
+    }
+
+    /** App desinstalado some da tela inicial também. */
+    void dropGone() {
+        boolean changed = false;
+        for (int i = layer.getChildCount() - 1; i >= 0; i--) {
+            Cell c = (Cell) layer.getChildAt(i);
+            if (c.app == null) continue;
+            try { getPackageManager().getActivityInfo(new android.content.ComponentName(c.app.split("/", 2)[0], c.app.split("/", 2)[1]), 0); }
+            catch (Exception e) { layer.removeViewAt(i); changed = true; }
+        }
+        if (changed) save();
+    }
+
     void load() {
+        if (layer != null) dropGone();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> l = getPackageManager().queryIntentActivities(i, 0);
         labels.clear(); icons.clear();  // app instalado/atualizado desde a última vez

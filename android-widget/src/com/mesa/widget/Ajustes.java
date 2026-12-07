@@ -104,7 +104,7 @@ public class Ajustes extends Activity {
         choice("Brilho do fundo", "brilho", new String[]{"0", "1", "2"}, new String[]{"Fraco", "Médio", "Forte"});
         toggle("Vinil saindo da capa", "vinil");
         toggle("Baterias quando nada toca", "aneis");
-        col.addView(text("Pôr um app na tela inicial: segure ele na gaveta (puxar pra cima). Widgets, páginas e mover: segure na tela inicial.", 13, 0x80FFFFFF));
+        col.addView(text("Apps: segure um app na gaveta (puxar pra cima) pra pôr na tela inicial, ver informações ou desinstalar. Widgets, páginas e mover: segure na tela inicial.", 13, 0x80FFFFFF));
 
         section("App");
         int mine = version(), pc = sp.getInt("apk", 0);
