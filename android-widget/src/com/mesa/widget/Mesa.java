@@ -189,18 +189,24 @@ public class Mesa extends AppWidgetProvider {
         s.src = "Tablet · " + app;
     }
 
-    /** Fones Bluetooth conectados no tablet (classe áudio), com bateria quando o fone informa. */
+    /** Fones e caneta Bluetooth conectados no tablet, com bateria quando o aparelho informa. */
     static void headsets(Context c, List<Ring> out) {
         try {
             BluetoothManager bm = c.getSystemService(BluetoothManager.class);
             if (bm == null || bm.getAdapter() == null || !bm.getAdapter().isEnabled()) return;
             for (BluetoothDevice d : bm.getAdapter().getBondedDevices()) {
                 BluetoothClass k = d.getBluetoothClass();
-                if (k == null || k.getMajorDeviceClass() != BluetoothClass.Device.Major.AUDIO_VIDEO) continue;
+                int major = k == null ? -1 : k.getMajorDeviceClass();
+                // fones (áudio) e a caneta (periférico BLE com serviço de bateria)
+                if (major != BluetoothClass.Device.Major.AUDIO_VIDEO && major != BluetoothClass.Device.Major.PERIPHERAL) continue;
                 // shortcut: isConnected/getBatteryLevel são API escondida (lista cinza); se um Android novo bloquear, some o anel do fone
                 if (!(Boolean) BluetoothDevice.class.getMethod("isConnected").invoke(d)) continue;
                 int lvl = (Integer) BluetoothDevice.class.getMethod("getBatteryLevel").invoke(d);
-                out.add(new Ring(R.drawable.ic_headphones, d.getName() == null ? "Fone" : d.getName(), lvl, false));
+                boolean pen = major == BluetoothClass.Device.Major.PERIPHERAL;
+                if (pen && lvl < 0) continue;  // teclado/mouse sem bateria informada: não ocupa anel
+                String nm = d.getName() == null ? (pen ? "Caneta" : "Fone") : d.getName();
+                if (pen && nm.toLowerCase(java.util.Locale.ROOT).contains("pen")) nm = "Caneta";
+                out.add(new Ring(pen ? R.drawable.ic_pen : R.drawable.ic_headphones, nm, lvl, false));
             }
         } catch (Exception ignored) { /* sem permissão de Bluetooth: sem anel do fone */ }
     }
