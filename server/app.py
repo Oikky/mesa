@@ -548,7 +548,7 @@ a.s{background:#222326;color:#fff}code{color:#fff}</style>
 <li>Baixe e instale (o Chrome pede pra permitir instalar apps desta fonte: permita).<br><a class="b" href="/app/mesa.apk">Baixar o app</a></li>
 <li>Ligue o app neste PC: <code>{{BASE}}</code><br><a class="b s" href="mesa://config?base={{BASE}}">Configurar</a></li>
 <li>Nos Ajustes que abrirem, toque em cada item da lista (o que toca no tablet, fones, papel de parede, tela inicial).</li>
-</ol><p>Pra atualizar depois: quando aparecer “Atualização do app” na tela inicial, toque nela.</p></main></html>"""
+</ol><p>Pra atualizar depois: quando aparecer “Atualização do app” na tela inicial, toque nela e confirme (na primeira vez o Android pede pra liberar a Mesa a instalar apps).</p></main></html>"""
 
 
 @app.api_route("/widget", methods=["GET", "POST"])

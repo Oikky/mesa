@@ -111,14 +111,55 @@ public class Ajustes extends Activity {
         int mine = version(), pc = sp.getInt("apk", 0);
         col.addView(text("Versão " + mine + (pc > mine ? " · tem a " + pc + " no PC" : ""), 15, 0xB3FFFFFF));
         if (pc > mine) {
-            Button up = button("Baixar atualização");
+            Button up = button("Atualizar app");
             up.setOnClickListener(v -> download(this));
             col.addView(up);
         }
     }
 
+    /** Baixa o APK do PC e instala por dentro do app: o Android só pergunta "Atualizar?" (sem navegador nem Downloads). */
     static void download(android.content.Context c) {
-        c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Mesa.base(c) + "/app/mesa.apk")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        android.content.Context app = c.getApplicationContext();
+        if (!app.getPackageManager().canRequestPackageInstalls()) {  // primeira vez: liberar "instalar apps" pra Mesa
+            android.widget.Toast.makeText(c, "Libere a Mesa pra instalar a atualização e toque de novo", android.widget.Toast.LENGTH_LONG).show();
+            c.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName()))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        android.widget.Toast.makeText(c, "Baixando a atualização…", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                byte[] apk = Mesa.get(Mesa.base(app) + "/app/mesa.apk", "GET");
+                android.content.pm.PackageInstaller pi = app.getPackageManager().getPackageInstaller();
+                android.content.pm.PackageInstaller.SessionParams p = new android.content.pm.PackageInstaller.SessionParams(
+                        android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                p.setAppPackageName(app.getPackageName());
+                int id = pi.createSession(p);
+                try (android.content.pm.PackageInstaller.Session s = pi.openSession(id)) {
+                    try (java.io.OutputStream o = s.openWrite("mesa.apk", 0, apk.length)) { o.write(apk); s.fsync(o); }
+                    Intent done = new Intent(app, Instalou.class);
+                    s.commit(android.app.PendingIntent.getBroadcast(app, id, done,
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_MUTABLE).getIntentSender());
+                }
+            } catch (Exception e) {
+                android.util.Log.e("Mesa", "update", e);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        android.widget.Toast.makeText(app, "Não deu pra baixar a atualização (PC ligado?)", android.widget.Toast.LENGTH_LONG).show());
+            }
+        }, "mesa-update").start();
+    }
+
+    /** Resposta do instalador: na hora de confirmar, abre o "Atualizar?" do Android. */
+    public static class Instalou extends android.content.BroadcastReceiver {
+        @Override public void onReceive(android.content.Context c, Intent i) {
+            int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -99);
+            if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                if (ask != null) c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+                android.widget.Toast.makeText(c, "Atualização não instalada", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     int version() {
