@@ -49,10 +49,10 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 
 ## Próximo
-- [ ] **Testar a atualização por dentro do app** (feita na v7, nunca testada): o usuário vai fazer
-      6 → 7 pelo navegador sem cabo (simulando o Luiz); depois publicar uma v8 (somar 1 em
-      `android-widget/VERSION`, `sh build.sh`, commit + push) e ver o fluxo novo: liberar instalação →
-      Baixando → "Atualizar?" do Android → app reabre na v8.
+- [ ] App v9 (tela inicial nova) só está commitado aqui: falta o push pro Luiz receber (o tablet dele
+      faz 7 → 9 por dentro do app). Ele vai ver o cartão virar widget e os atalhos virarem apps na grade.
+- [ ] Testar no tablet com música tocando: "Tudo junto" pulando sozinho pro PC/tablet quando começa a
+      tocar; botões do cartão (PC e tablet); arrastar item pra borda passando de página.
 - [ ] Causa do crash da Mesa: 06/12 22:30 conferido: desde o vigia (19:02) nenhum crash de verdade
       (sem `Fatal Python error`; o único "servidor saiu" tinha código -1 = `Stop-Process` do
       `Parar Mesa.bat`). Agora o log tem hora no "Mesa rodando" e no "servidor saiu". Se cair de novo:
@@ -96,6 +96,13 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       aparecer o que tocou antes (permissão nova `user-read-recently-played`).
 
 ## Feito (resumo)
+- 06/12/2026: atualização por dentro do app testada (v7 → v8 no Lenovo: liberar fonte → Atualizar → v8).
+  App v9, tela inicial nova: páginas (arrastar pro lado, + Página, página vazia some), grade de células
+  com o mesmo espaço entre itens na horizontal e na vertical e sem sobrepor (cai no lugar livre mais
+  perto, com prévia tracejada), apps soltos na grade sem moldura (segurar na gaveta põe na página),
+  cartão hora + música virou widget (`Tile` "card*": PC, Tablet, Só a hora e "Tudo junto" que troca
+  arrastando e segue o que começa a tocar). Papel de parede só faz o fundo. Tocar em widget não abre
+  mais a Mesa (só os botões fazem algo). Gaveta opaca.
 - 06/12/2026: Mesa caindo sozinha (crash nativo sem rastro): vigia em `app.py` religa o servidor e
   `faulthandler` grava a pilha no log; `media.py` reconecta quando o serviço de mídia do Windows reinicia.
   App v6: widget abre direto o WebAPK (sem o Chrome na frente), música pausada continua no widget,

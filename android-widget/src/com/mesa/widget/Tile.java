@@ -22,9 +22,12 @@ import java.util.Locale;
  * verdade): o que toca, vinil, relógio de ponteiro, calendário e baterias. Medidas em u = altura/300.
  */
 class Tile extends View {
-    static final String[] KINDS = {"agora", "vinil", "relogio", "data", "baterias"};
-    static final String[] NAMES = {"Tocando agora", "Vinil", "Relógio", "Calendário", "Baterias"};
-    static final int[][] CELLS = {{4, 4}, {3, 3}, {3, 3}, {3, 3}, {6, 3}};  // tamanho inicial em células da grade
+    // "card*": o cartão de hora + música (antes desenhado pelo papel de parede), em 4 versões
+    static final String[] KINDS = {"card", "card-pc", "card-tab", "card-hora", "agora", "vinil", "relogio", "data", "baterias"};
+    static final String[] NAMES = {"Hora e música · troca arrastando", "Hora e música do PC", "Hora e música do tablet", "Só a hora",
+            "Tocando agora", "Vinil", "Relógio", "Calendário", "Baterias"};
+    static final int[][] CELLS = {{12, 3}, {12, 3}, {12, 3}, {12, 3}, {4, 4}, {3, 3}, {3, 3}, {3, 3}, {6, 3}};  // tamanho inicial em células da grade
+    static final int PC = 0, TAB = 1, HORA = 2;
 
     final String kind;
     final int k;
@@ -55,14 +58,18 @@ class Tile extends View {
     }
 
     @Override protected void onDraw(Canvas cv) {
+        if (kind.startsWith("card")) { card(cv); return; }
         float aw = CELLS[k][0], ah = CELLS[k][1];
-        float bh = Math.min(getHeight(), getWidth() * ah / aw), bw = bh * aw / ah;  // mantém o formato, no meio
+        float bh = Math.min(getHeight(), getWidth() * ah / aw), bw = bh * aw / ah;  // conteúdo mantém o formato, no meio
+        if ("baterias".equals(kind)) { bw = getWidth(); bh = getHeight(); }  // os anéis se espalham na largura que tiver
         box.set((getWidth() - bw) / 2, (getHeight() - bh) / 2, (getWidth() + bw) / 2, (getHeight() + bh) / 2);
         Mesa.St s = now();
-        cv.save();
-        cv.translate(box.left, box.top);
-        Draw d = new Draw(getContext(), cv, (int) bw, (int) bh, Mesa.latestCor);
-        d.glass(() -> {
+        int iw = (int) bw, ih = (int) bh;
+        // o vidro ocupa a célula toda (esticado, não sobra borda vazia em volta); o desenho fica no meio
+        new Draw(getContext(), cv, getWidth(), getHeight(), Mesa.latestCor).glass(() -> {
+            cv.save();
+            cv.translate(box.left, box.top);
+            Draw d = new Draw(getContext(), cv, iw, ih, Mesa.latestCor);
             switch (kind) {
                 case "agora": agora(d, s); break;
                 case "vinil": vinil(d, s); break;
@@ -70,8 +77,8 @@ class Tile extends View {
                 case "data": data(d); break;
                 default: baterias(d, s);
             }
+            cv.restore();
         });
-        cv.restore();
         // relógio e vinil a 60 fps; o resto de meio em meio segundo (barra da música e minutos)
         if ("relogio".equals(kind) || "vinil".equals(kind)) postInvalidateOnAnimation();
         else postInvalidateDelayed(500);
@@ -81,6 +88,135 @@ class Tile extends View {
         Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
         g.setShader(new RadialGradient(cx, cy, r, Draw.alpha(d.a2, a), 0, Shader.TileMode.CLAMP));
         d.cv.drawRect(0, 0, d.W, d.H, g);
+    }
+
+    // ---------------- cartão hora + música ----------------
+
+    int mode = -1;          // o que mostra: PC, TAB ou HORA
+    float pos = Float.NaN;  // posição do carrossel (anda até mode; arrastando segue o dedo)
+    float slide = -1, cAngle;
+    long lastF;
+    boolean prevPc, prevTab, dragging, moved, chosen;
+    float downX, downY, startPos;
+    int[] shown = new int[4];  // botões do que está parado na tela
+
+    /** Estado de uma das três telas, com a posição da música andando desde a última leitura. */
+    static Mesa.St st(int m) {
+        Mesa.St b = m == PC ? Mesa.pcLatest : m == TAB ? Mesa.tabLatest : null;
+        Mesa.St l = Mesa.latest;
+        if (b == null) { b = new Mesa.St(); b.idle = true; if (l != null) b.rings.addAll(l.rings); return b; }
+        b = b.copy();
+        if (b.playing) b.pos = Math.min(b.dur > 0 ? b.dur : Double.MAX_VALUE, b.pos + (SystemClock.elapsedRealtime() - Mesa.latestAt) / 1000.0);
+        return b;
+    }
+
+    static int cor(int m) { int c = m == PC ? Mesa.pcCor : m == TAB ? Mesa.tabCor : 0; return c == 0 ? Mesa.latestCor : c; }
+
+    /** "Tudo junto" segue o que começa a tocar; arrastar escolhe na hora. */
+    void follow() {
+        Mesa.St p = Mesa.pcLatest, t = Mesa.tabLatest;
+        boolean pp = p != null && p.playing, tp = t != null && t.playing;
+        if (p == null && t == null) return;  // ainda não leu nada: espera pra escolher (mostra a hora enquanto isso)
+        if (!chosen) { chosen = true; mode = pp ? PC : tp ? TAB : p != null && !p.idle ? PC : t != null && !t.idle ? TAB : HORA; }
+        else if (!dragging) { if (pp && !prevPc) mode = PC; else if (tp && !prevTab) mode = TAB; }
+        prevPc = pp; prevTab = tp;
+    }
+
+    void card(Canvas cv) {
+        long now = SystemClock.uptimeMillis();
+        float dt = lastF == 0 ? 0 : Math.min(.1f, (now - lastF) / 1000f);
+        lastF = now;
+        boolean multi = "card".equals(kind);
+        if (multi) { follow(); if (mode < 0) mode = HORA; }
+        else mode = "card-pc".equals(kind) ? PC : "card-tab".equals(kind) ? TAB : HORA;
+        if (Float.isNaN(pos)) pos = mode;
+        if (!dragging) { pos += (mode - pos) * Math.min(1, dt * 9); if (Math.abs(mode - pos) < .002f) pos = mode; }  // assenta rápido e freia no fim
+        int W = getWidth(), H = getHeight();
+        float target = st(Math.round(pos)).playing ? 1 : 0;
+        slide = slide < 0 ? target : slide + (target - slide) * Math.min(1, dt * 2.2f);
+        cAngle = (cAngle + dt * 72 * slide) % 360;
+        float t = now / 1000f;
+        Draw g = new Draw(getContext(), cv, W, H, cor(mode));
+        g.glass(() -> {
+            for (int m = (int) Math.floor(pos); m <= (int) Math.ceil(pos); m++) {
+                if (m < 0 || m > 2) continue;
+                float off = (m - pos) * W, vis = 1 - Math.min(1, Math.abs(m - pos));
+                Draw d = new Draw(getContext(), cv, W, H, cor(m));
+                d.slide = slide; d.angle = cAngle;
+                d.pulse = .5f + .5f * (float) Math.sin(t * Math.PI);
+                d.colon = .5f + .5f * (float) Math.cos(t * Math.PI);
+                cv.save();
+                cv.translate(off, 0);
+                if (vis < .999f) cv.saveLayerAlpha(0, 0, W, H, (int) (255 * (.2f + .8f * vis)));
+                Mesa.St sm = st(m);
+                d.body(sm);
+                if (m != HORA && sm.idle) {  // sem música: diz de quem é (senão fica igual ao "só a hora")
+                    String who = m == PC ? (Mesa.pcOnline ? "PC · nada tocando" : "PC desconectado") : "Tablet · nada tocando";
+                    d.label(who, 46 * d.u, 52 * d.u, W / 2f);
+                }
+                if (vis < .999f) cv.restore();
+                cv.restore();
+                if (m == mode && pos == mode) shown = d.buttons;
+            }
+            if (multi) {  // três pontinhos: onde está no carrossel
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                float u = H / 300f, gap = 16 * u, y = H - 14 * u, x0 = W / 2f - gap;
+                for (int i = 0; i < 3; i++) {
+                    float near = 1 - Math.min(1, Math.abs(i - pos));
+                    p.setColor(Draw.alpha(Color.WHITE, .28f + .62f * near));
+                    g.cv.drawCircle(x0 + i * gap, y, (3 + 1.2f * near) * u, p);
+                }
+            }
+        });
+        postInvalidateOnAnimation();
+    }
+
+    boolean cardTouch(MotionEvent e) {
+        float dx = e.getX() - downX, dy = e.getY() - downY;
+        int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX(); downY = e.getY(); moved = false; dragging = false; startPos = pos;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(dx, dy) > slop) moved = true;
+                // arrastar de lado troca (só no "tudo junto"); o pai não rouba o gesto (páginas da tela inicial)
+                if (!dragging && "card".equals(kind) && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) {
+                    dragging = true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (dragging) {
+                    float p = startPos - dx / getWidth();
+                    pos = p < 0 ? p * .3f : p > 2 ? 2 + (p - 2) * .3f : p;  // passou da ponta: elástico
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (dragging) {
+                    int m = Math.round(pos);
+                    if (m == mode && Math.abs(dx) > getWidth() * .12f) m += dx < 0 ? 1 : -1;
+                    m = Math.max(0, Math.min(2, m));
+                    if (m != mode) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    mode = m; dragging = false;
+                } else if (!moved && mode != HORA && pos == mode) {
+                    int[] r = shown;
+                    float x = e.getX(), y = e.getY();
+                    if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) {
+                        int third = Math.min(2, (int) ((x - r[0]) * 3 / (r[2] - r[0])));
+                        send((mode == TAB ? "t:" : "") + new String[]{"prev", "toggle", "next"}[third]);
+                    }
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                dragging = false;
+                return true;
+        }
+        return true;
+    }
+
+    void send(String a) {
+        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        Context app = getContext().getApplicationContext();
+        new Thread(() -> { Mesa.update(app, a, false); postInvalidate(); }, "mesa-cmd").start();
     }
 
     // ---------------- tocando agora ----------------
@@ -279,6 +415,7 @@ class Tile extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false;  // prévia da galeria
+        if (kind.startsWith("card")) return cardTouch(e);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) return true;
         if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
         float u = box.height() / 300f, x = e.getX() - box.left, y = e.getY() - box.top;
@@ -290,14 +427,7 @@ class Tile extends View {
             if (Math.hypot(x - bx, y - 56 * u) < 40 * u) a = pre + "toggle";
             else if (Math.hypot(x - bx, y - 122 * u) < 34 * u) a = pre + "next";
         } else if ("vinil".equals(kind) && !s.idle) a = pre + "toggle";
-        if (a != null) {
-            performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-            String fa = a;
-            Context app = getContext().getApplicationContext();
-            new Thread(() -> { Mesa.update(app, fa, false); postInvalidate(); }).start();
-        } else if (!"relogio".equals(kind) && !"data".equals(kind)) {
-            try { Mesa.open(getContext()).send(); } catch (Exception ignored) { /* sem Mesa: nada */ }
-        }
+        if (a != null) send(a);  // fora dos botões não faz nada (abrir a Mesa sem PC não serve)
         return true;
     }
 }

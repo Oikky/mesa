@@ -38,8 +38,8 @@ class Draw {
     float slide = -1, angle, pulse = 1, ringT = 1, colon = 1;
     static final android.util.SparseArray<Drawable> ICONS = new android.util.SparseArray<>();
     int[] buttons = new int[4];
-    static String tlKey;
-    static StaticLayout tlCache;
+    // título diagramado por texto/largura (vários cartões na tela ao mesmo tempo, redesenhando 60×/s)
+    static final java.util.Map<String, StaticLayout> TL = new java.util.concurrent.ConcurrentHashMap<>();
     // escolhas dos Ajustes
     final boolean corClock, vinil, vidro, aneis;
 
@@ -95,7 +95,10 @@ class Draw {
     static final int W62 = 0x9EFFFFFF, W55 = 0x8CFFFFFF, W18 = 0x2EFFFFFF;
 
     /** Cartão de vidro (estilo widget da Apple): translúcido, borda com brilho na quina e sombra embaixo. */
-    void render(Mesa.St s) { glass(() -> { if (s.idle) idle(s); else player(s); }); }
+    void render(Mesa.St s) { glass(() -> body(s)); }
+
+    /** Só o conteúdo, sem o vidro (o cartão que troca arrastando desenha dois lado a lado num vidro só). */
+    void body(Mesa.St s) { if (s.idle) idle(s); else player(s); }
 
     /** Fundo de vidro em volta do que body desenhar (sem fundo se o cartão estiver "limpo" nos Ajustes). */
     void glass(Runnable body) {
@@ -252,12 +255,13 @@ class Draw {
         String title = s.title.isEmpty() ? "Nada tocando" : s.title;
         // o papel de parede redesenha 60×/s: o título só é diagramado de novo quando muda
         String tk = title + "|" + (int) tw + "|" + u;
-        if (!tk.equals(tlKey)) {
-            tlCache = StaticLayout.Builder.obtain(title, 0, title.length(), tp, (int) tw).setMaxLines(2)
+        StaticLayout tl = TL.get(tk);
+        if (tl == null) {
+            if (TL.size() > 12) TL.clear();
+            tl = StaticLayout.Builder.obtain(title, 0, title.length(), tp, (int) tw).setMaxLines(2)
                     .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.0f).setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
-            tlKey = tk;
+            TL.put(tk, tl);
         }
-        StaticLayout tl = tlCache;
         yb -= tl.getHeight();
         cv.save(); cv.translate(tx, yb); tl.draw(cv); cv.restore();
         yb -= 10 * u;

@@ -100,6 +100,14 @@ public class Mesa extends AppWidgetProvider {
         St s = build(c, pc, tab);
         int a2 = Draw.accent(c, s.art);
         Wall.publish(c, a2, s.art, s.art == null ? null : s.artKey);
+        // PC e tablet separados, pros widgets que mostram um só (ou trocam arrastando)
+        St p = new St(), t = new St();
+        if (pc != null && !pc.optString("title").isEmpty()) fromPc(p, pc); else p.idle = true;
+        if (tab != null && tab.getMetadata() != null) fromTab(c, t, tab, tab.getPlaybackState()); else t.idle = true;
+        p.rings.addAll(s.rings); t.rings.addAll(s.rings);
+        pcCor = p.art == null || p.art == s.art ? a2 : Draw.accent(c, p.art);
+        tabCor = t.art == null || t.art == s.art ? a2 : Draw.accent(c, t.art);
+        pcLatest = p; tabLatest = t; pcOnline = pc != null;
         latest = s; latestCor = a2; latestAt = SystemClock.elapsedRealtime();
         if (draw) draw(c, s, a2);
     }
@@ -108,6 +116,9 @@ public class Mesa extends AppWidgetProvider {
     static volatile St latest;
     static volatile int latestCor;
     static volatile long latestAt;
+    static volatile St pcLatest, tabLatest;
+    static volatile int pcCor, tabCor;
+    static volatile boolean pcOnline;
 
     static St build(Context c, JSONObject pc, MediaController tab) {
         St s = new St();
@@ -305,8 +316,7 @@ public class Mesa extends AppWidgetProvider {
             Draw d = new Draw(c, new android.graphics.Canvas(bmp), W, H, a2);
             d.render(s);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_player);
-            if (land && Wall.active(c)) v.setImageViewResource(R.id.img, android.R.color.transparent);
-            else v.setImageViewBitmap(R.id.img, bmp);
+            v.setImageViewBitmap(R.id.img, bmp);
             v.setOnClickPendingIntent(R.id.root, open(c));
             if (s.idle) v.setViewVisibility(R.id.row, android.view.View.GONE);
             else {

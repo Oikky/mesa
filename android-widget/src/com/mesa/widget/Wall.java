@@ -20,8 +20,9 @@ import android.view.SurfaceHolder;
 import java.io.File;
 
 /**
- * Papel de parede: preto, com a capa da música bem desfocada atrás do widget e brilhos na cor dela
- * que flutuam devagar. O widget publica a cor e a capa (publish); aqui só desenha.
+ * Papel de parede: preto, com a capa da música bem desfocada atrás do cartão de hora + música e brilhos
+ * na cor dela que flutuam devagar. O cartão é um widget da tela inicial (Tile); aqui só o fundo, e a
+ * pergunta de 2 em 2 s pro PC e pro tablet do que toca (Mesa.latest, que os widgets leem).
  */
 public class Wall extends WallpaperService {
     static final long FADE = 1600;
@@ -85,11 +86,6 @@ public class Wall extends WallpaperService {
         Bitmap amb, prevAmb;
         long changed;
         boolean visible;
-        // estado da animação do cartão
-        float slide = -1, angle, fade = 1;
-        int cardCor;
-        long last, modeSince;
-        String mode = "";
         Thread poll;
 
         @Override public void onCreate(SurfaceHolder s) {
@@ -123,7 +119,7 @@ public class Wall extends WallpaperService {
             visible = v;
             h.removeCallbacks(frame);
             ch.removeFrameCallback(vsync);
-            if (v) { last = 0; frame(); startPoll(); }
+            if (v) { frame(); startPoll(); }
         }
 
         /** Com a tela inicial à vista, pergunta a cada 2 s o que toca (PC e tablet); some da tela, para. */
@@ -183,40 +179,6 @@ public class Wall extends WallpaperService {
             p.setAlpha(255);
             cv.drawRect(0, 0, w, hh, p);
             p.setShader(null);
-            card(cv);
-        }
-
-        /** O widget de verdade, animado: vinil girando, barra andando, relógio vivo, pontos piscando. */
-        void card(Canvas cv) {
-            Mesa.St st = Mesa.latest;
-            android.graphics.Rect r = Wall.card(Wall.this, w, hh);
-            if (st == null || w < hh) return;
-            long now = SystemClock.uptimeMillis();
-            float dt = last == 0 ? 0 : Math.min(.1f, (now - last) / 1000f);
-            last = now;
-            String k = st.idle + "|" + st.fromTab + "|" + st.title;
-            if (!k.equals(mode)) { if (mode.isEmpty() || st.idle != mode.startsWith("true")) fade = 0; mode = k; modeSince = now; }  // troca entre tocando e parado: aparece suave
-            fade = Math.min(1, fade + dt * 2.5f);
-            float target = st.playing ? 1 : 0;
-            slide = slide < 0 ? target : slide + (target - slide) * Math.min(1, dt * 2.2f);
-            angle = (angle + dt * 72 * slide) % 360;
-            cardCor = cardCor == 0 ? Mesa.latestCor : Draw.mix(Mesa.latestCor, cardCor, Math.min(1, dt * 1.5f));
-            int W = r.width(), H = r.height(), top = r.top, left = r.left;
-            Mesa.St s = st.copy();
-            if (s.playing) s.pos = Math.min(s.dur > 0 ? s.dur : Double.MAX_VALUE, s.pos + (SystemClock.elapsedRealtime() - Mesa.latestAt) / 1000.0);
-            float t = now / 1000f;
-            cv.save();
-            cv.translate(left, top);
-            if (fade < 1) cv.saveLayerAlpha(0, 0, W, H, (int) (255 * fade * fade * (3 - 2 * fade)));
-            Draw d = new Draw(Wall.this, cv, W, H, cardCor);
-            d.slide = slide; d.angle = angle;
-            d.pulse = .5f + .5f * (float) Math.sin(t * Math.PI);
-            d.colon = .5f + .5f * (float) Math.cos(t * Math.PI);
-            float rt = Math.min(1, (now - modeSince) / 1200f);
-            d.ringT = 1 - (1 - rt) * (1 - rt) * (1 - rt);
-            d.render(s);
-            if (fade < 1) cv.restore();
-            cv.restore();
         }
 
         /** Capa desfocada respirando + dois brilhos que dão a volta devagar (nada fica parado). */

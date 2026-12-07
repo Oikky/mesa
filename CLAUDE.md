@@ -20,6 +20,9 @@ call do Discord, volume/saída de jogos).
   compilar; o APK vai no git e o PC serve em `/app/mesa.apk`. Desde a v7 o app se atualiza sozinho
   ("Atualização do app" na tela inicial → baixa e instala por dentro, o Android só confirma).
   O widget abre o WebAPK da Mesa direto (sem o Chrome aparecer antes).
+  Tela inicial (`Home.java`): páginas + grade de células (posição salva em células, prefs `widgets`/`pages`),
+  nada se sobrepõe; widgets da Mesa em `Tile.java` (o cartão hora + música é o `card*`); `Wall.java` só
+  desenha o fundo e pergunta o estado a cada 2 s.
 - Mudou algo em `web/`: o tablet recarrega sozinho (versão no endereço do CSS/JS + aviso pelo WS).
   Mudou algo em `server/`: reiniciar com os .bat (o tablet reconecta sozinho).
 
