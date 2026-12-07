@@ -6,7 +6,7 @@ title Mesa - atualizar
 chcp 65001 >nul
 if not exist ".venv\Scripts\python.exe" (
   echo Primeira vez: rodando o instalador.
-  call Instalar.bat
+  call "%~dp0Instalar.bat"
   exit /b
 )
 for /f %%h in ('git rev-parse HEAD') do set OLD=%%h
@@ -24,7 +24,7 @@ if errorlevel 1 (
   echo A EXTENSAO MUDOU: abra edge://extensions e clique em recarregar no card da Mesa, depois F5 nas abas.
   echo extensao > logs\extensao-mudou.txt
 )
-call "Parar Mesa.bat" >nul
+call "%~dp0Parar Mesa.bat" >nul
 start "" ".venv\Scripts\pythonw.exe" "%~dp0server\app.py"
 echo.
 echo Mesa atualizada e reiniciada.
