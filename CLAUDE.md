@@ -10,9 +10,9 @@ com o vídeo do YouTube ao vivo, pads estilo Stream Deck e um painel por app (fi
 call do Discord, volume/saída de jogos).
 
 - Endereço do tablet e detalhes da rede de cada PC: `CLAUDE.local.md` (fora do git).
-- Liga sozinho no login: atalho `Mesa (servidor).lnk` na pasta Inicializar (pythonw, sem janela).
+- Liga sozinho no login: tarefa agendada `Mesa (servidor)` (no logon + 10 s, pythonw, sem janela).
   `Parar Mesa.bat` / `Iniciar Mesa (sem janela).bat` / `Iniciar Mesa.bat` (com console).
-  Log: `logs/mesa.log`. Recriar/remover o atalho: `Iniciar com o Windows.ps1 [-Remover]`.
+  Log: `logs/mesa.log`. Recriar/remover a tarefa: `Iniciar com o Windows.ps1 [-Remover]`.
   Sem janela, `app.py` vira **vigia**: roda o servidor num processo filho (`MESA_CHILD=1`) e religa em
   2 s se ele cair (30 s se cair logo ao ligar); `faulthandler` grava no log a pilha de crash nativo.
   São 4 processos `pythonw` (o venv põe um intermediário em cada); `Parar Mesa.bat` mata todos.
@@ -104,9 +104,9 @@ do CLAUDE.md global (impeccable etc.).
   4 s depois de tocar (some a camada de controles); legenda desligada no player.
 - `[hidden]` precisa de `display:none !important` (as teclas têm display próprio).
 - pythonw não tem console: stdout/stderr vão pro `logs/mesa.log`.
-- Mesa não liga no login com o atalho existindo: o Windows desativou ele (registro
-  `HKCU\...\Explorer\StartupApproved\StartupFolder`, valor `Mesa (servidor).lnk` começando com 03;
-  02 = ligado). Conferir isso antes de caçar bug.
+- Mesa não ligava no login pelo atalho da pasta Inicializar: o Windows às vezes nem passa pela pasta
+  (07/12: só rodou as chaves Run) ou desativa o atalho (StartupApproved 03). Virou tarefa agendada;
+  o `Iniciar com o Windows.ps1` apaga o atalho velho. Conferir com `Get-ScheduledTask 'Mesa (servidor)'`.
 - Mesa "caída" no launcher do tablet com o servidor de pé: bateria do Notebook aparecendo = conectado;
   "nada tocando" pode ser o Windows sem sessão de mídia (conferir com winrt antes de mexer).
 - Tela inicial do app (Home + papel de parede) roda numa thread só: coisa animando atrás da gaveta
