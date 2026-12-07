@@ -106,6 +106,7 @@ public class Home extends Activity {
         grid.setAlpha(0);
         root.addView(grid, new FrameLayout.LayoutParams(-1, -1));
         layer = new FrameLayout(this);  // widgets e apps de todas as páginas
+        layer.setClipChildren(false);  // a sombra do vidro passa da borda do widget (cortada vira um quadrado)
         root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
         ghost = new View(this);  // onde o item vai cair (modo edição, arrastando)
         GradientDrawable gd0 = new GradientDrawable();
@@ -652,6 +653,7 @@ public class Home extends Activity {
             this.id = id;
             this.app = app;
             setWillNotDraw(false);
+            setClipChildren(false);
             line.setStyle(Paint.Style.STROKE); line.setStrokeWidth(dp(2)); line.setColor(0xB3FFFFFF);
             dot.setColor(Color.WHITE);
             if (app != null) v = appView(app);
