@@ -1,4 +1,4 @@
-﻿# Cria (ou remove, com -Remover) a tarefa agendada que liga a Mesa sem janela no login.
+﻿﻿# Cria (ou remove, com -Remover) a tarefa agendada que liga a Mesa sem janela no login.
 # Era um atalho na pasta Inicializar, mas o Windows às vezes pula essa pasta no login; a tarefa não.
 param([switch]$Remover)
 
