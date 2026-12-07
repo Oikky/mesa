@@ -3,13 +3,24 @@ rem Atualiza a Mesa (git pull + Atualizar.bat) e troca o "ligar com o Windows" p
 rem Pode rodar de dentro da pasta da Mesa ou de qualquer lugar (procura em %USERPROFILE%\Mesa).
 chcp 65001 >nul
 title Mesa - atualizar tudo
-set "M=%~dp0"
+rem O git pull pode reescrever este .bat enquanto ele roda (o Windows le o arquivo aos pedacos):
+rem roda uma copia na pasta temporaria, que nao muda.
+if not defined MESA_COPIA (
+  set "MESA_COPIA=1"
+  set "MESA_DIR=%~dp0"
+  copy /y "%~f0" "%TEMP%\mesa-%~n0.bat" >nul
+  call "%TEMP%\mesa-%~n0.bat" %*
+  set "MESA_COPIA="
+  exit /b
+)
+set "M=%MESA_DIR%"
 if not exist "%M%server\app.py" set "M=%USERPROFILE%\Mesa\"
 if not exist "%M%server\app.py" (
   echo Nao achei a pasta da Mesa. Coloque este arquivo dentro dela e rode de novo.
   pause
   exit /b 1
 )
+set "MESA_DIR=%M%"
 cd /d "%M%"
 echo == Baixando a versao nova
 git pull --ff-only
