@@ -9,7 +9,7 @@ GRID = {"meio": (34, 18), "note": (17, 8), "direita": (29, 15)}  # células de 2
 
 
 def _items(rows):
-    return [dict(zip(("id", "x", "y", "w", "h"), r)) for r in rows]
+    return [dict(zip(("id", "x", "y", "w", "h"), r, strict=True)) for r in rows]
 
 
 DEFAULT = {

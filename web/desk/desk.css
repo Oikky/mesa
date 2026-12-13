@@ -1,0 +1,28 @@
+@font-face { font-family: "Inter"; font-weight: 400; src: url(/fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url(/fonts/inter-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+body { color: #fff; font: 400 calc(var(--cm, 30px) * .5)/1.25 Inter, system-ui, sans-serif; user-select: none; }
+#fundo { position: fixed; inset: 0; width: 100%; height: 100%; }
+#grade { position: fixed; inset: 0; }
+#off { position: fixed; left: 50%; bottom: calc(var(--cm) * 2.5); translate: -50%; padding: .4em 1em; border-radius: 2em; background: #000c; }
+
+/* vidro do tablet; o respiro entre widgets vem do padding da célula */
+.w { position: absolute; padding: calc(var(--cm) * .25); }
+.body { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size;
+  border-radius: calc(var(--cm) * 1.1); border: 1px solid rgba(255, 255, 255, .2);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .35)); }
+.w.drag { z-index: 2; }
+.w.drag .body { border-color: #fff; }
+.w.bad .body { border-color: #ff6b6b; }
+.grip { position: absolute; right: calc(var(--cm) * .25); bottom: calc(var(--cm) * .25); width: calc(var(--cm) * 1); height: calc(var(--cm) * 1); cursor: nwse-resize; }
+.grip::after { content: ""; position: absolute; inset: 35% 35% 25% 25%; border: solid #fff; border-width: 0 2px 2px 0; border-bottom-right-radius: .3em; opacity: 0; }
+.w:hover .grip::after { opacity: .7; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dim { color: rgba(255, 255, 255, .55); }
+.empty { display: grid; place-items: center; height: 100%; text-align: center; padding: 1em; color: rgba(255, 255, 255, .55); }

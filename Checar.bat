@@ -26,6 +26,7 @@ if errorlevel 1 (
 ) else (
   if not exist "node_modules\.bin\eslint.cmd" call npm install --no-fund --no-audit --silent
   call npx eslint web extension || set FALHOU=1
+  node --test tests/desk.test.mjs || set FALHOU=1
 )
 
 echo.

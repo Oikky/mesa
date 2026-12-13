@@ -15,6 +15,10 @@ export default [
     rules: warnAll,
   },
   {
+    files: ["web/desk/**/*.js"],
+    languageOptions: { sourceType: "module" },
+  },
+  {
     files: ["web/sw.js"],
     languageOptions: { globals: { ...globals.serviceworker } },
   },
