@@ -1,0 +1,62 @@
+"""Ícone grande (256 px) de um app, o mesmo que o menu Iniciar mostra: pros atalhos das telas do PC."""
+import ctypes
+import io
+from ctypes import wintypes
+from functools import lru_cache
+
+import comtypes
+from comtypes import COMMETHOD, GUID, IUnknown
+from PIL import Image
+
+# alvos que são só um protocolo: o ícone vem do app instalado
+ALIASES = {"spotify:": r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+           "discord:": r"shell:AppsFolder\com.squirrel.Discord.Discord"}
+
+
+class IShellItemImageFactory(IUnknown):
+    _iid_ = GUID("{bcc18b79-ba16-442f-80c4-8a59c30c463b}")
+    _methods_ = [COMMETHOD([], ctypes.HRESULT, "GetImage", (["in"], wintypes.SIZE, "size"),
+                           (["in"], ctypes.c_int, "flags"), (["out"], ctypes.POINTER(wintypes.HBITMAP), "bitmap"))]
+
+
+class BITMAPINFOHEADER(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("width", wintypes.LONG), ("height", wintypes.LONG),
+                ("planes", wintypes.WORD), ("bits", wintypes.WORD), ("compression", wintypes.DWORD),
+                ("image_size", wintypes.DWORD), ("x_ppm", wintypes.LONG), ("y_ppm", wintypes.LONG),
+                ("used", wintypes.DWORD), ("important", wintypes.DWORD)]
+
+
+@lru_cache(maxsize=64)
+def png(target):
+    """PNG com o ícone do caminho/atalho/`shell:AppsFolder\\...`; None se não for um app."""
+    name = ALIASES.get(target, target)
+    if not (name.startswith("shell:") or name[1:3] == ":\\"):
+        return None
+    try:
+        comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+    except OSError:
+        pass  # a thread já tem COM (noutro modo): serve igual
+    factory = ctypes.POINTER(IShellItemImageFactory)()
+    create = ctypes.WinDLL("shell32").SHCreateItemFromParsingName
+    create.restype = ctypes.c_long
+    if create(ctypes.c_wchar_p(name), None, ctypes.byref(IShellItemImageFactory._iid_), ctypes.byref(factory)) < 0:
+        return None
+    try:
+        bitmap = wintypes.HBITMAP(factory.GetImage(wintypes.SIZE(256, 256), 0x4))  # só o ícone, nunca a miniatura
+    except comtypes.COMError:
+        return None
+    gdi, user = ctypes.WinDLL("gdi32"), ctypes.WinDLL("user32")  # cópias próprias: o icons.py fixa outros tipos
+    head = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), 256, -256, 1, 32)
+    pixels = ctypes.create_string_buffer(256 * 256 * 4)
+    dc = user.GetDC(None)
+    try:
+        lines = gdi.GetDIBits(wintypes.HDC(dc), bitmap, 0, 256, pixels, ctypes.byref(head), 0)
+    finally:
+        user.ReleaseDC(None, wintypes.HDC(dc))
+        gdi.DeleteObject(bitmap)
+    if not lines:
+        return None
+    out = io.BytesIO()
+    img = Image.frombuffer("RGBA", (256, 256), pixels.raw, "raw", "BGRa", 0, 1)  # alfa pré-multiplicado
+    img.save(out, "PNG")
+    return out.getvalue()

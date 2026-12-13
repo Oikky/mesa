@@ -40,6 +40,7 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
 import battery  # noqa: E402
+import appicon  # noqa: E402
 import desk  # noqa: E402
 from certs import DIR as CERT_DIR, ensure_certs, lan_ips  # noqa: E402
 import icons  # noqa: E402
@@ -736,7 +737,7 @@ async def index(req: Request):
 
 
 # rotas que mexem ou leem coisas do notebook: só tablet pareado
-PRIVATE = ("/pad-image", "/padbg/", "/icon/", "/padimg/", "/art/", "/mcicon/")
+PRIVATE = ("/pad-image", "/padbg/", "/icon/", "/padimg/", "/art/", "/mcicon/", "/appicon/")
 
 
 @app.middleware("http")
@@ -932,6 +933,13 @@ async def desk_ws(ws: WebSocket):
 for path, fn in (("/art/{h}", art), ("/icon/{key}", channel_icon),
                  ("/padimg/{name}", pad_img), ("/padbg/{pad_id}", pad_bg_file)):
     setup.add_api_route(path, fn)
+
+
+@setup.get("/appicon/{pad_id}")
+def app_icon(pad_id: str):  # `def`: o FastAPI roda numa thread, ler ícone pode demorar
+    pad = next((p for p in pads.load() if p.get("id") == pad_id), None)
+    data = appicon.png((pad or {}).get("action", {}).get("target") or "")
+    return Response(data, media_type="image/png") if data else Response(status_code=404)
 
 
 @setup.middleware("http")

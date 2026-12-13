@@ -3,6 +3,7 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
+- [ ] Telas do PC: escolher o estilo das laterais (A, B ou C); depois apagar `web/desk/estilos.js` e o `?estilo=`.
 - [ ] Telas do PC (13/12): dizer a **cidade do clima**; testar nas telas de verdade; esconder os ícones
       da área de trabalho se atrapalharem; decidir se junta o branch `tela-pc` no `main`.
 - [ ] Instalar o **Equalizer APO** no notebook (download aberto no navegador em 22/10; rodar o instalador,

@@ -86,7 +86,8 @@ próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. P
 (sem roda, botão direito nem teclado). Spec e plano em `docs/superpowers/`.
 Segue as regras da tela inicial do tablet: grade de células, nada se sobrepõe (solta no lugar livre mais
 perto, com prévia tracejada), apps soltos sem moldura (`apps.js`, um por pad "abrir programa"), cartão
-parado = hora grande + data + baterias. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
+parado = hora grande + data + baterias. Ícones grandes dos apps vêm de `server/appicon.py` (`/appicon/<pad>`). Troca de faixa: `swap`/`coverKeeper` em `ui.js`.
+Nada redesenha sem parar (fundo só na troca de cor, vinil não gira): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
 ## Design (aprovado)

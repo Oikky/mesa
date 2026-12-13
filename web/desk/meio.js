@@ -1,5 +1,5 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
-import { $, clock, coverUrls, h, icon, loadArt, ring } from "./ui.js";
+import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
 
 const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -23,23 +23,19 @@ const cartao = {
       const b = e.target.closest("[data-a]");
       if (b) ctx.send({ t: "media", a: b.dataset.a });
     });
-    let st = {}, at = 0, video = null, cover = "";
-    const paintCover = () => {
-      const urls = coverUrls(st, video), key = urls.join(" ");
-      if (key === cover) return;
-      cover = key;
-      loadArt(urls, (url) => {
-        if (key !== cover) return;  // já trocou de música
+    let st = {}, at = 0, video = null, shown = null, src = "", gap = 0;
+    const cover = coverKeeper((url) => {
+      if (url === src) return;
+      src = url;
+      swap($(el, ".cover"), () => {
         const img = $(el, "img");
         img.hidden = !url;
         if (url) img.src = url; else img.removeAttribute("src");
         $(el, ".vinyl i").style.backgroundImage = url ? `url("${url}")` : "";
       });
-    };
-    el.video = (d) => { video = d; paintCover(); };
-    el.set = (d) => {
-      st = d || {};
-      at = performance.now();
+    });
+    el.video = (d) => { video = d; cover(coverUrls(st, video)); };
+    const paint = () => {
       const on = Boolean(st.title);
       el.classList.toggle("idle", !on);
       el.classList.toggle("playing", Boolean(st.playing));
@@ -47,7 +43,21 @@ const cartao = {
       $(el, ".title").textContent = on ? st.title : "Nada tocando";
       $(el, ".artist").textContent = on ? st.artist || "" : "";
       $(el, '[data-a="toggle"]').innerHTML = icon(st.playing ? "pause" : "play");
-      paintCover();
+    };
+    const show = () => {
+      const title = st.title || "", before = shown;
+      shown = title;
+      cover(coverUrls(st, video));
+      if (before === null || before === title) paint();
+      else swap(!before === !title ? $(el, ".info") : el, paint);  // parar/começar troca o cartão todo
+    };
+    el.set = (d) => {
+      st = d || {};
+      at = performance.now();
+      clearTimeout(gap);
+      // entre uma faixa e outra vem um "nada tocando" de um instante: não pisca o cartão por isso
+      if (!st.title && shown) gap = setTimeout(show, 2500);
+      else show();
     };
     const tick = () => {
       const now = new Date();

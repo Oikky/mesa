@@ -11,10 +11,20 @@ export const appWidget = (padId) => ({
     pads(d, el) {
       const p = (d || []).find((x) => x.id === padId);
       if (!p) return;
-      const face = h("div", "face");
-      if (/^(\/|https?:)/.test(p.bg || "")) face.style.backgroundImage = `url("${encodeURI(p.bg)}")`;
-      else face.innerHTML = icon(p.icon || "app-window");
-      el.replaceChildren(face, h("span", "", p.label || ""));
+      // o ícone do próprio programa; sem programa (um site), vale o desenho do pad
+      const img = new Image();
+      img.className = "face";
+      img.alt = "";
+      img.draggable = false;
+      img.src = /youtube\.com/.test(p.action?.target || "") ? "/desk/youtube.svg"
+        : `/appicon/${encodeURIComponent(padId)}?v=${encodeURIComponent(p.action?.target || "")}`;
+      img.onerror = () => {
+        const face = h("div", "face plate");
+        if (/^(\/|https?:)/.test(p.bg || "")) face.style.backgroundImage = `url("${encodeURI(p.bg)}")`;
+        else face.innerHTML = icon(p.icon || "app-window");
+        img.replaceWith(face);
+      };
+      el.replaceChildren(img, h("span", "", p.label || ""));
       el.setAttribute("role", "button");
     },
   },

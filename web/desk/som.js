@@ -1,5 +1,5 @@
 // Tela do som: mixer, saídas, equalizador, pads, fila e call. Mesmas mensagens do app do tablet.
-import { $, coverUrls, h, icon, loadArt } from "./ui.js";
+import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 
 export function mixerList(mix, tabs, cfg) {
   if (!mix) return [];
@@ -298,23 +298,31 @@ const vinil = {
   nome: "Vitrola",
   mount(el) {
     el.innerHTML = '<div class="deck"><div class="disc"><i></i></div><div class="arm"><i></i></div></div><div class="title">Nada tocando</div><div class="artist dim"></div>';
-    let st = {}, video = null, cover = "";
+    let st = {}, video = null, shown = null, src = "", gap = 0;
+    const cover = coverKeeper((url) => {
+      if (url === src) return;
+      src = url;
+      swap($(el, ".disc i"), () => { $(el, ".disc i").style.backgroundImage = url ? `url("${url}")` : ""; });
+    });
     const paint = () => {
-      const urls = coverUrls(st, video), key = urls.join(" ");
-      if (key === cover) return;
-      cover = key;
-      loadArt(urls, (url) => {
-        if (key === cover) $(el, ".disc i").style.backgroundImage = url ? `url("${url}")` : "";
-      });
-    };
-    el.set = (d) => {
-      st = d || {};
       el.classList.toggle("playing", Boolean(st.playing));
       $(el, ".title").textContent = st.title || "Nada tocando";
       $(el, ".artist").textContent = st.title ? st.artist || "" : "";
-      paint();
     };
-    el.video = (d) => { video = d; paint(); };
+    const show = () => {
+      const title = st.title || "", before = shown;
+      shown = title;
+      cover(coverUrls(st, video));
+      if (before === null || before === title) paint();
+      else { swap($(el, ".title"), paint); swap($(el, ".artist"), paint); }
+    };
+    el.set = (d) => {
+      st = d || {};
+      clearTimeout(gap);
+      if (!st.title && shown) gap = setTimeout(show, 2500);
+      else show();
+    };
+    el.video = (d) => { video = d; cover(coverUrls(st, video)); };
   },
   on: { media: (d, el) => el.set(d), video: (d, el) => el.video(d) },
 };

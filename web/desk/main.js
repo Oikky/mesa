@@ -5,6 +5,7 @@ import meio from "./meio.js";
 import som from "./som.js";
 import note from "./note.js";
 import { appWidget } from "./apps.js";
+import { LAYOUTS } from "./estilos.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
 const WIDGETS = { ...meio, ...som, ...note };
@@ -13,6 +14,8 @@ const MIN = [3, 2];
 const tela = new URLSearchParams(location.search).get("tela") in SCREENS
   ? new URLSearchParams(location.search).get("tela") : "meio";
 const [cols, rows] = GRID[tela];
+const estilo = new URLSearchParams(location.search).get("estilo");  // prévia: só olha, não mexe em nada
+if (estilo) document.documentElement.dataset.estilo = estilo;
 const grade = document.getElementById("grade");
 const live = new Map();  // id -> { def, el, body, item }
 const last = {};         // última mensagem de cada tipo, pra widget que monta depois
@@ -25,7 +28,7 @@ let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [];
 
 export const ctx = {
   tela,
-  send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); },
+  send(msg) { if (ws?.readyState === 1 && (!estilo || msg.t === "panel")) ws.send(JSON.stringify(msg)); },
   last,
 };
 
@@ -139,7 +142,7 @@ function onMessage(msg) {
     ver = msg.d;
     return;
   }
-  if (msg.t === "desk") return layout(msg.d.telas[tela]);
+  if (msg.t === "desk") return layout(LAYOUTS[estilo]?.[tela] ?? msg.d.telas[tela]);
   if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();

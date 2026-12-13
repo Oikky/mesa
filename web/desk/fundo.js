@@ -28,7 +28,7 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 export function fundo(canvas, tela) {
   const g = canvas.getContext("2d");
-  let ppc = 1, src = null, cur = { cor: read(), art: null }, prev = null, at = 0;
+  let ppc = 1, src = null, cur = { cor: read(), art: null }, prev = null, at = 0, timer = 0;
 
   function read() {
     try { return JSON.parse(localStorage.getItem("cor")) || DEFAULT_COR; } catch { return DEFAULT_COR; }
@@ -40,6 +40,9 @@ export function fundo(canvas, tela) {
     at = performance.now();
     localStorage.setItem("cor", JSON.stringify(cor));
     document.documentElement.style.setProperty("--cor", cor.join(" "));
+    // só desenha enquanto troca de cor: parado, o Windows não recompõe a tela e o mouse fica livre
+    clearInterval(timer);
+    timer = setInterval(() => { frame(); if (performance.now() - at > 1700) clearInterval(timer); }, 33);
   }
 
   function layer({ cor, art }, t, alpha) {
@@ -64,7 +67,7 @@ export function fundo(canvas, tela) {
   }
 
   function frame() {
-    const t = (Date.now() % 600000) / 1000;  // relógio do PC: as três telas andam juntas
+    const t = 0;  // brilho parado: animado ele pesava na placa o tempo todo
     let f = Math.min(1, (performance.now() - at) / 1600);
     f = f * f * (3 - 2 * f);
     g.fillStyle = "#000";
@@ -80,7 +83,6 @@ export function fundo(canvas, tela) {
   }
 
   document.documentElement.style.setProperty("--cor", cur.cor.join(" "));
-  setInterval(frame, 100);  // brilho lento: 10 fps bastam
 
   return {
     // desenha em 1/8 da resolução: o desfoque sai de graça na hora de esticar

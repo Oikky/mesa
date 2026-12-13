@@ -25,6 +25,31 @@ export function loadArt(urls, done) {
   img.src = url;
 }
 
+/** Apaga, troca o conteúdo e acende: nada muda de uma vez. */
+export function swap(el, apply) {
+  const out = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-in", fill: "forwards" });
+  out.onfinish = () => {
+    apply();
+    out.cancel();
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "cubic-bezier(.22, 1, .36, 1)" });
+  };
+}
+
+/**
+ * Entrega a capa nova só quando ela já carregou. Entre uma música e outra o Windows manda a faixa sem
+ * capa e o vídeo chega depois: espera assentar antes de trocar.
+ */
+export function coverKeeper(apply) {
+  let key = null, timer = 0;
+  return (urls) => {
+    const next = urls.join(" ");
+    if (next === key) return;
+    key = next;
+    clearTimeout(timer);
+    timer = setTimeout(() => loadArt(urls, (url) => { if (next === key) apply(url); }), urls.length ? 400 : 2500);
+  };
+}
+
 /** Anel de carga/uso, o mesmo desenho das baterias do tablet. */
 export function ring(pct, name, label, mark, zap) {
   const c = h("div", "ring");
