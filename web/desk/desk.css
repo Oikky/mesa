@@ -155,3 +155,5 @@ header button.on { background: #fff; color: #0b0b0d; }
 .w-energia button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; border-radius: 12cqh; background: #ffffff14 linear-gradient(#fff6, #fff6) left / 0 100% no-repeat; font-size: 15cqh; }
 .w-energia button svg { font-size: 2.2em; }
 .w-energia button.holding { background-size: 100% 100%; transition: background-size 1.5s linear; }
+.idle .time { gap: 0; }
+.idle .time .mm::before { content: ":"; margin: 0 .05em; }
