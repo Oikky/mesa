@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>body{margin:0;background:#000}</style>
+<script>
+// espera a Mesa subir (no login ela demora uns segundos) e passa pra página dela
+let tela = null;
+async function ir() {
+  const url = 'http://127.0.0.1:8070/desk/index.html?tela=' + tela;
+  try { await fetch(url, { mode: 'no-cors' }); location.replace(url); }
+  catch { setTimeout(ir, 2000); }
+}
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    if (!p.tela) return;
+    const first = tela === null;
+    tela = p.tela.value;
+    if (first) ir();
+  }
+};
+</script>

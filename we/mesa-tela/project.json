@@ -1,0 +1,20 @@
+{
+  "file": "index.html",
+  "title": "Mesa nas telas",
+  "type": "web",
+  "general": {
+    "properties": {
+      "tela": {
+        "order": 1,
+        "type": "combo",
+        "text": "Qual é esta tela",
+        "value": "meio",
+        "options": [
+          { "label": "Meio (32)", "value": "meio" },
+          { "label": "Notebook", "value": "note" },
+          { "label": "Direita (27)", "value": "direita" }
+        ]
+      }
+    }
+  }
+}

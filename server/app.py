@@ -40,6 +40,7 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
 import battery  # noqa: E402
+import desk  # noqa: E402
 from certs import DIR as CERT_DIR, ensure_certs, lan_ips  # noqa: E402
 import icons  # noqa: E402
 from media import Media  # noqa: E402
@@ -340,6 +341,11 @@ async def ws_endpoint(ws: WebSocket):
     if not paired(ws):
         await ws.close(4401)  # o tablet mostra a tela de parear
         return
+    await serve_client(ws)
+
+
+async def serve_client(ws: WebSocket):
+    """Manda o estado e atende os comandos (tablet e telas do PC)."""
     clients.add(ws)
     try:
         if mixer.state():
@@ -843,6 +849,34 @@ async def spotify_callback(req: Request, code: str = "", error: str = ""):
     except SpotifyError as e:
         return HTMLResponse(f"<p style='font:16px sans-serif'>{e}</p>", 400)
     return HTMLResponse("<p style='font:18px sans-serif;padding:40px'>Spotify conectado na Mesa. Pode fechar esta aba.</p>")
+
+
+# telas do PC (web/desk, wallpaper em http://127.0.0.1:8070/desk/): o mesmo /ws e imagens, só local
+def from_this_pc(conn):
+    return desk.is_local(conn.client.host if conn.client else None, conn.headers.get("host"))
+
+
+@setup.websocket("/ws")
+async def desk_ws(ws: WebSocket):
+    if not (from_this_pc(ws) and own_origin(ws)):
+        await ws.close()
+        return
+    await ws.accept()
+    await serve_client(ws)
+
+
+for path, fn in (("/art/{h}", art), ("/icon/{key}", channel_icon),
+                 ("/padimg/{name}", pad_img), ("/padbg/{pad_id}", pad_bg_file)):
+    setup.add_api_route(path, fn)
+
+
+@setup.middleware("http")
+async def desk_guard(req, call_next):
+    if req.url.path.startswith(PRIVATE) and not from_this_pc(req):
+        return Response(status_code=403)
+    res = await call_next(req)
+    res.headers.setdefault("Cache-Control", "no-cache")
+    return res
 
 
 setup.mount("/", StaticFiles(directory=WEB), name="web")
