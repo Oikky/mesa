@@ -9,12 +9,14 @@ async function ir() {
   try { await fetch(url, { mode: 'no-cors' }); location.replace(url); }
   catch { setTimeout(ir, 2000); }
 }
+// o WE manda primeiro o valor padrão e só depois o desta tela: espera assentar antes de sair daqui
+let espera = 0;
 window.wallpaperPropertyListener = {
   applyUserProperties(p) {
     if (!p.tela) return;
-    const first = tela === null;
     tela = p.tela.value;
-    if (first) ir();
+    clearTimeout(espera);
+    espera = setTimeout(ir, 6000);
   }
 };
 </script>
