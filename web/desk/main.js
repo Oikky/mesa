@@ -111,7 +111,7 @@ function onMessage(msg) {
     return;
   }
   if (msg.t === "desk") return layout(msg.d.telas[tela]);
-  if (msg.t !== "lvl" && msg.t !== "panel") last[msg.t] = msg.d;
+  if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (msg.t === "media") bg.media(msg.d);
   for (const w of live.values()) w.def.on?.[msg.t]?.(msg.d, w.body, ctx);
 }

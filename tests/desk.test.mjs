@@ -30,3 +30,17 @@ test("cor da capa ignora cinza e mantém a última quando é tudo preto", () => 
   assert.ok(r > 200 && g < 60 && b < 60);
   assert.deepEqual(corDaCapa(px([0, 0, 0, 255]), [1, 2, 3]), [1, 2, 3]);
 });
+
+import { mixerList } from "../web/desk/som.js";
+
+test("mixer: master primeiro, abas depois do navegador, escondido e ordem do cfg", () => {
+  const mix = { master: { id: "master", name: "Alto-falantes" }, channels: [{ id: "a.exe", name: "A" }, { id: "msedge.exe", name: "Edge" }, { id: "z.exe", name: "Z" }] };
+  const tabs = { browser: "msedge.exe", tabs: [{ id: "tab:1", host: "youtube.com", title: "v" }] };
+  const ids = (cfg) => mixerList(mix, tabs, cfg).map((c) => c.id);
+  assert.deepEqual(ids({}), ["master", "a.exe", "msedge.exe", "tab:1", "z.exe"]);
+  // o Main aparece mesmo escondido no tablet: aqui é o único lugar dele
+  assert.deepEqual(ids({ master: { hidden: true }, "a.exe": { hidden: true }, "site:youtube.com": { hidden: true } }), ["master", "msedge.exe", "z.exe"]);
+  assert.deepEqual(ids({ _order: { keys: ["z.exe", "a.exe"] } }), ["z.exe", "a.exe", "master", "msedge.exe", "tab:1"]);
+  assert.equal(mixerList(mix, tabs, { "a.exe": { name: "Jogo" } })[1].label, "Jogo");
+  assert.deepEqual(mixerList(null, null, {}), []);
+});
