@@ -166,7 +166,8 @@ async def lifespan(_):
     tasks = [asyncio.create_task(media.run()), asyncio.create_task(watch_pads()),
              asyncio.create_task(prune_video()), asyncio.create_task(watch_web()),
              asyncio.create_task(watch_channels()), asyncio.create_task(watch_updates()),
-             asyncio.create_task(watch_spotify())]
+             asyncio.create_task(watch_spotify()),
+             asyncio.create_task(watch_battery())]
     yield
     for t in tasks:
         t.cancel()
@@ -192,6 +193,19 @@ async def watch_spotify():
             spnow = n
             await broadcast({"t": "spnow", "d": spnow})
         await asyncio.sleep(20 if n["playing"] else 45)
+
+
+def battery_state():
+    st = mixer.state() or {}
+    return {"laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []])}
+
+
+async def watch_battery():
+    """Baterias pras telas do PC."""
+    while True:
+        if clients:
+            await broadcast({"t": "bat", "d": battery_state()})
+        await asyncio.sleep(30)
 
 
 async def watch_updates():
@@ -362,6 +376,7 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "spnow", "d": spnow}))
         await ws.send_text(json.dumps({"t": "eq", "d": equalizer.state()}))
         await ws.send_text(json.dumps({"t": "desk", "d": desk.load()}))
+        await ws.send_text(json.dumps({"t": "bat", "d": battery_state()}))
         while True:
             msg = json.loads(await ws.receive_text())
             t = msg.get("t")
