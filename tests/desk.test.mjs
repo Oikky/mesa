@@ -44,3 +44,11 @@ test("mixer: master primeiro, abas depois do navegador, escondido e ordem do cfg
   assert.equal(mixerList(mix, tabs, { "a.exe": { name: "Jogo" } })[1].label, "Jogo");
   assert.deepEqual(mixerList(null, null, {}), []);
 });
+
+import { nearest } from "../web/desk/grid.js";
+
+test("soltar em cima de outro cai no lugar livre mais perto, como no tablet", () => {
+  assert.deepEqual(nearest([a], { id: "b", x: 1, y: 0, w: 2, h: 2 }, 10, 6), { id: "b", x: 1, y: 2, w: 2, h: 2 });
+  assert.deepEqual(nearest([a], { id: "b", x: 20, y: 20, w: 2, h: 2 }, 10, 6), { id: "b", x: 8, y: 4, w: 2, h: 2 });
+  assert.equal(nearest([a], { id: "b", x: 0, y: 0, w: 11, h: 2 }, 10, 6), null);
+});

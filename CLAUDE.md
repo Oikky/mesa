@@ -84,6 +84,10 @@ grade/WebSocket, `meio.js`, `som.js`, `note.js`, `fundo.js` com as medidas de `C
 próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. Posições em `config/desk.json`
 (`cidade` ali liga o clima); tarefas em `config/tarefas.json`. O WE só repassa clicar/arrastar/segurar
 (sem roda, botão direito nem teclado). Spec e plano em `docs/superpowers/`.
+Segue as regras da tela inicial do tablet: grade de células, nada se sobrepõe (solta no lugar livre mais
+perto, com prévia tracejada), apps soltos sem moldura (`apps.js`, um por pad "abrir programa"), cartão
+parado = hora grande + data + baterias. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
+baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
 ## Design (aprovado)
 Controlador de hardware preto fosco (Boss / Novation Launch Control / Elektron). LEDs só brancos,

@@ -67,7 +67,8 @@ loop: asyncio.AbstractEventLoop | None = None
 
 async def broadcast(msg: dict):
     data = json.dumps(msg, separators=(",", ":"))
-    for ws in list(clients):
+    # medidor de volume não vai pras telas do PC: redesenhar 25x por segundo travava o mouse
+    for ws in list(clients - desk_clients if msg.get("t") in ("lvl", "rta") else clients):
         try:
             await ws.send_text(data)
         except Exception:
@@ -76,7 +77,7 @@ async def broadcast(msg: dict):
 
 def from_thread(kind):
     def cb(payload):
-        if loop and clients:
+        if loop and (clients - desk_clients if kind in ("lvl", "rta") else clients):
             asyncio.run_coroutine_threadsafe(broadcast({"t": kind, "d": payload}), loop)
     return cb
 

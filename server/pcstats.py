@@ -1,6 +1,7 @@
 """Tela do PC e do dia: uso da máquina, clima (Open-Meteo) e tarefas."""
 import json
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -21,7 +22,18 @@ def parse_gpu(out):
     return {"uso": uso, "temp": temp}
 
 
+_gpu = (0.0, None)
+
+
 def gpu():
+    """De 10 em 10 s: consultar toda hora mantém a placa do notebook acordada (e o mouse engasga)."""
+    global _gpu
+    if time.monotonic() - _gpu[0] >= 10:
+        _gpu = (time.monotonic(), _read_gpu())
+    return _gpu[1]
+
+
+def _read_gpu():
     try:
         r = subprocess.run(NVIDIA, capture_output=True, text=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):

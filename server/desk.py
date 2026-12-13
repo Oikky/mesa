@@ -13,24 +13,30 @@ def _items(rows):
 
 
 DEFAULT = {
-    "meio": _items([("cartao", 4, 1, 26, 8), ("calendario", 4, 10, 6, 6), ("baterias", 11, 10, 12, 6),
-                    ("relogio", 24, 10, 6, 6), ("atalhos", 4, 16, 26, 2)]),
-    "note": _items([("pc", 0, 0, 9, 4), ("tarefas", 0, 4, 9, 4), ("clima", 9, 0, 8, 3),
-                    ("rede", 9, 3, 8, 3), ("energia", 9, 6, 8, 2)]),
-    "direita": _items([("mixer", 0, 0, 16, 11), ("saidas", 0, 11, 16, 2), ("eq", 0, 13, 16, 2),
-                       ("pads", 17, 0, 12, 8), ("fila", 17, 8, 12, 4), ("call", 17, 12, 12, 3)]),
+    "meio": _items([("cartao", 4, 1, 26, 8), ("calendario", 4, 9, 6, 6), ("baterias", 10, 9, 14, 6),
+                    ("relogio", 24, 9, 6, 6)]),
+    "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
+                    ("energia", 8, 6, 8, 2)]),
+    "direita": _items([("mixer", 2, 0, 14, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 14, 3),
+                       ("eq", 17, 8, 10, 3), ("pads", 2, 11, 6, 4), ("fila", 8, 11, 9, 4), ("call", 17, 11, 10, 4)]),
 }
 
 
+def known_id(tela, ident):
+    """Widget da tela, ou um app solto (só na do meio), que pode existir ou não."""
+    if not isinstance(ident, str):
+        return False
+    return ident in {i["id"] for i in DEFAULT[tela]} or (tela == "meio" and ident.startswith("app:") and len(ident) <= 60)
+
+
 def valid(tela, items):
-    """Widgets conhecidos da tela, dentro da grade e sem se sobrepor."""
+    """Widgets conhecidos da tela (todos eles), dentro da grade e sem se sobrepor."""
     if tela not in GRID or not isinstance(items, list):
         return False
     cols, rows = GRID[tela]
-    known = {i["id"] for i in DEFAULT[tela]}
     seen, cells = set(), set()
     for it in items:
-        if not isinstance(it, dict) or it.get("id") not in known or it["id"] in seen:
+        if not isinstance(it, dict) or not known_id(tela, it.get("id")) or it["id"] in seen:
             return False
         v = [it.get(k) for k in ("x", "y", "w", "h")]
         if any(type(n) is not int for n in v):
@@ -43,7 +49,7 @@ def valid(tela, items):
             return False
         cells |= area
         seen.add(it["id"])
-    return seen == known
+    return seen >= {i["id"] for i in DEFAULT[tela]}
 
 
 def load():
@@ -53,9 +59,14 @@ def load():
         data = {}
     data = data if isinstance(data, dict) else {}
     telas = data.get("telas") if isinstance(data.get("telas"), dict) else {}
+    out = {}
+    for t, default in DEFAULT.items():
+        items = telas.get(t)
+        if isinstance(items, list):  # widget que saiu do programa não estraga o resto
+            items = [i for i in items if isinstance(i, dict) and known_id(t, i.get("id"))]
+        out[t] = items if valid(t, items) else default
     city = data.get("cidade")
-    return {"telas": {t: telas[t] if valid(t, telas.get(t)) else d for t, d in DEFAULT.items()},
-            "cidade": city if isinstance(city, str) else ""}
+    return {"telas": out, "cidade": city if isinstance(city, str) else ""}
 
 
 def save(tela, items):

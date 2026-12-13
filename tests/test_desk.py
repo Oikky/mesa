@@ -1,3 +1,5 @@
+import json
+
 import desk
 
 
@@ -40,7 +42,19 @@ def test_save_recusa(tmp_path, monkeypatch):
 def test_save_e_load(tmp_path, monkeypatch):
     monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
     itens = [{**i} for i in desk.DEFAULT["note"]]
-    itens[0]["w"] = 8
+    itens[0]["w"] = 6
     assert desk.save("note", itens)
     assert desk.load()["telas"]["note"] == itens
     assert desk.load()["telas"]["meio"] == desk.DEFAULT["meio"]
+
+
+def test_apps_soltos_sao_opcionais_e_posicao_antiga_se_aproveita(tmp_path, monkeypatch):
+    monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
+    app = {"id": "app:p1", "x": 0, "y": 15, "w": 2, "h": 2}
+    assert desk.save("meio", [*desk.DEFAULT["meio"], app])
+    assert desk.load()["telas"]["meio"][-1] == app
+    meu = [{**i} for i in desk.DEFAULT["meio"]]
+    meu[1]["y"] = 10
+    velho = {"id": "atalhos", "x": 4, "y": 16, "w": 26, "h": 2}  # widget que não existe mais
+    desk.PATH.write_text(json.dumps({"telas": {"meio": [*meu, velho]}}), encoding="utf-8")
+    assert desk.load()["telas"]["meio"] == meu

@@ -80,7 +80,7 @@ export function fundo(canvas, tela) {
   }
 
   document.documentElement.style.setProperty("--cor", cur.cor.join(" "));
-  setInterval(frame, 33);
+  setInterval(frame, 100);  // brilho lento: 10 fps bastam
 
   return {
     // desenha em 1/8 da resolução: o desfoque sai de graça na hora de esticar

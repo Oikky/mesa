@@ -1,14 +1,13 @@
 // Tela do PC e do dia.
-import { $, h, icon } from "./ui.js";
+import { $, h, icon, ring } from "./ui.js";
 
 const pc = {
   nome: "Uso do PC",
   mount(el) { el.append(h("div", "empty", "Lendo o PC…")); },
   on: {
     pc(d, el) {
-      const rows = [["Processador", d.cpu], ["Placa de vídeo", d.gpu?.uso], ["Memória", d.ram]];
-      el.replaceChildren(...rows.filter(([, v]) => v != null).map(([name, v]) => meter(name, v)));
-      if (d.gpu) el.append(h("div", "temp dim", `Placa de vídeo a ${d.gpu.temp} °C`));
+      const rows = [["Processador", d.cpu, "cpu"], [d.gpu ? `Vídeo · ${d.gpu.temp} °C` : "", d.gpu?.uso, "monitor"], ["Memória", d.ram, "memory"]];
+      el.replaceChildren(...rows.filter(([, v]) => v != null).map(([name, v, ic]) => ring(v, name, `${v}%`, ic)));
     },
   },
 };
@@ -90,7 +89,9 @@ const energia = {
     el.replaceChildren(...keys.map(([a, ic, label]) => {
       const b = h("button");
       b.innerHTML = icon(ic);
-      b.append(h("span", "", a === "lock" ? label : `${label} (segure)`));
+      b.append(h("span", "", label));
+      if (a !== "lock") b.title = "Segure pra confirmar";
+      if (a !== "lock") b.append(h("small", "dim", "segure"));
       if (a === "lock") b.addEventListener("click", () => ctx.send({ t: "system", a }));
       else {
         let timer = 0;

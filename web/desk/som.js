@@ -1,5 +1,5 @@
 // Tela do som: mixer, saídas, equalizador, pads, fila e call. Mesmas mensagens do app do tablet.
-import { $, h, icon } from "./ui.js";
+import { $, coverUrls, h, icon, loadArt } from "./ui.js";
 
 export function mixerList(mix, tabs, cfg) {
   if (!mix) return [];
@@ -293,4 +293,30 @@ const call = {
   },
 };
 
-export default { mixer, saidas, eq, pads, fila, call };
+// a vitrola da segunda página do tablet
+const vinil = {
+  nome: "Vitrola",
+  mount(el) {
+    el.innerHTML = '<div class="deck"><div class="disc"><i></i></div><div class="arm"><i></i></div></div><div class="title">Nada tocando</div><div class="artist dim"></div>';
+    let st = {}, video = null, cover = "";
+    const paint = () => {
+      const urls = coverUrls(st, video), key = urls.join(" ");
+      if (key === cover) return;
+      cover = key;
+      loadArt(urls, (url) => {
+        if (key === cover) $(el, ".disc i").style.backgroundImage = url ? `url("${url}")` : "";
+      });
+    };
+    el.set = (d) => {
+      st = d || {};
+      el.classList.toggle("playing", Boolean(st.playing));
+      $(el, ".title").textContent = st.title || "Nada tocando";
+      $(el, ".artist").textContent = st.title ? st.artist || "" : "";
+      paint();
+    };
+    el.video = (d) => { video = d; paint(); };
+  },
+  on: { media: (d, el) => el.set(d), video: (d, el) => el.video(d) },
+};
+
+export default { mixer, saidas, eq, pads, fila, call, vinil };

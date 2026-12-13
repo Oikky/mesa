@@ -1,5 +1,5 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
-import { $, clock, h, icon } from "./ui.js";
+import { $, clock, coverUrls, h, icon, loadArt, ring } from "./ui.js";
 
 const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -16,12 +16,27 @@ const cartao = {
           <button data-a="prev" aria-label="Voltar">${icon("skip-back")}</button>
           <button data-a="toggle" aria-label="Tocar ou pausar">${icon("play")}</button>
           <button data-a="next" aria-label="Avançar">${icon("skip-forward")}</button>
-        </div></div>`;
+        </div></div>
+      <div class="still"><div class="dim src2">PC · NADA TOCANDO</div><div class="big-time"><b class="hh"></b><i>:</i><b class="mm"></b></div><div class="dim date"></div></div>
+      <div class="rings"></div>`;
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-a]");
       if (b) ctx.send({ t: "media", a: b.dataset.a });
     });
-    let st = {}, at = 0;
+    let st = {}, at = 0, video = null, cover = "";
+    const paintCover = () => {
+      const urls = coverUrls(st, video), key = urls.join(" ");
+      if (key === cover) return;
+      cover = key;
+      loadArt(urls, (url) => {
+        if (key !== cover) return;  // já trocou de música
+        const img = $(el, "img");
+        img.hidden = !url;
+        if (url) img.src = url; else img.removeAttribute("src");
+        $(el, ".vinyl i").style.backgroundImage = url ? `url("${url}")` : "";
+      });
+    };
+    el.video = (d) => { video = d; paintCover(); };
     el.set = (d) => {
       st = d || {};
       at = performance.now();
@@ -32,17 +47,13 @@ const cartao = {
       $(el, ".title").textContent = on ? st.title : "Nada tocando";
       $(el, ".artist").textContent = on ? st.artist || "" : "";
       $(el, '[data-a="toggle"]').innerHTML = icon(st.playing ? "pause" : "play");
-      const img = $(el, "img"), url = st.art || "";
-      if (img.getAttribute("src") !== url) {
-        img.setAttribute("src", url);
-        img.hidden = !url;
-        $(el, ".vinyl i").style.backgroundImage = url ? `url("${url}")` : "";
-      }
+      paintCover();
     };
     const tick = () => {
       const now = new Date();
-      $(el, ".hh").textContent = pad2(now.getHours());
-      $(el, ".mm").textContent = pad2(now.getMinutes());
+      el.querySelectorAll(".hh").forEach((x) => { x.textContent = pad2(now.getHours()); });
+      el.querySelectorAll(".mm").forEach((x) => { x.textContent = pad2(now.getMinutes()); });
+      $(el, ".date").textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`.toUpperCase();
       const dur = st.duration || 0;
       const pos = Math.min(dur, (st.position || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
       $(el, ".bar i").style.width = dur ? `${(pos / dur) * 100}%` : "0";
@@ -53,7 +64,11 @@ const cartao = {
     tick();
     setInterval(tick, 500);
   },
-  on: { media: (d, el) => el.set(d) },
+  on: {
+    media: (d, el) => el.set(d),
+    video: (d, el) => el.video(d),
+    bat(d, el) { $(el, ".rings").replaceChildren(...batteries(d).map((b) => ring(b.pct, "", `${b.pct}%`, b.icon, b.charging))); },
+  },
 };
 
 const calendario = {
@@ -94,51 +109,21 @@ const relogio = {
       mm.setAttribute("transform", `rotate(${m * 6})`);
       ss.setAttribute("transform", `rotate(${s * 6})`);
       $(el, "text").textContent = `${DAYS[d.getDay()].slice(0, 3).toUpperCase()} ${d.getDate()}`;
-    }, 33);
+    }, 1000);
   },
 };
+
+const batteries = (d) => [
+  ...(d.laptop ? [{ name: "Notebook", icon: "laptop", ...d.laptop }] : []),
+  ...(d.bt || []).map((b) => ({ ...b, icon: "headphones" })),
+];
 
 const baterias = {
   nome: "Baterias",
   mount(el) { el.append(h("div", "empty", "Lendo baterias…")); },
   on: {
-    bat(d, el) {
-      const list = [];
-      if (d.laptop) list.push({ name: "Notebook", icon: "laptop", ...d.laptop });
-      for (const b of d.bt || []) list.push({ ...b, icon: "headphones" });
-      el.replaceChildren(...list.map((b) => {
-        const c = h("div", "ring");
-        c.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle class="on" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${b.pct} 100"/></svg>${icon(b.icon)}`;
-        const pct = h("b", "", `${b.pct}%`);
-        if (b.charging) pct.insertAdjacentHTML("beforeend", icon("zap"));
-        c.append(pct, h("span", "dim", b.name));
-        return c;
-      }));
-    },
+    bat(d, el) { el.replaceChildren(...batteries(d).map((b) => ring(b.pct, b.name, `${b.pct}%`, b.icon, b.charging))); },
   },
 };
 
-const atalhos = {
-  nome: "Atalhos",
-  mount(el, ctx) {
-    el.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-id]");
-      if (b) ctx.send({ t: "pad", id: b.dataset.id, force: true });
-    });
-  },
-  on: {
-    pads(d, el) {
-      const open = (d || []).filter((p) => p.action?.type === "open");
-      el.replaceChildren(...open.map((p) => {
-        const b = h("button");
-        b.dataset.id = p.id;
-        b.innerHTML = icon(p.icon || "app-window");
-        b.append(h("span", "", p.label || ""));
-        return b;
-      }));
-      if (!open.length) el.append(h("div", "empty", "Nenhum atalho ainda"));
-    },
-  },
-};
-
-export default { cartao, calendario, relogio, baterias, atalhos };
+export default { cartao, calendario, relogio, baterias };
