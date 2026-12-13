@@ -133,3 +133,25 @@ header button.on { background: #fff; color: #0b0b0d; }
 .w-call .speaking img { box-shadow: 0 0 0 2px #fff; }
 .w-call .muted { opacity: .5; }
 .w-call .list svg { margin-left: auto; }
+
+/* ---- tela do PC ---- */
+.w-pc .body, .w-rede .body { display: flex; flex-direction: column; justify-content: center; padding: 0 5%; }
+.w-pc .body > *, .w-rede .body > * { margin: 2.2cqh 0; }
+.meter { display: grid; grid-template-columns: 1fr auto; row-gap: 1.6cqh; font-size: 7.5cqh; }
+.meter b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.meter .bar { grid-column: 1 / -1; height: 3cqh; }
+.temp { font-size: 6.5cqh; }
+.net { font-size: 11cqh; font-weight: 600; white-space: pre; text-align: center; font-variant-numeric: tabular-nums; }
+.w-clima .body { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.w-clima .body > div { font-size: 11cqh; }
+.w-clima .body > .now { display: flex; gap: .3em; align-items: center; font-size: 30cqh; line-height: 1.15; }
+.w-clima .body > .empty { font-size: 10cqh; }
+.w-tarefas .body { display: flex; flex-direction: column; }
+.list .task { align-items: center; font-size: 8cqh; padding: .45em .4em; white-space: normal; }
+.task i { flex: none; width: 1.3em; height: 1.3em; border: 2px solid #fffa; border-radius: .35em; display: grid; place-items: center; }
+.task[aria-pressed="true"] i { background: #fff; color: #0b0b0d; }
+.task[aria-pressed="true"] span { text-decoration: line-through; opacity: .55; }
+.w-energia .body { display: flex; align-items: stretch; gap: 3%; padding: 3%; }
+.w-energia button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; border-radius: 12cqh; background: #ffffff14 linear-gradient(#fff6, #fff6) left / 0 100% no-repeat; font-size: 15cqh; }
+.w-energia button svg { font-size: 2.2em; }
+.w-energia button.holding { background-size: 100% 100%; transition: background-size 1.5s linear; }

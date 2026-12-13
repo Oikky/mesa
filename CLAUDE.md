@@ -71,6 +71,14 @@ View Transition). Tocar em MESACONTROL não faz nada.
   O layout fica salvo no tablet (`mesa.layout3`) até trocar.
 O, A antigo, C, D são tentativas velhas (só por `?layout=`; ver PRA-FAZER: limpar).
 
+## Telas do PC
+A tela inicial do tablet nas três telas, como wallpaper do Wallpaper Engine (atrás das janelas).
+`Tela no PC.ps1` aplica; `-Remover` volta pro fundo das fitas. Página em `web/desk/` (módulos JS; `main.js`
+grade/WebSocket, `meio.js`, `som.js`, `note.js`, `fundo.js` com as medidas de `C:\Fundo`), servida só pro
+próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. Posições em `config/desk.json`
+(`cidade` ali liga o clima); tarefas em `config/tarefas.json`. O WE só repassa clicar/arrastar/segurar
+(sem roda, botão direito nem teclado). Spec e plano em `docs/superpowers/`.
+
 ## Design (aprovado)
 Controlador de hardware preto fosco (Boss / Novation Launch Control / Elektron). LEDs só brancos,
 monocromático, com duas exceções: fundos coloridos opcionais dos pads e o "tocando agora", que pega a

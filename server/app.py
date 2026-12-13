@@ -46,6 +46,7 @@ import icons  # noqa: E402
 from media import Media  # noqa: E402
 import pads  # noqa: E402
 import pairing  # noqa: E402
+import pcstats  # noqa: E402
 import psutil  # noqa: E402
 from discord_rpc import Discord  # noqa: E402
 from eq import Equalizer  # noqa: E402
@@ -60,6 +61,7 @@ from video import Video  # noqa: E402
 WEB = ROOT / "web"
 
 clients: set[WebSocket] = set()
+desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
 
@@ -167,7 +169,8 @@ async def lifespan(_):
              asyncio.create_task(prune_video()), asyncio.create_task(watch_web()),
              asyncio.create_task(watch_channels()), asyncio.create_task(watch_updates()),
              asyncio.create_task(watch_spotify()),
-             asyncio.create_task(watch_battery())]
+             asyncio.create_task(watch_battery()),
+             asyncio.create_task(watch_pc()), asyncio.create_task(watch_weather())]
     yield
     for t in tasks:
         t.cancel()
@@ -206,6 +209,38 @@ async def watch_battery():
         if clients:
             await broadcast({"t": "bat", "d": battery_state()})
         await asyncio.sleep(30)
+
+
+async def to_desk(kind, data):
+    msg = json.dumps({"t": kind, "d": data}, separators=(",", ":"))
+    for ws in list(desk_clients):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            desk_clients.discard(ws)
+
+
+async def watch_pc():
+    while True:
+        if desk_clients:
+            await to_desk("pc", await asyncio.to_thread(pcstats.machine))
+        await asyncio.sleep(2)
+
+
+weather_now = None
+
+
+async def watch_weather():
+    global weather_now
+    last, city = 0.0, None
+    while True:
+        want = desk.load()["cidade"]
+        stale = time.monotonic() - last > (1800 if weather_now and "temp" in weather_now else 60)
+        if desk_clients and (want != city or stale):
+            city, last = want, time.monotonic()
+            weather_now = await asyncio.to_thread(pcstats.weather, city)
+            await to_desk("clima", weather_now)
+        await asyncio.sleep(5)
 
 
 async def watch_updates():
@@ -461,6 +496,9 @@ async def serve_client(ws: WebSocket):
                     await asyncio.to_thread(system_action, a)
             elif t == "deskSave":
                 desk.save(msg.get("tela"), msg.get("items"))
+            elif t == "tarefa" and ws in desk_clients:
+                pcstats.marcar(msg.get("i"), msg.get("feita"))
+                await to_desk("tarefas", pcstats.tarefas())
             elif t == "padSave":
                 pads.upsert(msg["d"])  # o watcher avisa todo mundo
             elif t == "update":
@@ -880,7 +918,14 @@ async def desk_ws(ws: WebSocket):
         await ws.close()
         return
     await ws.accept()
-    await serve_client(ws)
+    desk_clients.add(ws)
+    try:
+        await ws.send_text(json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
+        if weather_now:
+            await ws.send_text(json.dumps({"t": "clima", "d": weather_now}))
+        await serve_client(ws)
+    finally:
+        desk_clients.discard(ws)
 
 
 for path, fn in (("/art/{h}", art), ("/icon/{key}", channel_icon),

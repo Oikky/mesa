@@ -3,6 +3,8 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
+- [ ] Telas do PC (13/12): dizer a **cidade do clima**; testar nas telas de verdade; esconder os ícones
+      da área de trabalho se atrapalharem; decidir se junta o branch `tela-pc` no `main`.
 - [ ] Instalar o **Equalizer APO** no notebook (download aberto no navegador em 22/10; rodar o instalador,
       marcar a saída no Configurator, reiniciar o PC).
       Depois o cartão "EQ · saída" ao lado dos faders vira o equalizador (escreve `mesa.txt` na pasta
