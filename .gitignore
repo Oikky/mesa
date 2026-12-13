@@ -31,3 +31,5 @@ graphify-out/
 node_modules/
 web/tablet-fundo.png
 web/tablet-dados.json
+config/desk.json
+config/tarefas.json

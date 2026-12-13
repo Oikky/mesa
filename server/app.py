@@ -361,6 +361,7 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "upd", "d": upd}))
         await ws.send_text(json.dumps({"t": "spnow", "d": spnow}))
         await ws.send_text(json.dumps({"t": "eq", "d": equalizer.state()}))
+        await ws.send_text(json.dumps({"t": "desk", "d": desk.load()}))
         while True:
             msg = json.loads(await ws.receive_text())
             t = msg.get("t")
@@ -443,6 +444,8 @@ async def serve_client(ws: WebSocket):
                 # reiniciar e desligar só com confirmação (o tablet manda depois de segurar o botão)
                 if a == "lock" or (a in ("restart", "shutdown") and msg.get("confirm") is True):
                     await asyncio.to_thread(system_action, a)
+            elif t == "deskSave":
+                desk.save(msg.get("tela"), msg.get("items"))
             elif t == "padSave":
                 pads.upsert(msg["d"])  # o watcher avisa todo mundo
             elif t == "update":
