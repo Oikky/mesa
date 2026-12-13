@@ -23,6 +23,12 @@ call do Discord, volume/saída de jogos).
   Tela inicial (`Home.java`): páginas + grade de células (posição salva em células, prefs `widgets`/`pages`),
   nada se sobrepõe; widgets da Mesa em `Tile.java` (o cartão hora + música é o `card*`); `Wall.java` só
   desenha o fundo e pergunta o estado a cada 2 s.
+  Regras de produto da tela inicial (decididas por mim): tocar num widget **não** abre a Mesa, só os
+  botões dele fazem algo (o tablet também é usado sem o PC); apps ficam soltos na grade, sem moldura;
+  o cartão hora + música tem 4 versões (PC, Tablet, Só a hora, "Tudo junto" que troca arrastando pro
+  lado e pula sozinho pro que começa a tocar); segurar um app = menu (pôr na tela, informações,
+  desinstalar). Widget de baterias mostra fones e a caneta (Bluetooth, só quando conectada).
+- Atualizar um PC: `Atualizar tudo.bat` (git pull + `Atualizar.bat` + recria a tarefa de ligar no login).
 - Mudou algo em `web/`: o tablet recarrega sozinho (versão no endereço do CSS/JS + aviso pelo WS).
   Mudou algo em `server/`: reiniciar com os .bat (o tablet reconecta sozinho).
 
@@ -121,6 +127,12 @@ do CLAUDE.md global (impeccable etc.).
   trava a rolagem. Medir com `adb shell dumpsys gfxinfo com.mesa.widget` (reset antes).
 - Editar arquivo com `Get-Content`/`Set-Content` no PowerShell 5 estraga acentos e fim de linha:
   usar a ferramenta de edição.
+- Sombra do vidro dos widgets cortada (aparece um quadrado): o pai precisa de `setClipChildren(false)`
+  (a `layer` e a `Cell` em `Home.java`).
+- .bat que roda `git pull` é reescrito no meio da execução (o cmd lê aos pedaços → "-only não é
+  reconhecido"): `Atualizar.bat` e `Atualizar tudo.bat` se copiam pro `%TEMP%` e rodam de lá
+  (guarda `MESA_COPIA`, pasta em `MESA_DIR`), chamando os outros .bat com caminho completo.
+- `.ps1` com acento precisa de BOM UTF-8 (um só: dois BOMs quebram o PowerShell 5).
 
 ## Comunicação
 pt-BR, direto. Decisões de produto são minhas: perguntar antes. Commits: `Área: o que mudou`.

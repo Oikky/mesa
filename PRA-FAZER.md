@@ -51,10 +51,12 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 
 ## Próximo
-- [ ] App v9 (tela inicial nova) só está commitado aqui: falta o push pro Luiz receber (o tablet dele
-      faz 7 → 9 por dentro do app). Ele vai ver o cartão virar widget e os atalhos virarem apps na grade.
+- [ ] Luiz: rodar `Atualizar tudo.bat` no PC dele (cria a tarefa de ligar no login) e atualizar o app
+      por dentro (7 → 12). Ele vai ver o cartão virar widget e os atalhos virarem apps na grade.
 - [ ] Testar no tablet com música tocando: "Tudo junto" pulando sozinho pro PC/tablet quando começa a
-      tocar; botões do cartão (PC e tablet); arrastar item pra borda passando de página.
+      tocar; botões do cartão (PC e tablet); arrastar item pra borda passando de página; tela em pé;
+      menu de app na tela inicial e desinstalar até o fim.
+- [ ] Conferir no próximo login de verdade se a tarefa `Mesa (servidor)` ligou a Mesa sozinha.
 - [ ] Causa do crash da Mesa: 06/12 22:30 conferido: desde o vigia (19:02) nenhum crash de verdade
       (sem `Fatal Python error`; o único "servidor saiu" tinha código -1 = `Stop-Process` do
       `Parar Mesa.bat`). Agora o log tem hora no "Mesa rodando" e no "servidor saiu". Se cair de novo:
@@ -98,6 +100,11 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       aparecer o que tocou antes (permissão nova `user-read-recently-played`).
 
 ## Feito (resumo)
+- 07/12/2026: App v10: sombra do vidro dos widgets não corta mais (era o quadrado). v11: segurar um
+  app (gaveta ou tela inicial no modo edição) abre menu com pôr na tela, informações e desinstalar;
+  app desinstalado some da grade. v12: bateria da caneta (Bluetooth PERIPHERAL) no widget de baterias.
+  Mesa liga no login por tarefa agendada `Mesa (servidor)` (sem janela) em vez do atalho da pasta
+  Inicializar. `Atualizar tudo.bat` novo; os .bat de atualizar rodam de uma cópia no `%TEMP%`.
 - 06/12/2026: atualização por dentro do app testada (v7 → v8 no Lenovo: liberar fonte → Atualizar → v8).
   App v9, tela inicial nova: páginas (arrastar pro lado, + Página, página vazia some), grade de células
   com o mesmo espaço entre itens na horizontal e na vertical e sem sobrepor (cai no lugar livre mais
