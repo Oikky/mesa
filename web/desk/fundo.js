@@ -7,6 +7,7 @@ export const SCREENS = {
 };
 const ALL = { x0: -85.05, y0: -19.6, w: 169.05, h: 39.2 };  // caixa que envolve as três
 const DEFAULT_COR = [196, 83, 47];
+const CINZA = [185, 188, 192];  // capa preto e branco, como no tablet (Draw.accent)
 
 export function toScreen(tela, xCm, yCm, ppc) {
   const s = SCREENS[tela];
@@ -26,7 +27,7 @@ export function corDaCapa(data, fallback) {
 
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-export function fundo(canvas, tela) {
+export function fundo(canvas, tela, onCor) {
   const g = canvas.getContext("2d");
   let ppc = 1, src = null, cur = { cor: read(), art: null }, prev = null, at = 0, timer = 0;
 
@@ -39,6 +40,7 @@ export function fundo(canvas, tela) {
     cur = { cor, art };
     at = performance.now();
     localStorage.setItem("cor", JSON.stringify(cor));
+    onCor?.(cor);
     document.documentElement.style.setProperty("--cor", cor.join(" "));
     // só desenha enquanto troca de cor: parado, o Windows não recompõe a tela e o mouse fica livre
     clearInterval(timer);
@@ -85,6 +87,7 @@ export function fundo(canvas, tela) {
   document.documentElement.style.setProperty("--cor", cur.cor.join(" "));
 
   return {
+    cor: () => cur.cor,
     // desenha em 1/8 da resolução: o desfoque sai de graça na hora de esticar
     resize() {
       canvas.width = Math.ceil(innerWidth / 8);
@@ -104,7 +107,7 @@ export function fundo(canvas, tela) {
         small.width = small.height = 24;
         const sg = small.getContext("2d");
         sg.drawImage(img, 0, 0, 24, 24);
-        const cor = corDaCapa(sg.getImageData(0, 0, 24, 24).data, cur.cor);
+        const cor = corDaCapa(sg.getImageData(0, 0, 24, 24).data, CINZA);
         // reduzir a 8 px e esticar já borra a capa, sem ctx.filter
         const blur = document.createElement("canvas");
         blur.width = 8; blur.height = 4;

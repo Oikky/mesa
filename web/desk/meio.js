@@ -1,4 +1,6 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
+import { meq } from "./meq.js";
+import { teq } from "./teq.js";
 import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
 
 const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -9,7 +11,8 @@ const cartao = {
   nome: "Hora e música",
   mount(el, ctx) {
     el.innerHTML = `
-      <div class="cover"><div class="vinyl"><i></i></div><img alt="" hidden></div>
+      <div class="cover"><div class="vinyl"><i></i></div><img alt="" hidden><button class="kb" data-kb hidden aria-label="Desenhar a capa no teclado" aria-pressed="false">${icon("keyboard")}</button><button class="kb kbq" data-eq hidden aria-label="Equalizador do teclado">${icon("sliders-vertical")}</button></div>
+      <style>.kb { position: absolute; left: 66cqh; top: 66cqh; width: 15cqh; height: 15cqh; display: grid; place-items: center; border-radius: 4cqh; background: #000a; color: #fff; } .kbq { left: 48cqh; } .kb svg { width: 9cqh; height: 9cqh; } .kb[aria-pressed="true"] { background: #fff; color: #000; }</style>
       <div class="time"><b class="hh"></b><div class="prog"><div class="bar"><i></i></div><div class="nums dim"><span></span><span></span></div></div><b class="mm"></b></div>
       <div class="info"><div class="src dim"></div><div class="title"></div><div class="artist dim"></div>
         <div class="keys">
@@ -19,7 +22,19 @@ const cartao = {
         </div></div>
       <div class="still"><div class="dim src2">PC · NADA TOCANDO</div><div class="big-time"><b class="hh"></b><i>:</i><b class="mm"></b></div><div class="dim date"></div></div>
       <div class="rings"></div>`;
+    // microfone da Noru: só na tela deste PC (o cérebro dela só aceita daqui); vale também sem música
+    if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+      el.style.position = "relative";
+      el.insertAdjacentHTML("beforeend", `<button class="kb" data-mic aria-label="Microfone da Noru" style="left:auto;top:auto;right:2cqh;bottom:2cqh">${icon("mic")}</button>`);
+      el.mic = meq(ctx);
+    }
+    const kb = $(el, "[data-kb]");
+    el.eq = teq(ctx);
+    el.teclado = (d) => { kb.hidden = $(el, "[data-eq]").hidden = !d.on; el.eq.reconectou(); kb.setAttribute("aria-pressed", String(d.capa)); };
     el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-kb]")) return ctx.send({ t: "teclado", capa: kb.getAttribute("aria-pressed") !== "true" });
+      if (e.target.closest("[data-eq]")) return el.eq.abre();
+      if (e.target.closest("[data-mic]")) return el.mic.abre();
       const b = e.target.closest("[data-a]");
       if (b) ctx.send({ t: "media", a: b.dataset.a });
     });
@@ -77,6 +92,10 @@ const cartao = {
   on: {
     media: (d, el) => el.set(d),
     video: (d, el) => el.video(d),
+    teclado: (d, el) => el.teclado(d),
+    teq: (d, el) => el.eq.estado(d),
+    tspec: (d, el) => el.eq.espectro(d),
+    troda: (d, el) => el.eq.roda(d.d, d.shift),
     bat(d, el) { $(el, ".rings").replaceChildren(...batteries(d).map((b) => ring(b.pct, "", `${b.pct}%`, b.icon, b.charging))); },
   },
 };
@@ -136,4 +155,7 @@ const baterias = {
   },
 };
 
-export default { cartao, calendario, relogio, baterias };
+// vazio: o quarto 3D é uma janela do app da Noru, posta por baixo das janelas bem em cima deste espaço
+const noru = { nome: "Quarto da Noru" };
+
+export default { cartao, calendario, relogio, baterias, noru };

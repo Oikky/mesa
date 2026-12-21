@@ -33,3 +33,8 @@ web/tablet-fundo.png
 web/tablet-dados.json
 config/desk.json
 config/tarefas.json
+config/teclado.on
+config/teclado_eq.json
+config/teclado_presets.json
+
+config/fundo.on

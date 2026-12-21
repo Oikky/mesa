@@ -22,15 +22,18 @@ DEFAULT = {
 }
 
 
+WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru"}
+
+
 def known_id(tela, ident):
-    """Widget da tela, ou um app solto (só na do meio), que pode existir ou não."""
-    if not isinstance(ident, str):
+    """Qualquer widget (ou app solto) pode ir pra qualquer tela; cada um aparece uma vez por tela."""
+    if tela not in GRID or not isinstance(ident, str):
         return False
-    return ident in {i["id"] for i in DEFAULT[tela]} or (tela == "meio" and ident.startswith("app:") and len(ident) <= 60)
+    return ident in WIDGETS or (ident.startswith("app:") and len(ident) <= 60)
 
 
 def valid(tela, items):
-    """Widgets conhecidos da tela (todos eles), dentro da grade e sem se sobrepor."""
+    """Widgets conhecidos, dentro da grade e sem se sobrepor (pode faltar qualquer um: tirar é permitido)."""
     if tela not in GRID or not isinstance(items, list):
         return False
     cols, rows = GRID[tela]
@@ -49,7 +52,7 @@ def valid(tela, items):
             return False
         cells |= area
         seen.add(it["id"])
-    return seen >= {i["id"] for i in DEFAULT[tela]}
+    return True
 
 
 def load():
@@ -64,7 +67,8 @@ def load():
         items = telas.get(t)
         if isinstance(items, list):  # widget que saiu do programa não estraga o resto
             items = [i for i in items if isinstance(i, dict) and known_id(t, i.get("id"))]
-        out[t] = items if valid(t, items) else default
+        # tela esvaziada de propósito fica vazia; lixo que sobrou vazio volta ao padrão
+        out[t] = items if valid(t, items) and (items or telas.get(t) == []) else default
     city = data.get("cidade")
     return {"telas": out, "cidade": city if isinstance(city, str) else ""}
 

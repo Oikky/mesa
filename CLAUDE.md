@@ -49,7 +49,10 @@ call do Discord, volume/saída de jogos).
   `config/channels.json`: ícone/nome/escondido por canal), `video.py` (estado/fila do YouTube vindo da extensão), `tabs.py` (abas com som e volume por aba), `spotify.py`
   (Web API, PKCE), `discord_rpc.py` (RPC local pelo pipe), `rta.py` (grave/médio/agudo do som do PC pro Clock, loopback WASAPI + FFT; só liga com o Clock aberto),
   `eq.py` (EQ de 10 bandas da saída pelo Equalizer APO:
-  escreve `mesa.txt` na pasta config dele; ajuste salvo em `config/eq.json`), `secrets_store.py`, `certs.py`.
+  escreve `mesa.txt` na pasta config dele; ajuste salvo em `config/eq.json`), `teclado.py` (música no teclado Redragon K617: cor forte do fundo pulsando nos graves, ou a capa desenhada
+  nas teclas; botão na capa do widget do meio troca, fica salvo no `teclado.on`; o que faz pulsar é o EQ paramétrico
+  `teclado_eq.py` / `web/desk/teq.js` (`config/teclado_eq.json`), e "ouvir" escreve `mesa-teclado.txt` no Equalizer APO; a rodinha no painel vem de `roda.py`, porque o WE não repassa; report HID de 382 bytes; só liga se existir
+  `config/teclado.on`; com o programa da Redragon aberto não escreve), `secrets_store.py`, `certs.py`.
 - `web/`: HTML/CSS/JS puro, sem build (`index.html`, `styles.css`, `app.js`, `sw.js`).
 - `extension/`: extensão MV3 do Edge/Chrome (lê vídeo/tempo/fila do YouTube, recebe comandos;
   `tabvol-page.js` roda no mundo da página e aplica o volume da aba em `<video>/<audio>` e WebAudio,
@@ -78,17 +81,44 @@ View Transition). Tocar em MESACONTROL não faz nada.
 O, A antigo, C, D são tentativas velhas (só por `?layout=`; ver PRA-FAZER: limpar).
 
 ## Telas do PC
-A tela inicial do tablet nas três telas, como wallpaper do Wallpaper Engine (atrás das janelas).
-`Tela no PC.ps1` aplica; `-Remover` volta pro fundo das fitas. Página em `web/desk/` (módulos JS; `main.js`
+A tela inicial do tablet no fundo das telas do PC, pelo app próprio `fundo/` (Electron, `main.cjs`; não usa
+mais o Wallpaper Engine). Uma janela por monitor, filha da janela dos ícones da área de trabalho (acima deles:
+não uso ícones), então o Win+D não esconde e o mouse/teclado funcionam de verdade. Cada monitor vira tela
+sozinho: **o principal do Windows é o `meio`**, o do notebook (`display.internal`) é o `note`, outro é a
+`direita`; ligar/desligar monitor refaz as janelas. A URL leva `&mon=x,y,w,h` (px de verdade do monitor).
+As janelas ficam em posição relativa à camada (Progman), e o Explorer muda a origem dela depois dos avisos de
+tela (ex.: plugar monitores depois do boot): sem corrigir, tudo fica deslocado com faixas pretas. Por isso o app
+confere a camada a cada 2 s e refaz se ela mudou (20/12/2026). Também liga direto no login pela chave Run
+`Mesa Fundo` (antes só subia ~1 min depois, junto com a Mesa); a página tenta de novo até a Mesa responder.
+A Mesa liga o app se existir `config/fundo.on` e religa se ele fechar (confere a cada 30 s; um só: trava de
+instância única); log em `logs/fundo.log`. Armadilhas (Windows 11): mostrar a janela pelo Electron (`showInactive`),
+nunca só pelo Windows (senão ele não desenha: tela preta); deixar placa + DirectComposition (padrão), porque
+desenho comum ou janela "layered" ficam pretos dentro da área de trabalho.
+`Tela no PC.ps1` instala (npm + `node node_modules\electron\install.js`, o npm novo não roda o script do
+Electron), cria o `fundo.on`, fecha o wallpaper do WE e liga; `-Remover` desliga e volta pras fitas no WE.
+Parar o app: só o `electron.exe` com `Mesa Tablet\fundo` na linha de comando (o da Noru também é electron.exe).
+Segurar (ou botão direito): no fundo vazio abre "Adicionar aqui" (qualquer widget ou app em qualquer tela,
+um de cada por tela, `editar.js`); num widget mostra "Remover". Tela vazia de propósito fica vazia.
+Página em `web/desk/` (módulos JS; `main.js`
 grade/WebSocket, `meio.js`, `som.js`, `note.js`, `fundo.js` com as medidas de `C:\Fundo`), servida só pro
 próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. Posições em `config/desk.json`
-(`cidade` ali liga o clima); tarefas em `config/tarefas.json`. O WE só repassa clicar/arrastar/segurar
-(sem roda, botão direito nem teclado). Spec e plano em `docs/superpowers/`.
+(`cidade` ali liga o clima); tarefas em `config/tarefas.json`. Spec e plano em `docs/superpowers/`.
 Segue as regras da tela inicial do tablet: grade de células, nada se sobrepõe (solta no lugar livre mais
-perto, com prévia tracejada), apps soltos sem moldura (`apps.js`, um por pad "abrir programa"), cartão
+perto, com prévia tracejada), apps soltos sem moldura (`apps.js`, pads "abrir programa" postos pelo "Adicionar"), cartão
 parado = hora grande + data + baterias. Ícones grandes dos apps vêm de `server/appicon.py` (`/appicon/<pad>`). Troca de faixa: `swap`/`coverKeeper` em `ui.js`.
 Nada redesenha sem parar (fundo só na troca de cor, vinil não gira): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
+
+**Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
+(`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda
+`{t:"noru-rect", tela, x, y, w, h, vw, vh, sx, sy, sw, sh}` (px da página; `s*` = px de verdade na tela do
+Windows, só quando roda no app `fundo/`) ao montar/mover/redimensionar e `{t:"noru-cores", cores}`
+quando o fundo troca de cor; o servidor (`server/noru.py`) guarda e serve
+`GET http://127.0.0.1:8070/noru/estado` (só deste PC, CORS `*`, só lê memória, o app consulta 2x/s):
+`{"rect": {"tela","x","y","w","h","vw","vh","sx"?,"sy"?,"sw"?,"sh"?} | null, "cores": ["#rrggbb", ...2 a 4], "grave": 0..1}`.
+`cores` = os dois brilhos do fundo (cor da capa e ela a 70%); `grave` = `Teclado.grave()`, o pulso do K617
+(0 com o teclado desligado, pausado ou no modo capa). O rect é o da última página que mandou: uma
+prévia aberta em outro tamanho sobrescreve (por isso vai `vw`/`vh` junto; prévia não tem `sx`...).
 
 ## Design (aprovado)
 Controlador de hardware preto fosco (Boss / Novation Launch Control / Elektron). LEDs só brancos,
@@ -141,3 +171,7 @@ do CLAUDE.md global (impeccable etc.).
 
 ## Comunicação
 pt-BR, direto. Decisões de produto são minhas: perguntar antes. Commits: `Área: o que mudou`.
+
+Quarto da Noru: `/noru/estado` também manda `musica` (título, artista, tocando, capa) quando há mídia, e `GET /noru/capa` (só deste PC, CORS `*`) devolve a capa atual pra tela do PC dela.
+
+Microfone da Noru: `web/desk/meq.js` (botão no cartão do meio, só neste PC) fala direto com o cérebro dela (`ws://127.0.0.1:12500`, mensagens `mic`); o filtro fica em `C:\Noru\cerebro\filtro.py`. Painel aberto (`ctx.tapar`) tira o quarto 3D da frente.

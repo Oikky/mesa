@@ -1,0 +1,11 @@
+{
+  "name": "mesa-fundo",
+  "private": true,
+  "description": "Fundo das telas do PC: a página web/desk numa janela por monitor, na camada da área de trabalho (no lugar do Wallpaper Engine).",
+  "main": "main.cjs",
+  "scripts": { "start": "electron ." },
+  "dependencies": {
+    "electron": "45.4.1",
+    "koffi": "^2.9.0"
+  }
+}

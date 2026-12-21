@@ -3,9 +3,13 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
+- [ ] Teclado K617 na cor da música (13/12): cor do fundo pulsando nos graves (botão na capa troca pro desenho); EQ do teclado no botão ao lado: testar o "ouvir"; conferir no teclado (ritmo,
+      digitação sem engasgo, religar o cabo).
 - [ ] Telas do PC: escolher o estilo das laterais (A, B ou C); depois apagar `web/desk/estilos.js` e o `?estilo=`.
-- [ ] Telas do PC (13/12): dizer a **cidade do clima**; testar nas telas de verdade; esconder os ícones
-      da área de trabalho se atrapalharem; decidir se junta o branch `tela-pc` no `main`.
+- [ ] Telas do PC (13/12): dizer a **cidade do clima**; decidir se junta o branch `tela-pc` no `main`.
+- [ ] Fundo próprio (`fundo/`, 18/12, sem o Wallpaper Engine): testar com as 3 telas ligadas (só deu pra
+      testar com o notebook sozinho), Win+D, e reiniciar o Explorer (as janelas voltam sozinhas em 2 s?).
+      Amigos sem Node não têm o app (só quem roda o `Tela no PC.ps1`).
 - [ ] Instalar o **Equalizer APO** no notebook (download aberto no navegador em 22/10; rodar o instalador,
       marcar a saída no Configurator, reiniciar o PC).
       Depois o cartão "EQ · saída" ao lado dos faders vira o equalizador (escreve `mesa.txt` na pasta

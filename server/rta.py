@@ -30,8 +30,9 @@ def levels(block):
 
 
 class Rta:
-    def __init__(self, on_levels):
-        self.on_levels = on_levels
+    def __init__(self, on_levels, calc=levels, zero=(0, 0, 0), bloco=BLOCK):
+        self.bloco = bloco  # amostras por leitura: menor = menos atraso
+        self.on_levels, self.calc, self.zero = on_levels, calc, zero  # o teclado usa outra conta (graves)
         self.wanted = set()  # quem está vendo (websockets dos tablets)
         self._thread = None
         self._lock = threading.Lock()
@@ -56,10 +57,10 @@ class Rta:
             try:
                 spk = sc.default_speaker()
                 mic = sc.get_microphone(id=str(spk.id), include_loopback=True)
-                with mic.recorder(samplerate=RATE, channels=2, blocksize=BLOCK // 2) as rec:
+                with mic.recorder(samplerate=RATE, channels=2, blocksize=self.bloco // 2) as rec:
                     checked = time.monotonic()
                     while self.wanted:
-                        self.on_levels(levels(rec.record(numframes=BLOCK)))
+                        self.on_levels(self.calc(rec.record(numframes=self.bloco)))
                         if time.monotonic() - checked > 3:  # trocou a saída padrão: captura a nova
                             checked = time.monotonic()
                             if sc.default_speaker().id != spk.id:
@@ -71,4 +72,4 @@ class Rta:
                 if not self.wanted:
                     self._thread = None
                     break
-        self.on_levels([0, 0, 0])
+        self.on_levels(list(self.zero) if isinstance(self.zero, tuple) else self.zero)

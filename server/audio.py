@@ -32,6 +32,7 @@ HEADPHONES = re.compile(r"fone|head|buds|airpods|earphone", re.I)
 
 SCAN_EVERY = 1.0   # s entre varreduras de dispositivos/sessões
 METER_HZ = 24      # taxa dos medidores
+STATE_EVERY = 0.25  # s entre leituras de volume/mudo (mexeu pela Mesa: lê na hora)
 
 
 def nice_name(exe: str) -> str:
@@ -73,7 +74,8 @@ class Channel:
 
 
 class Mixer:
-    def __init__(self, on_state, on_meters):
+    def __init__(self, on_state, on_meters, medindo):
+        self.medindo = medindo  # tem alguém vendo os medidores?
         self.on_state = on_state
         self.on_meters = on_meters
         self.cmds = queue.Queue()
@@ -88,6 +90,9 @@ class Mixer:
         self._last_state = None
         self._peaks = {}
         self.exes = {}          # chave do canal -> caminho do .exe (fica mesmo depois que o app fecha)
+
+    def start(self):
+        """Fora do __init__: o vigia (app.py sem janela) também importa tudo e não pode ligar outro mixer."""
         threading.Thread(target=self._run, name="mixer", daemon=True).start()
 
     # ---- API usada pelo servidor (thread-safe) ----
@@ -129,16 +134,20 @@ class Mixer:
     def _run(self):
         comtypes.CoInitialize()
         self.routing = Routing()
-        last_scan = 0.0
+        last_scan = last_state = 0.0
         while True:
             now = time.monotonic()
             try:
                 if now - last_scan > SCAN_EVERY:
                     self._scan()
                     last_scan = now
+                mexeu = not self.cmds.empty()
                 self._drain_cmds()
-                self._publish_state()
-                self._read_meters()
+                if mexeu or now - last_state > STATE_EVERY:
+                    self._publish_state()
+                    last_state = now
+                if self.medindo():
+                    self._read_meters()
             except Exception as e:  # dispositivo trocou, app fechou etc.
                 print("[mixer]", repr(e))
                 last_scan = 0.0

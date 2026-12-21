@@ -1,0 +1,62 @@
+/* Rascunhos ?estilo=3a|3b|3c. Sai junto com estilos.js quando o dono escolher. */
+
+[data-estilo] .w { padding: calc(var(--cm) * .14); }
+[data-estilo] .body { border-radius: calc(var(--cm) * .55); border-color: #ffffff17; background: #07090dc7; }
+[data-estilo] .w-app { padding: calc(var(--cm) * .25); transition: translate .1s cubic-bezier(.22, 1, .36, 1); }
+[data-estilo] .w-app:hover { translate: 0 calc(var(--cm) * -.2); }
+[data-estilo] .w-app .body { border: 0; background: none; }
+
+.relogiao { position: fixed; left: calc(var(--cm) * 8); top: 34%; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
+.relogiao b { display: block; font: 200 calc(var(--cm) * 8)/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.relogiao span { display: block; letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .45); color: #ffffffa8; }
+[data-estilo="3c"] .relogiao { top: 22%; }
+
+/* a capa (pastinha) com o vinil saindo dela, como hoje */
+[data-estilo] .w-cartao .time b, [data-estilo] .w-cartao .rings { display: none; }
+[data-estilo] .w-cartao .prog { width: 100%; }
+
+/* 3a e 3b: em pé */
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .body { flex-direction: column; justify-content: center; gap: calc(var(--cm) * .35); padding: calc(var(--cm) * .5); text-align: center; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .cover { width: 89cqw; height: 63cqw; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .cover img { width: 63cqw; height: 63cqw; border-radius: 4cqw; }
+[data-estilo]:not([data-estilo="3c"]) .vinyl { top: 3cqw; left: 31cqw; width: 57cqw; height: 57cqw; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .info { flex: none; width: 100%; padding: 0; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .time { order: 3; width: 84%; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .title { font-size: 7cqw; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao :is(.artist, .src) { font-size: 4.8cqw; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .keys { font-size: 8.5cqw; margin-top: 2cqh; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao.idle .still { margin: 0; align-items: center; }
+[data-estilo]:not([data-estilo="3c"]) .w-cartao .still .big-time { font-size: 30cqw; }
+
+/* o disco é escuro como o cartão: um fio claro na borda faz ele aparecer */
+[data-estilo] .vinyl { box-shadow: 0 0 0 1px #ffffff2e, 0 2cqh 6cqh #0009; }
+
+/* 3c: deitado */
+[data-estilo="3c"] .w-cartao:not(.idle) .body { display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; column-gap: calc(var(--cm) * .6); padding: 0 calc(var(--cm) * .7); }
+[data-estilo="3c"] .w-cartao .cover { grid-row: 1 / 3; }
+[data-estilo="3c"] .w-cartao .info { grid-area: 1 / 2; align-self: end; min-width: 0; padding: 0; }
+[data-estilo="3c"] .w-cartao .time { grid-area: 2 / 2; align-self: start; width: 100%; margin-top: 4cqh; }
+[data-estilo="3c"] .w-cartao .title { font-size: 11cqh; }
+[data-estilo="3c"] .w-cartao :is(.artist, .src) { font-size: 7cqh; }
+[data-estilo="3c"] .w-cartao .keys { font-size: 13cqh; }
+
+/* jogos guardados no canto, com o topo das capas aparecendo; o fundo segue a cor da música */
+.jogos { position: fixed; z-index: 5; left: calc(var(--cm) * 3.6); bottom: 0; padding: calc(var(--cm) * .55) calc(var(--cm) * .6) calc(var(--cm) * .35); border: 1px solid rgb(var(--cor, 196 83 47) / .35); border-bottom: 0; border-radius: calc(var(--cm) * .8) calc(var(--cm) * .8) 0 0; background: linear-gradient(rgb(var(--cor, 196 83 47) / .34), rgb(var(--cor, 196 83 47) / .12)), #0a0c10f2; translate: 0 calc(100% - var(--cm) * 1.9); transition: translate .2s cubic-bezier(.22, 1, .36, 1); }
+.jogos:is(:hover, :focus-within) { translate: 0 0; }
+.jogos.acesa { background: linear-gradient(rgb(var(--jogo) / .28), rgb(var(--jogo) / .1)), #0a0c10f2; border-color: rgb(var(--jogo) / .45); }
+.capas { display: flex; gap: calc(var(--cm) * .45); }
+.capas button { position: relative; width: calc(var(--cm) * 3); height: calc(var(--cm) * 4.5); transition: translate .1s cubic-bezier(.22, 1, .36, 1); }
+.capas img { width: 100%; height: 100%; border-radius: calc(var(--cm) * .3); object-fit: cover; filter: brightness(.6) saturate(.6); }
+.capas button.on { translate: 0 calc(var(--cm) * -.2); }
+.capas button.on img { filter: none; }
+.capas button.on::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: calc(var(--cm) * -.25); height: 2px; background: rgb(var(--jogo)); box-shadow: 0 0 12px rgb(var(--jogo)); }
+.pe { display: flex; justify-content: space-between; gap: 1em; margin-top: calc(var(--cm) * .5); min-height: 1.3em; letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .34); }
+.pe .jogar { color: #ffb257; }
+@media (prefers-reduced-motion: reduce) { [data-estilo] :is(.jogos, .capas button, .w-app) { transition: none; } }
+
+[data-estilo] .cover { text-align: left; }
+/* 3b: capa um pouco menor pra caber com título de duas linhas */
+[data-estilo="3b"] .w-cartao .cover { width: 76cqw; height: 54cqw; }
+[data-estilo="3b"] .w-cartao .cover img { width: 54cqw; height: 54cqw; }
+[data-estilo="3b"] .vinyl { top: 2.6cqw; left: 27cqw; width: 49cqw; height: 49cqw; }
+[data-estilo="3b"] .w-cartao .title { font-size: 6.4cqw; }

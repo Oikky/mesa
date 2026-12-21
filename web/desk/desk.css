@@ -93,6 +93,26 @@ svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width
 .w-app:hover .face { filter: brightness(1.25); }
 .w-app .body > span { flex: none; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13cqh; text-shadow: 0 1px 4px #000; }
 .w-app.drag .body { border: 0; }
+.w-noru .body { border: 0; background: none; }  /* o quarto da Noru fica por baixo, do app dela */
+.w-noru.marked .body, .w-noru.drag .body { border: 2px dashed #fff8; }
+
+/* segurar: remover o widget, ou a lista do que dá pra pôr na tela */
+.w.marked .body { border-color: #fff; }
+.rm { position: absolute; z-index: 3; left: 50%; top: 0; translate: -50% -40%; padding: .35em .9em; border-radius: 2em;
+  background: #fff; color: #111; font-weight: 600; box-shadow: 0 .3em 1em #0008; }
+.pop { position: fixed; z-index: 60; min-width: calc(var(--cm) * 7); max-width: calc(var(--cm) * 13); max-height: 80vh; overflow: auto;
+  display: grid; gap: .45em; padding: .8em; border-radius: calc(var(--cm) * .7); background: #141416f2; border: 1px solid #fff2;
+  box-shadow: 0 .6em 2.4em #000a; animation: abre .16s cubic-bezier(.22, 1, .36, 1); transform-origin: top left; }
+@keyframes abre { from { opacity: 0; scale: .96; } }
+.pop > b { font-weight: 600; padding: 0 .3em; }
+.pop > span { font-size: .8em; padding: .4em .4em 0; letter-spacing: .04em; }
+.pop > p { margin: 0; padding: .2em .4em; }
+.pop .err { color: #ffb3a8; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cm) * 5), 1fr)); gap: .3em; }
+.opts button { display: flex; align-items: center; gap: .5em; min-height: 2.3em; padding: .35em .7em; border-radius: .6em; text-align: left; background: #ffffff0d; }
+.opts button:hover { background: #ffffff1f; }
+.opts button:focus-visible, .rm:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.opts img { width: 1.5em; height: 1.5em; object-fit: contain; }
 
 /* ---- tela do som ---- */
 header { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--cm) * .6) calc(var(--cm) * .9) .2em; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: .8em; }
@@ -181,14 +201,3 @@ header button.on { background: #fff; color: #0b0b0d; }
 .w-energia button svg { font-size: 2.2em; }
 .w-energia button small { font-size: .7em; line-height: 0; margin-top: 2cqh; }
 .w-energia button.holding { background-size: 100% 100%; transition: background-size 1.5s linear; }
-
-/* prévias de estilo (?estilo=) */
-[data-estilo="a"] .body { border-radius: calc(var(--cm) * .35); border-color: #ffffff17; background: #0000002b; }
-[data-estilo="a"] :is(.w-pads button, .w-energia button, .eqon, .strip .mute) { border-radius: calc(var(--cm) * .25); }
-[data-estilo="a"] .w { padding: calc(var(--cm) * .12); }
-[data-estilo="b"] .body { border: 0; background: none; }
-[data-estilo="b"] .empty { opacity: .8; }
-[data-estilo="c"] .w-energia .body { flex-direction: column; gap: calc(var(--cm) * .25); padding: calc(var(--cm) * .35); }
-[data-estilo="c"] .w-energia button { flex-direction: row; gap: .5em; font-size: 8cqh; border-radius: calc(var(--cm) * .6); }
-[data-estilo="c"] .w-energia button svg { font-size: 1.6em; }
-[data-estilo="c"] .w-energia button small { margin: 0; line-height: 1; }

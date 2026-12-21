@@ -18,7 +18,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 # COM da thread principal em modo MTA: sem isso o comtypes abre em STA e as
@@ -53,6 +53,8 @@ from discord_rpc import Discord  # noqa: E402
 from eq import Equalizer  # noqa: E402
 from spotify import Spotify, SpotifyError  # noqa: E402
 from tabs import Tabs  # noqa: E402
+from teclado import Teclado  # noqa: E402
+import noru  # noqa: E402
 import suggest  # noqa: E402
 from rta import Rta  # noqa: E402
 import tailscale  # noqa: E402
@@ -83,10 +85,31 @@ def from_thread(kind):
     return cb
 
 
-mixer = Mixer(on_state=from_thread("mix"), on_meters=from_thread("lvl"))
+mixer = Mixer(on_state=from_thread("mix"), on_meters=from_thread("lvl"),
+              medindo=lambda: bool(clients - desk_clients))
 equalizer = Equalizer()
 rta = Rta(on_levels=from_thread("rta"))  # grave/médio/agudo pro Clock
-media = Media(on_change=lambda s: loop and asyncio.ensure_future(broadcast({"t": "media", "d": s})))
+viu_espectro = lambda barras: loop and asyncio.run_coroutine_threadsafe(to_teq(barras), loop)
+viu_roda = lambda d, shift: loop and asyncio.run_coroutine_threadsafe(to_teq({"d": d, "shift": shift}, "troda"), loop)
+teclado = Teclado(ROOT / "config" / "teclado.on", on_espectro=viu_espectro, on_roda=viu_roda)  # música no K617
+
+
+async def to_teq(dados, tipo="tspec"):
+    msg = json.dumps({"t": tipo, "d": dados}, separators=(",", ":"))
+    for ws in list(teclado.vendo):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            teclado.sair(ws)
+
+
+def on_media(s):
+    teclado.media(s, media.art)
+    if loop:
+        asyncio.ensure_future(broadcast({"t": "media", "d": s}))
+
+
+media = Media(on_change=on_media)
 video = Video()
 tabs = Tabs()
 discord = Discord(on_change=from_thread("discord"))
@@ -162,17 +185,44 @@ def system_action(action):
     elif action == "shutdown":
         subprocess.Popen(["shutdown", "/s", "/t", "0"], creationflags=subprocess.CREATE_NO_WINDOW)
 
+def fundo_rodando():
+    pasta = str(ROOT / "fundo").lower()
+    for p in psutil.process_iter(["name", "cmdline"]):
+        if (p.info["name"] or "").lower() == "electron.exe" and pasta in " ".join(p.info["cmdline"] or []).lower():
+            return True
+    return False
+
+
+def liga_fundo():
+    """Fundo das telas (fundo/, Electron), se este PC usa (config/fundo.on) e ele não está aberto."""
+    exe = ROOT / "fundo" / "node_modules" / "electron" / "dist" / "electron.exe"
+    if (ROOT / "config" / "fundo.on").exists() and exe.exists() and not fundo_rodando():
+        with open(ROOT / "logs" / "fundo.log", "ab") as log:
+            subprocess.Popen([str(exe), str(ROOT / "fundo")], stdout=log, stderr=log, cwd=ROOT / "fundo",
+                             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
+async def watch_fundo():
+    while True:  # fechou (travou, alguém matou): volta em até 30 s
+        await asyncio.to_thread(liga_fundo)
+        await asyncio.sleep(30)
+
+
 # ---------------- app (HTTPS) ----------------
 @asynccontextmanager
 async def lifespan(_):
     global loop
     loop = asyncio.get_running_loop()
+    mixer.start()
+    if (ROOT / "config" / "teclado.on").exists():
+        teclado.start()
     tasks = [asyncio.create_task(media.run()), asyncio.create_task(watch_pads()),
              asyncio.create_task(prune_video()), asyncio.create_task(watch_web()),
              asyncio.create_task(watch_channels()), asyncio.create_task(watch_updates()),
              asyncio.create_task(watch_spotify()),
              asyncio.create_task(watch_battery()),
-             asyncio.create_task(watch_pc()), asyncio.create_task(watch_weather())]
+             asyncio.create_task(watch_pc()), asyncio.create_task(watch_weather()),
+             asyncio.create_task(watch_fundo())]
     yield
     for t in tasks:
         t.cancel()
@@ -402,6 +452,7 @@ async def serve_client(ws: WebSocket):
         if mixer.state():
             await ws.send_text(json.dumps({"t": "mix", "d": mixer.state()}))
         await ws.send_text(json.dumps({"t": "media", "d": media.snapshot()}))
+        await ws.send_text(json.dumps({"t": "teclado", "d": teclado.estado()}))
         await ws.send_text(json.dumps({"t": "pads", "d": pads.load()}))
         await ws.send_text(json.dumps({"t": "video", "d": video.snapshot()}))
         await ws.send_text(json.dumps({"t": "ver", "d": web_version()}))
@@ -427,6 +478,11 @@ async def serve_client(ws: WebSocket):
                 await broadcast({"t": "eq", "d": equalizer.set(msg.get("bands"), msg.get("on"))})
             elif t == "mute":
                 mixer.set_mute(msg["id"], msg["m"])
+            elif t == "teq" and ws in desk_clients:  # EQ do teclado: só a tela do PC (mexe no som ao ouvir)
+                await ws.send_text(json.dumps({"t": "teq", "d": teclado.painel(msg, ws)}))
+            elif t == "teclado":  # botão na capa do widget do PC
+                teclado.modo(msg.get("capa"))
+                await broadcast({"t": "teclado", "d": teclado.estado()})
             elif t == "media":
                 asyncio.create_task(media.command(msg["a"], msg.get("v")))
             elif t == "default":
@@ -498,6 +554,10 @@ async def serve_client(ws: WebSocket):
                     await asyncio.to_thread(system_action, a)
             elif t == "deskSave":
                 desk.save(msg.get("tela"), msg.get("items"))
+            elif t == "noru-rect" and ws in desk_clients:
+                noru.rect(msg)
+            elif t == "noru-cores" and ws in desk_clients:
+                noru.cores(msg.get("cores"))
             elif t == "tarefa" and ws in desk_clients:
                 pcstats.marcar(msg.get("i"), msg.get("feita"))
                 await to_desk("tarefas", pcstats.tarefas())
@@ -928,6 +988,45 @@ async def desk_ws(ws: WebSocket):
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
+        teclado.sair(ws)
+
+
+@setup.get("/noru/estado")
+async def noru_estado(req: Request):  # o app da Noru consulta 2x por segundo: só lê memória
+    if not from_this_pc(req):
+        return Response(status_code=403)
+    return JSONResponse(noru.agora(teclado.grave(), media.state), headers={"Access-Control-Allow-Origin": "*"})
+
+
+@setup.get("/noru/pulso")
+async def noru_pulso(req: Request):  # o mesmo pulso do teclado, empurrado na hora (SSE) pras luzes do quarto dela
+    if not from_this_pc(req):
+        return Response(status_code=403)
+
+    async def fluxo():
+        quem, ultimo = object(), None
+        teclado.seguir(quem, True)
+        try:
+            while not await req.is_disconnected():
+                p = round(teclado.pulso_agora(), 2)
+                if p != ultimo:
+                    ultimo = p
+                    yield f"data: {p}\n\n"
+                await asyncio.sleep(0.03)
+        finally:
+            teclado.seguir(quem, False)
+
+    return StreamingResponse(fluxo(), media_type="text/event-stream",
+                             headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
+
+
+@setup.get("/noru/capa")
+async def noru_capa(req: Request):  # a mesma de /art, com CORS: o app 3D é uma página de arquivo
+    item = next(iter(media.art.values()), None)  # media guarda só a capa atual
+    if not from_this_pc(req) or not item:
+        return Response(status_code=404)
+    data, ctype = item
+    return Response(data, media_type=ctype, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
 
 
 for path, fn in (("/art/{h}", art), ("/icon/{key}", channel_icon),
