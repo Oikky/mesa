@@ -15,6 +15,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .hora span { color: #ffffff8c; }
 .quem { position: relative; display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .quem i { width: 32px; height: 32px; border-radius: 16px; background: #e0714a; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; }
+.quem i img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .energia { width: 38px; height: 38px; border-radius: 19px; font-size: 20px; margin-left: 6px; }
 .energia:hover, .opcoes button:hover, .todos:hover { background: #ffffff1c; }
 .opcoes { position: absolute; z-index: 3; right: 0; top: 46px; display: grid; padding: 6px; width: 220px; border-radius: 16px; background: #15161bfa; border: 1px solid #ffffff1f; }

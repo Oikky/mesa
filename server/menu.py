@@ -88,3 +88,22 @@ def usuario():
     nome, n = ctypes.create_unicode_buffer(256), ctypes.c_ulong(256)
     ok = ctypes.windll.secur32.GetUserNameExW(3, nome, ctypes.byref(n))
     return (ok and nome.value) or os.environ.get("USERNAME", "")
+
+
+def foto():
+    """Caminho da foto da conta do Windows; None se não tem."""
+    import winreg
+    raiz = r"SOFTWARE\Microsoft\Windows"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, raiz + r" NT\CurrentVersion\ProfileList") as k:
+            for n in range(winreg.QueryInfoKey(k)[0]):
+                sid = winreg.EnumKey(k, n)
+                with winreg.OpenKey(k, sid) as perfil:
+                    pasta = os.path.expandvars(winreg.QueryValueEx(perfil, "ProfileImagePath")[0])
+                if os.path.normcase(pasta) == os.path.normcase(os.path.expanduser("~")):
+                    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, raiz + "\\CurrentVersion\\AccountPicture\\Users\\" + sid) as f:
+                        arquivo = winreg.QueryValueEx(f, "Image192")[0]
+                    return arquivo if os.path.isfile(arquivo) else None
+    except OSError:  # conta sem foto
+        pass
+    return None

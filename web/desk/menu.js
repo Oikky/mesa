@@ -74,6 +74,10 @@ function desenha() {
   const usuario = dados.usuario || "";
   $(document, ".quem i").textContent = usuario.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   $(document, ".quem > span").textContent = usuario;
+  const foto = h("img");  // a da conta do Windows; sem ela ficam as iniciais
+  foto.alt = "";
+  foto.onload = () => $(document, ".quem i").replaceChildren(foto);
+  foto.src = "/menu-foto";
   $(main, ".todos small").textContent = dados.apps.length;
   const por = new Map(dados.apps.map((a) => [a.id, a]));
   soltos.replaceChildren(...dados.fixos.filter((id) => por.has(id)).map((id, i) => {

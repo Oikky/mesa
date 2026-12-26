@@ -1238,6 +1238,12 @@ async def jogo_capa(req: Request, name: str):
     return FileResponse(f)
 
 
+@setup.get("/menu-foto")
+def menu_foto(req: Request):
+    arquivo = from_this_pc(req) and menu.foto()
+    return FileResponse(arquivo) if arquivo else Response(status_code=404)
+
+
 @setup.get("/menu-icon")
 def menu_icon(req: Request, id: str):
     data = from_this_pc(req) and menu.conhecido(id) and appicon.png("shell:AppsFolder\\" + id)
