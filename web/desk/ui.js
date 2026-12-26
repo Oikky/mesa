@@ -5,12 +5,12 @@ export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 const norm = (s) => String(s || "").toLowerCase().replace(/^\(\d+\)\s*/, "").trim();
 /**
  * Capas do que toca, da melhor pra pior. A miniatura que o Windows entrega do YouTube tem 150 px:
- * sendo o mesmo vídeo que a extensão vê, vai a grande.
+ * sendo o mesmo vídeo que a extensão vê, vai a grande. (hqdefault não: vem com tarja preta em cima e embaixo.)
  */
 export function coverUrls(media, video) {
   const a = norm(media?.title), b = norm(video?.title);
   const same = a && b && (a.includes(b) || b.includes(a));
-  const big = same ? ["maxresdefault", "hqdefault"].map((n) => `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/${n}.jpg`) : [];
+  const big = same ? ["maxresdefault", "hq720", "mqdefault"].map((n) => `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/${n}.jpg`) : [];
   return [...big, media?.art].filter(Boolean);
 }
 
@@ -72,6 +72,92 @@ export function ring(pct, name, label, mark, zap, dir = -1, lado = "") {
   if (name) c.append(h("span", "dim", name));
   return c;
 }
+/**
+ * Menu de opções (botão direito) em x, y. itens: [{ nome, icone, faz }], null = linha. Devolve quem fecha.
+ * `acima`: abre pra cima do ponto (a barra); `pe`: altura no pé da tela que a barra cobre; `fim`: fechou.
+ * Precisa do ctx.css.
+ */
+let fechaCtx = () => {};
+export function opcoes(x, y, itens, { acima = false, pe = 8, fim } = {}) {
+  fechaCtx();
+  const m = h("div", "ctx"), antes = document.activeElement;
+  m.setAttribute("role", "menu");
+  m.append(...itens.map((i) => {
+    if (!i) return h("hr");
+    const b = h("button", "", i.nome);
+    b.setAttribute("role", "menuitem");
+    b.insertAdjacentHTML("afterbegin", icon(i.icone));
+    b.onclick = (e) => { e.stopPropagation(); fecha(); i.faz(); };
+    return b;
+  }));
+  const fora = (e) => { if (!m.contains(e.target)) { e.stopPropagation(); fecha(); } };
+  const tecla = (e) => {
+    const bs = [...m.querySelectorAll("button")], n = bs.indexOf(document.activeElement);
+    if (e.key === "Escape") fecha();
+    else if (e.key === "ArrowDown") bs[(n + 1) % bs.length].focus();
+    else if (e.key === "ArrowUp") bs[(n - 1 + bs.length) % bs.length].focus();
+    else if (e.key !== "Enter" && e.key !== " " && e.key !== "Tab") return;
+    e.stopPropagation();
+    if (e.key.startsWith("Arrow")) e.preventDefault();
+  };
+  const fecha = () => {
+    if (!m.isConnected) return;
+    m.remove();
+    removeEventListener("mousedown", fora, true);
+    removeEventListener("keydown", tecla, true);
+    antes?.focus?.();
+    fim?.();
+  };
+  fechaCtx = fecha;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(8, Math.min(acima ? x - r.width / 2 : x, innerWidth - r.width - 8))}px`;
+  m.style.top = `${Math.max(8, acima ? y - r.height : Math.min(y, innerHeight - r.height - pe))}px`;
+  addEventListener("mousedown", fora, true);
+  addEventListener("keydown", tecla, true);
+  m.querySelector("button").focus({ preventScroll: true });
+  return fecha;
+}
+
+/** O que dá pra fazer com um jogo: na tela de apps e na prateleira. `depois`: escolheu algo que sai da tela. */
+export function itensJogo(id, naBarra, send, depois = () => {}) {
+  const steam = (a) => () => { send({ t: "jogo", a, id }); depois(); };
+  return [
+    { nome: "Jogar", icone: "gamepad-2", faz: steam(undefined) },
+    null,
+    { nome: naBarra ? "Tirar da barra" : "Fixar na barra", icone: "pin", faz: () => send({ t: "apps", a: "barra", id: `steam://rungameid/${id}` }) },
+    // jogo de fora da Steam (atalho) tem número enorme e não tem loja
+    ...(Number(id) < 2 ** 32 ? [null,
+      { nome: "Ver na biblioteca", icone: "list-music", faz: steam("biblioteca") },
+      { nome: "Página da loja", icone: "globe", faz: steam("loja") },
+      { nome: "Desinstalar…", icone: "trash-2", faz: steam("desinstalar") }] : []),
+  ];
+}
+
+/** Um jogo da prateleira: nome e horas em cima da capa. */
+export function botaoJogo(j) {
+  const b = h("button"), img = h("img"), nome = h("span");
+  img.alt = "";
+  img.draggable = false;
+  img.src = `/jogos/${encodeURIComponent(j.capa)}`;
+  nome.append(h("span", "", j.nome), h("small", "", j.horas ? `${j.horas} h` : ""));
+  b.append(nome, img);
+  return b;
+}
+
+/** Roda `muda` e faz cada elemento escorregar de onde estava pra onde foi parar. */
+export function desliza(els, muda) {
+  const meio = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const antes = els.map(meio);
+  for (const e of els) for (const a of e.getAnimations()) if (a.id === "desliza") a.cancel();
+  muda();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  els.forEach((e, i) => {
+    const agora = meio(e), dx = antes[i][0] - agora[0], dy = antes[i][1] - agora[1];
+    if (e.isConnected && Math.hypot(dx, dy) > 1) e.animate({ translate: [`${dx}px ${dy}px`, "0px 0px"] }, { id: "desliza", duration: 260, easing: "ease", composite: "add" });
+  });
+}
+
 /** Elemento com texto (nunca HTML: títulos e nomes vêm de fora). */
 export function h(tag, cls, text) {
   const e = document.createElement(tag);

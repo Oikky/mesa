@@ -1,19 +1,20 @@
-// Segurar no fundo vazio abre a lista do que dá pra pôr nesta tela; segurar num widget mostra "Remover".
-// O botão direito faz o mesmo na hora. Nada fica rodando: só ouve o mouse.
-import { h } from "./ui.js";
+// Botão direito (ou segurar) no fundo vazio: opções da tela, entre elas a galeria do que dá pra pôr; num widget ou
+// app: abrir e remover. Nada fica rodando: só ouve o mouse.
+import { h, icon, opcoes } from "./ui.js";
+import { dragScroll } from "./som.js";
 
 const HOLD = 550;
 
 /**
- * api: catalog() -> [{ id, nome, app }], put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy],
+ * api: catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
  *      idOf(widgetEl) -> id
  */
 export function editar(api) {
-  let timer = 0, from = null, pop = null, marked = null;
+  let timer = 0, from = null, pop = null;
 
   const close = () => {
-    pop?.remove(); pop = null;
-    marked?.classList.remove("marked"); marked?.querySelector(".rm")?.remove(); marked = null;
+    if (pop) { pop.remove(); api.tapar(false); api.semPrevia(); }
+    pop = null;
   };
   // o clique que vem junto com o soltar não vale (senão abriria o app que acabou de ser segurado)
   const eatClick = () => {
@@ -22,62 +23,88 @@ export function editar(api) {
     setTimeout(() => removeEventListener("click", eat, { capture: true }), 400);
   };
 
+  // no fundo: o que dá pra fazer com a tela; num widget ou app: com ele
   function act(target, x, y) {
     close();
-    const w = target.closest(".w");
-    if (w) mark(w); else list(x, y);
+    const w = target.closest(".w"), id = w && api.idOf(w), sis = (a) => () => api.sistema(a);
+    const adiciona = { nome: "Adicionar nesta tela…", icone: "plus", faz: () => list(x, y) };
+    opcoes(x, y, w ? [
+      ...(id.startsWith("app:") ? [{ nome: "Abrir", icone: "external-link", faz: () => api.abre(id) }] : []),
+      { nome: "Remover desta tela", icone: "trash-2", faz: () => api.drop(id) },
+      null,
+      adiciona,
+    ] : [
+      adiciona,
+      null,
+      { nome: "Arquivos da área de trabalho", icone: "folder", faz: sis("area") },
+      { nome: "Terminal", icone: "terminal", faz: sis("terminal") },
+      { nome: "Gerenciador de tarefas", icone: "cpu", faz: sis("tarefas") },
+      null,
+      { nome: "Configurações de tela", icone: "monitor", faz: sis("tela") },
+      { nome: "Configurações de som", icone: "volume-2", faz: sis("som") },
+      null,
+      { nome: "Recarregar esta tela", icone: "rotate-cw", faz: () => location.reload() },
+    ], { fim: () => { w?.classList.remove("marked"); if (!pop) api.tapar(false); } });
+    w?.classList.add("marked");
+    api.tapar(true);  // depois do opcoes(): ele fecha o menu anterior, que destapa
   }
 
-  function mark(w) {
-    marked = w;
-    w.classList.add("marked");
-    const b = h("button", "rm", "Remover");
-    b.addEventListener("click", (e) => { e.stopPropagation(); const id = api.idOf(w); close(); api.drop(id); });
-    w.append(b);
-  }
-
+  // galeria: cada widget aparece de verdade, com o que ele mostraria agora
   function list(x, y) {
-    const items = api.catalog();
-    pop = h("div", "pop");
-    pop.setAttribute("role", "menu");
-    pop.append(h("b", "", "Adicionar aqui"));
-    if (!items.length) pop.append(h("p", "dim", "Tudo já está nesta tela."));
-    const grupo = (nome, arr) => {
-      if (!arr.length) return;
-      pop.append(h("span", "dim", nome));
+    const items = api.catalog(), onde = api.cellAt(x, y);
+    pop = h("div", "galeria");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Adicionar nesta tela");
+    const topo = h("header", "", "Adicionar nesta tela"), sair = h("button");
+    sair.setAttribute("aria-label", "Fechar");
+    sair.innerHTML = icon("x");
+    sair.addEventListener("click", close);
+    topo.append(sair);
+    pop.append(topo);
+    const rolo = h("div", "rolo");
+    pop.append(rolo);
+    dragScroll(rolo);  // a rodinha nem sempre chega na área de trabalho: arrastar também rola
+    if (!items.length) rolo.append(h("p", "dim", "Tudo já está nesta tela."));
+    const por = (b, it) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (api.put(it.id, onde)) return close();
+      pop.querySelector(".err")?.remove();
+      topo.after(h("p", "err", "Não coube: tire ou diminua algum widget desta tela."));
+    });
+    const widgets = items.filter((i) => !i.app), apps = items.filter((i) => i.app), previas = [];
+    if (widgets.length) {
+      const g = h("div", "cartoes");
+      for (const it of widgets) {
+        const b = h("button", "cartaz"), caixa = h("div", "previa");
+        b.append(caixa, h("b", "", it.nome), h("span", "dim", it.desc));
+        por(b, it);
+        g.append(b);
+        previas.push([it.id, caixa]);
+      }
+      rolo.append(g);
+    }
+    if (apps.length) {
       const g = h("div", "opts");
-      for (const it of arr) {
-        const b = h("button", it.app ? "app" : "", it.nome);
-        b.setAttribute("role", "menuitem");
-        if (it.app) {
-          const img = new Image();
-          img.alt = ""; img.draggable = false;
-          img.src = `/appicon/${encodeURIComponent(it.id.slice(4))}`;
-          img.onerror = () => img.remove();
-          b.prepend(img);
-        }
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (api.put(it.id, api.cellAt(x, y))) return close();
-          pop.querySelector(".err")?.remove();
-          pop.append(h("p", "err", "Sem espaço livre nesta tela."));
-        });
+      for (const it of apps) {
+        const b = h("button", "", it.nome), img = new Image();
+        img.alt = ""; img.draggable = false;
+        img.src = `/appicon/${encodeURIComponent(it.id.slice(4))}`;
+        img.onerror = () => img.remove();
+        b.prepend(img);
+        por(b, it);
         g.append(b);
       }
-      pop.append(g);
-    };
-    grupo("Widgets", items.filter((i) => !i.app));
-    grupo("Apps", items.filter((i) => i.app));
+      rolo.append(h("b", "", "Apps"), g);
+    }
     document.body.append(pop);
-    // abre do lado do dedo, sem sair da tela
-    const r = pop.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
-    pop.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
+    api.tapar(true);
+    for (const [id, caixa] of previas) api.previa(id, caixa);
+    sair.focus({ preventScroll: true });
   }
 
   addEventListener("mousedown", (e) => {
-    if (pop?.contains(e.target) || e.target.closest(".rm")) return;
-    if (pop || marked) { close(); return; }
+    if (e.target.closest(".galeria, .ctx")) return;
+    if (pop) { close(); return; }
     if (e.button !== 0 || e.target.closest(".grip, .jogos")) return;
     from = [e.clientX, e.clientY];
     const target = e.target;
@@ -87,6 +114,6 @@ export function editar(api) {
     if (timer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) >= 6) { clearTimeout(timer); timer = 0; }
   }, true);
   addEventListener("mouseup", () => { clearTimeout(timer); timer = 0; }, true);
-  addEventListener("contextmenu", (e) => { e.preventDefault(); act(e.target, e.clientX, e.clientY); });
+  addEventListener("contextmenu", (e) => { e.preventDefault(); if (!e.target.closest(".galeria, .ctx")) act(e.target, e.clientX, e.clientY); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 }

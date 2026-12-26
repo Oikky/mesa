@@ -7,6 +7,7 @@ import note from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { editar } from "./editar.js";
+import { desliza } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
 const WIDGETS = { ...meio, ...som, ...note };
@@ -115,6 +116,40 @@ const SIZE = {
   saidas: [15, 3], eq: [10, 3], pads: [6, 4], fila: [9, 4], call: [10, 4], clima: [7, 3], pc: [8, 3], tarefas: [7, 5],
   rede: [8, 3], energia: [8, 2],
 };
+const DESC = {
+  cartao: "Hora, o que toca, controles e baterias num cartão só.", relogiao: "Só a hora, bem grande, e a data.",
+  calendario: "O dia de hoje e a semana.", baterias: "Notebook, tablet, caneta e fone.", relogio: "Relógio de ponteiro.",
+  noru: "Espaço onde o quarto 3D dela aparece.", mixer: "Um fader por programa e por aba do navegador.",
+  vinil: "Toca-discos com a capa da música.", saidas: "Troca por onde o som sai e qual microfone vale.",
+  eq: "Dez faixas pra ajustar grave, médio e agudo.", pads: "Suas teclas de atalho do tablet.",
+  fila: "As próximas do YouTube ou do Spotify; toque pra pular.", call: "Quem está na call, com mudo por pessoa.",
+  clima: "Temperatura agora, máxima e mínima.", pc: "Processador, vídeo e memória.", tarefas: "Lista do dia, pra ir marcando.",
+  rede: "Velocidade da internet e espaço nos discos.", energia: "Bloquear, reiniciar e desligar segurando.",
+};
+// prévias da galeria: o widget de verdade, encolhido. Montou uma vez, fica guardado pra próxima
+const previas = new Map();  // id -> { def, el, body }
+let vendo = false;
+function previa(id, caixa) {
+  vendo = true;
+  if (id === "noru") return caixa.append(Object.assign(document.createElement("span"), { textContent: "Quarto 3D da Noru" }));
+  let w = previas.get(id);
+  if (!w) {
+    const el = document.createElement("section");
+    el.className = `w w-${id}`;
+    el.inert = true;
+    el.innerHTML = '<div class="body"></div>';
+    w = { def: WIDGETS[id], el, body: el.firstChild };
+    previas.set(id, w);
+    // só olha: a única mensagem que sai é a que pede a fila
+    w.ctx = { ...ctx, tapar() {}, send: (m) => { if (m.t === "panel") ctx.send(m); } };
+    w.def.mount?.(w.body, w.ctx);
+  }
+  const [cw, ch] = SIZE[id] || [6, 4], k = Math.min(caixa.clientWidth / (cw * cell), caixa.clientHeight / (ch * cell));
+  Object.assign(w.el.style, { width: `${cw * cell}px`, height: `${ch * cell}px`, left: "50%", top: "50%", transform: `translate(-50%, -50%) scale(${k})` });
+  caixa.append(w.el);
+  for (const [t, d] of Object.entries(last)) w.def.on?.[t]?.(d, w.body, w.ctx);
+}
+
 function save() {
   saved = items();
   ctx.send({ t: "deskSave", tela, items: saved });
@@ -151,14 +186,17 @@ function drag(w) {
         ? { ...from, w: Math.max(MIN[0], from.w + snap(dx, cell)), h: Math.max(MIN[1], from.h + snap(dy, cell)) }
         : { ...from, x: from.x + snap(dx, cell), y: from.y + snap(dy, cell) };
       const target = nearest(others, next, cols, rows);
+      const some = ghost.hidden, onde = target && [target.x, target.y, target.w, target.h].join();
       ghost.hidden = !target;
-      if (target) place(ghost, target);
+      if (target && (some || onde !== ghost.dataset.onde)) {
+        ghost.dataset.onde = onde;
+        if (some) place(ghost, target); else desliza([ghost], () => place(ghost, target));
+      }
       place(w.el, next);
     };
     const up = () => {
       removeEventListener("mousemove", move);
       removeEventListener("mouseup", up);
-      w.el.classList.remove("drag");
       ghost.hidden = true;
       if (!moved) return;
       // soltou depois de arrastar: o clique que vem junto não vale
@@ -170,7 +208,7 @@ function drag(w) {
         w.item = target;
         save();
       }
-      place(w.el, w.item);
+      desliza([w.el], () => { w.el.classList.remove("drag"); place(w.el, w.item); });
     };
     addEventListener("mousemove", move);
     addEventListener("mouseup", up);
@@ -191,6 +229,7 @@ function onMessage(msg) {
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
   for (const w of live.values()) w.def.on?.[msg.t]?.(msg.d, w.body, ctx);
+  if (vendo) for (const w of previas.values()) if (w.el.isConnected) w.def.on?.[msg.t]?.(msg.d, w.body, w.ctx);
 }
 
 function connect() {
@@ -203,10 +242,15 @@ function connect() {
 grade.append(ghost);
 editar({
   catalog: () => [
-    ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome })),
+    ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome, desc: DESC[id] })),
     ...openPads().filter((p) => !live.has(`app:${p.id}`)).map((p) => ({ id: `app:${p.id}`, nome: p.label || "App", app: true })),
   ],
   put,
+  previa,
+  semPrevia() { vendo = false; },
+  tapar: (v) => ctx.tapar(v),
+  sistema: (a) => ctx.send({ t: "sistema", a }),
+  abre: (id) => ctx.send({ t: "pad", id: id.slice(4), force: true }),
   drop(id) { live.get(id)?.el.remove(); live.delete(id); save(); },
   cellAt: (x, y) => [Math.floor((x - off[0]) / cell), Math.floor((y - off[1]) / cell)],
   idOf: (el) => [...live].find(([, w]) => w.el === el)?.[0],

@@ -114,6 +114,19 @@ def recentes():
     return escolhe(load(), steam())
 
 
+STEAM = {"loja": "steam://store/", "biblioteca": "steam://nav/games/details/", "desinstalar": "steam://uninstall/"}
+
+
+def opcao(acao, ident):
+    """Botão direito num jogo da Steam (ela confirma antes de desinstalar)."""
+    if acao in STEAM and str(ident).isdigit() and int(ident) < 2**32:
+        os.startfile(STEAM[acao] + str(ident))
+
+
+def achar(ident):
+    return next((j for j in recentes() + load() if str(j["id"]) == ident), None)
+
+
 def abrir(ident):
     """Abre pela Steam, e só o que está na lista (o id vem da página)."""
     if not any(str(j["id"]) == ident for j in load() + recentes()):

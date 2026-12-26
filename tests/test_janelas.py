@@ -33,6 +33,36 @@ def test_programa_que_sumiu_nao_derruba(monkeypatch):
     assert janelas.abrir(None) is False
 
 
+def test_site_instalado_nao_vira_o_edge_e_jogo_acha_a_janela_pelo_nome():
+    fixos = [{**FIXOS[0], "app": "MSEdge"}, {"id": "a-site", "nome": "Site", "alvo": "x", "exes": [], "app": "MSEdge.site"},
+             {"id": "a-jogo", "nome": "Jogo", "alvo": "steam://rungameid/1", "exes": [], "titulo": "No Man\u2019s Sky\u2122"}]
+    abertas = [{"h": 1, "exe": r"C:\e\msedge.exe", "titulo": "a", "app": "MSEdge"}, {"h": 2, "exe": r"C:\e\msedge.exe", "titulo": "b", "app": "MSEdge.site"},
+               {"h": 3, "exe": r"C:\j\NMS.exe", "titulo": "No Man's Sky", "app": ""}]
+    assert [i["hwnds"] for i in janelas.monta(fixos, abertas, 0)] == [[1], [2], [3]]
+
+
+def test_fixar_tirar_e_ordenar(tmp_path, monkeypatch):
+    monkeypatch.setattr(janelas, "CONFIG", tmp_path / "barra.json")
+    monkeypatch.setattr(janelas, "FIXOS", FIXOS)
+    monkeypatch.setattr(janelas, "itens", {"x-notepad": {"id": "x-notepad", "nome": "notepad", "alvo": r"C:\n\notepad.exe", "exes": ["notepad.exe"], "app": "", "hwnds": [1]},
+                                           "x-sem": {"id": "x-sem", "nome": "sem", "alvo": "", "exes": [], "app": "", "hwnds": [2]}})
+    ids = lambda: [f["id"] for f in janelas.fixos()]  # noqa: E731
+    janelas.alterna("x-notepad")
+    janelas.alterna("x-sem")  # sem o que abrir depois: nao fixa
+    janelas.alterna("inventado")
+    assert ids() == ["edge", "loja", "x-notepad"]
+    janelas.ordena(["x-notepad", "edge"])
+    assert ids() == ["x-notepad", "edge", "loja"]
+    janelas.alterna("edge")
+    janelas.alterna_app("steam://rungameid/7", "Jogo", "7.jpg")
+    assert ids() == ["x-notepad", "loja", "a-steam---rungameid-7"]
+    assert janelas.fixos()[-1]["alvo"] == "steam://rungameid/7"
+    janelas.alterna_app("steam://rungameid/7", "Jogo")
+    assert ids() == ["x-notepad", "loja"]
+    janelas.CONFIG.write_text("lixo", encoding="utf-8")
+    assert ids() == ["edge", "loja"]
+
+
 def test_palco_mantem_a_ordem_e_da_nome():
     abertas = [{"h": 2, "exe": r"C:\a\msedge.exe", "titulo": "Site"}, {"h": 1, "exe": r"C:\b\Code.exe", "titulo": "app.py"},
                {"h": 3, "exe": r"C:\w\ApplicationFrameHost.exe", "titulo": "Calculadora"}]

@@ -39,6 +39,7 @@ if sys.stdout is None or sys.stderr is None:
         log.replace(log.with_suffix(".old.log"))
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
+import bandeja  # noqa: E402
 import battery  # noqa: E402
 import janelas  # noqa: E402
 import menu  # noqa: E402
@@ -253,6 +254,7 @@ async def lifespan(_):
                 lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu),
                 lambda: bool(barra_clients),
                 lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu))
+    bandeja.ligar((ROOT / "config" / "barra.on").exists)
     yield
     for t in tasks:
         t.cancel()
@@ -288,18 +290,19 @@ def battery_state():
 
 async def watch_barra():
     """Programas abertos pra barra: só manda quando muda (ou quando uma barra chega)."""
-    ultimo, quem = None, set()
+    ultimo, quem = [], set()
     while True:
         if barra_clients:
             d = await asyncio.to_thread(janelas.listar)
-            texto = json.dumps({"t": "barra", "d": d})
+            textos = [json.dumps({"t": "barra", "d": d}), json.dumps({"t": "bandeja", "d": bandeja.listar()})]
             for ws in list(barra_clients):
-                if texto != ultimo or ws not in quem:
-                    try:
-                        await ws.send_text(texto)
-                    except Exception:
-                        barra_clients.discard(ws)
-            ultimo, quem = texto, set(barra_clients)
+                for texto in textos:
+                    if texto not in ultimo or ws not in quem:
+                        try:
+                            await ws.send_text(texto)
+                        except Exception:
+                            barra_clients.discard(ws)
+            ultimo, quem = textos, set(barra_clients)
         await asyncio.sleep(0.5)
 
 
@@ -332,8 +335,34 @@ async def manda_palco(volta):
             palco_clients.discard(ws)
 
 
+# o botão direito no fundo das telas do PC
+SISTEMA = {"area": "shell:Desktop", "terminal": "wt.exe", "tela": "ms-settings:display", "som": "ms-settings:sound", "tarefas": "taskmgr.exe"}
+
+
+def muda_barra(app):
+    """Fixa/tira da barra um app ou jogo da tela de apps (o id vem da página: só o que está na lista)."""
+    j = jogos.achar(app.rsplit("/", 1)[-1]) if app.startswith("steam://rungameid/") else None
+    nome = j["nome"] if j else next((a["nome"] for a in menu.apps if a["id"] == app), None)
+    if nome:
+        janelas.alterna_app(app, nome, j and j["capa"])
+
+
+def prateleira():
+    """Os jogos, iguais na tela de apps e no canto da tela do meio."""
+    na_barra = {f.get("app") for f in janelas.fixos()}
+    return [{**j, "barra": f"steam://rungameid/{j['id']}" in na_barra} for j in jogos.recentes()]
+
+
+async def manda_apps():
+    """Mudou o que está fixo, ou a tela de apps abriu: ela e a prateleira da tela do meio."""
+    msg = await asyncio.to_thread(dados_menu)
+    await manda_menu(msg)
+    await to_desk("jogos", msg["d"]["jogos"])
+
+
 def dados_menu():
-    return {"t": "apps", "d": {"usuario": menu.usuario(), "apps": menu.apps, "fixos": menu.fixos(), "jogos": jogos.recentes()}}
+    return {"t": "apps", "d": {"usuario": menu.usuario(), "apps": menu.apps, "fixos": menu.fixos(), "jogos": prateleira(),
+                               "barra": [f.get("app") for f in janelas.fixos()]}}
 
 
 async def watch_battery():
@@ -649,7 +678,12 @@ async def serve_client(ws: WebSocket):
                 if a == "abrir":
                     await asyncio.to_thread(menu.abrir, ident)
                     continue
-                if a == "fixar" and menu.conhecido(ident):
+                if a in ("admin", "local", "desinstalar"):
+                    await asyncio.to_thread(menu.opcao, a, ident)
+                    continue
+                if a == "barra":
+                    await asyncio.to_thread(muda_barra, ident)
+                elif a == "fixar" and menu.conhecido(ident):
                     menu.fixar(ident)
                 elif a == "entrei":
                     menu_clients.add(ws)
@@ -657,7 +691,7 @@ async def serve_client(ws: WebSocket):
                         await asyncio.to_thread(menu.ler)
                 elif a == "atualizar":  # abriu a tela: pode ter programa novo
                     await asyncio.to_thread(menu.ler)
-                await ws.send_text(json.dumps(dados_menu()))
+                await manda_apps()
             elif t == "palco" and ws in desk_clients:
                 palco_clients.add(ws)
             elif t == "barra" and ws in desk_clients:
@@ -666,10 +700,28 @@ async def serve_client(ws: WebSocket):
                     barra_clients.add(ws)
                 elif a == "abrir":
                     await abre_barra(str(msg.get("id")))
+                elif a == "nova":
+                    await asyncio.to_thread(janelas.nova, str(msg.get("id")))
+                elif a == "bandeja":
+                    bandeja.clicar(str(msg.get("id")), msg.get("b"))
+                elif a == "fechar":
+                    janelas.fechar(str(msg.get("id")))
+                elif a in ("alternar", "ordem"):
+                    if a == "ordem":
+                        janelas.ordena([str(i) for i in msg.get("ids") or []])
+                    else:
+                        janelas.alterna(str(msg.get("id")))
+                    await manda_apps()
+                elif a == "escolher":  # a tela de apps no modo "o que vai pra barra"
+                    await manda_menu({"t": "menu", "modo": "barra"})
                 elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
                     await manda_menu({"t": "menu"})
                 elif a == "tecla":
                     janelas.tecla(str(msg.get("k")))
+            elif t == "sistema" and ws in desk_clients and msg.get("a") in SISTEMA:
+                await asyncio.to_thread(os.startfile, SISTEMA[msg["a"]])
+            elif t == "jogo" and ws in desk_clients and msg.get("a"):
+                jogos.opcao(msg["a"], msg.get("id"))
             elif t == "jogo" and ws in desk_clients:
                 await asyncio.to_thread(jogos.abrir, msg.get("id"))
             elif t == "tarefa" and ws in desk_clients:
@@ -1125,7 +1177,7 @@ async def desk_ws(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
         if weather_now:
             await ws.send_text(json.dumps({"t": "clima", "d": weather_now}))
-        await ws.send_text(json.dumps({"t": "jogos", "d": jogos.load()}))
+        await ws.send_text(json.dumps({"t": "jogos", "d": await asyncio.to_thread(prateleira)}))
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
@@ -1203,10 +1255,24 @@ def palco_icon(req: Request, janela: int):
     return Response(data, media_type="image/png") if data else Response(status_code=404)
 
 
+@setup.get("/bandeja-icon/{chave}")
+def bandeja_icon(req: Request, chave: str):
+    if not from_this_pc(req):
+        return Response(status_code=404)
+    grande = bandeja.programa(chave)
+    data = grande and appicon.png(grande) or bandeja.bandeja.itens.get(chave, {}).get("png")
+    return Response(data, media_type="image/png") if data else Response(status_code=404)
+
+
 @setup.get("/barra-icon/{chave}")
 def barra_icon(req: Request, chave: str):
     item = janelas.itens.get(chave)
-    data = from_this_pc(req) and item and appicon.png(item["alvo"])
+    if not from_this_pc(req) or not item:
+        return Response(status_code=404)
+    data = appicon.png("shell:AppsFolder\\" + item["app"] if item.get("app") else item["alvo"])
+    capa = jogos.CAPAS / Path(item.get("capa") or "x").name
+    if not data and capa.is_file():  # jogo sem atalho no Iniciar: vai a capa
+        return FileResponse(capa)
     return Response(data, media_type="image/png") if data else Response(status_code=404)
 
 

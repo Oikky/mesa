@@ -19,6 +19,14 @@ def test_so_abre_o_que_esta_na_lista(tmp_path, monkeypatch):
     assert abertos == ["steam://rungameid/291550"]
 
 
+def test_opcoes_so_da_steam(monkeypatch):
+    abertos = []
+    monkeypatch.setattr(jogos.os, "startfile", abertos.append, raising=False)
+    for acao, ident in [("loja", "7"), ("desinstalar", "7"), ("format", "7"), ("loja", "7/../x"), ("loja", "99999999999"), ("loja", None)]:
+        jogos.opcao(acao, ident)
+    assert abertos == ["steam://store/7", "steam://uninstall/7"]
+
+
 def test_tres_mais_jogados_depois_os_recentes_e_o_de_fora_da_steam():
     lista = [{"id": "1", "nome": "A", "horas": 90, "capa": "1.jpg"}, {"id": "99999999999", "nome": "Zelda", "horas": 0, "capa": "z.jpg"}]
     steam = [{"id": str(i), "nome": n, "horas": h, "ultimo": u} for i, n, h, u in

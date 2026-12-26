@@ -1,48 +1,102 @@
 """Programas da barra das telas (web/desk/barra.html): os fixos + as janelas abertas, e o que o clique faz.
 
-Os fixos podem ser trocados em config/barra.json (mesma forma de FIXOS).
+Os fixos ficam em config/barra.json (mesma forma de FIXOS; `app` = o id do programa no Iniciar) assim que eu
+fixo, tiro ou arrasto alguma coisa.
 """
 import ctypes
 import json
 import os
+from functools import lru_cache
 from ctypes import wintypes
 from pathlib import Path
 
+import menu
 import psutil
+from comtypes import GUID
+from pycaw.api.mmdeviceapi.depend import IPropertyStore
+from pycaw.api.mmdeviceapi.depend.structures import PROPERTYKEY
 
 CONFIG = Path(__file__).parent.parent / "config" / "barra.json"
 FIXOS = [
-    {"id": "edge", "nome": "Edge", "alvo": r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "exes": ["msedge.exe"]},
-    {"id": "pasta", "nome": "Explorador de Arquivos", "alvo": r"C:\Windows\explorer.exe", "exes": ["explorer.exe"]},
-    {"id": "loja", "nome": "Microsoft Store", "alvo": r"shell:AppsFolder\Microsoft.WindowsStore_8wekyb3d8bbwe!App", "exes": [], "titulo": "Microsoft Store"},
-    {"id": "claude", "nome": "Claude", "alvo": r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude", "exes": ["claude.exe"]},
-    {"id": "steam", "nome": "Steam", "alvo": r"C:\Program Files (x86)\Steam\steam.exe", "exes": ["steam.exe", "steamwebhelper.exe"]},
+    {"id": "edge", "nome": "Edge", "alvo": r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "exes": ["msedge.exe"], "app": "MSEdge"},
+    {"id": "pasta", "nome": "Explorador de Arquivos", "alvo": r"C:\Windows\explorer.exe", "exes": ["explorer.exe"], "app": "Microsoft.Windows.Explorer"},
+    {"id": "loja", "nome": "Microsoft Store", "alvo": r"shell:AppsFolder\Microsoft.WindowsStore_8wekyb3d8bbwe!App", "exes": [], "titulo": "Microsoft Store", "app": "Microsoft.WindowsStore_8wekyb3d8bbwe!App"},
+    {"id": "claude", "nome": "Claude", "alvo": r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude", "exes": ["claude.exe"], "app": "Claude_pzs8sxrjxfjjc!Claude"},
+    {"id": "steam", "nome": "Steam", "alvo": r"C:\Program Files (x86)\Steam\steam.exe", "exes": ["steam.exe", "steamwebhelper.exe"],
+     "app": r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Steam\Steam.exe"},
 ]
-TECLAS = {"inicio": (0x5B,), "busca": (0x5B, ord("S")), "rede": (0x5B, ord("A")), "avisos": (0x5B, ord("N"))}
+TECLAS = {"inicio": (0x5B,), "rede": (0x5B, ord("A")), "avisos": (0x5B, ord("N"))}
 exes = {}  # janela -> programa, da última listagem do Palco (o ícone consulta aqui)
 itens = {}  # id -> item da última listagem (o clique e o ícone consultam aqui: o navegador nunca manda caminho)
 
 
 def fixos():
     try:
-        return json.loads(CONFIG.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        lista = json.loads(CONFIG.read_text(encoding="utf-8"))
+        return [{"exes": [], **f} for f in lista if f["id"] and f["nome"] and f["alvo"]]
+    except (OSError, ValueError, KeyError, TypeError):
         return FIXOS
 
 
+def _salva(lista):
+    CONFIG.parent.mkdir(exist_ok=True)
+    CONFIG.write_text(json.dumps(lista, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def alterna_app(app, nome, capa=None):
+    """Fixa um programa do Iniciar (ou jogo, `steam://rungameid/N`) no fim da barra; se já está, tira."""
+    lista = fixos()
+    resto = [f for f in lista if f.get("app") != app]
+    if len(resto) == len(lista):
+        jogo = app.startswith("steam://")
+        exe, args = ("", "") if jogo else menu.alvo(app)
+        # com argumento o .exe é de outro (site instalado no Edge): não serve pra achar a janela
+        novo = {"id": "a-" + "".join(c if c.isalnum() else "-" for c in app.lower()), "nome": nome, "app": app,
+                "alvo": app if jogo else "shell:AppsFolder\\" + app, "exes": [os.path.basename(exe).lower()] if exe and not args else [], "titulo": nome}
+        resto.append({**novo, "capa": capa} if capa else novo)
+    _salva(resto)
+
+
+def alterna(chave):
+    """Fixa um programa aberto que está na barra, ou tira um fixo."""
+    item, lista = itens.get(chave), fixos()
+    if any(f["id"] == chave for f in lista):
+        _salva([f for f in lista if f["id"] != chave])
+    elif item and item["alvo"]:
+        _salva([*lista, {k: item[k] for k in ("id", "nome", "alvo", "exes", "app") if item.get(k)}])
+
+
+def ordena(ids):
+    """A ordem que saiu do arrastar; quem não veio na lista vai pro fim."""
+    lista = fixos()
+    _salva(sorted(lista, key=lambda f: ids.index(f["id"]) if f["id"] in ids else len(ids)))
+
+
+def _liso(t):
+    return "".join(c for c in t.casefold() if c.isalnum())
+
+
 def monta(lista, abertas, ativa):
-    resto = list(abertas)
-    saida = []
-    for f in lista:
-        dele = [j for j in resto if os.path.basename(j["exe"]).lower() in f["exes"] or (f.get("titulo") and j["titulo"] == f["titulo"])]
-        resto = [j for j in resto if j not in dele]
-        saida.append({**f, "hwnds": [j["h"] for j in dele], "fixo": True})
+    de = {f["id"]: [] for f in lista}
+    resto = []
+    for j in abertas:
+        exe = os.path.basename(j["exe"]).lower()
+        # o id do Iniciar primeiro: um site instalado roda dentro do msedge.exe e não é o Edge
+        dono = next((f for f in lista if j.get("app") and f.get("app") == j["app"]), None) or next(
+            (f for f in lista if exe in f["exes"] or (f.get("titulo") and _liso(j["titulo"]) == _liso(f["titulo"]))), None)
+        (de[dono["id"]] if dono else resto).append(j)
+    saida = [{**f, "hwnds": [j["h"] for j in de[f["id"]]], "fixo": True} for f in lista]
     soltos = {}
+    do_iniciar = {a["id"]: a["nome"] for a in menu.apps}
     for j in resto:
         nome = os.path.basename(j["exe"]).rsplit(".", 1)[0]
         uwp = nome.lower() == "applicationframehost"  # app da Loja: a janela é de um hospedeiro, vale o título
         chave = "x-" + "".join(c if c.isalnum() else "-" for c in (j["titulo"] if uwp else nome).lower())
-        item = soltos.setdefault(chave, {"id": chave, "nome": j["titulo"] if uwp else nome, "alvo": "" if uwp else j["exe"], "hwnds": [], "fixo": False})
+        app = j.get("app") if j.get("app") in do_iniciar else ""
+        item = soltos.setdefault(chave, {
+            "id": chave, "nome": do_iniciar.get(app) or (j["titulo"] if uwp else nome), "app": app,
+            "alvo": "shell:AppsFolder\\" + app if app else "" if uwp else j["exe"],
+            "exes": [] if uwp else [os.path.basename(j["exe"]).lower()], "hwnds": [], "fixo": False})
         item["hwnds"].append(j["h"])
     saida += sorted(soltos.values(), key=lambda i: i["id"])
     for i in saida:
@@ -80,6 +134,37 @@ def decide(hwnds, ativa):
     return "minimiza", ativa
 
 
+_CHAVE = PROPERTYKEY()
+_CHAVE.fmtid, _CHAVE.pid = GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 5  # PKEY_AppUserModel_ID
+
+
+@lru_cache(maxsize=256)
+def _app_do_processo(pid, _exe):
+    """Programa da Loja: o Windows sabe o id dele pelo processo."""
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = ctypes.c_void_p
+    p = ctypes.c_void_p(k.OpenProcess(0x1000, False, pid))
+    if not p:
+        return ""
+    n, nome = wintypes.UINT(256), ctypes.create_unicode_buffer(256)
+    ok = k.GetApplicationUserModelId(p, ctypes.byref(n), nome) == 0
+    k.CloseHandle(p)
+    return nome.value if ok else ""
+
+
+def _app(h, pid, exe):
+    """O id do programa no Iniciar, quando a janela diz (Edge, sites instalados, Loja); senão ""."""
+    loja = ctypes.POINTER(IPropertyStore)()
+    try:
+        if ctypes.WinDLL("shell32").SHGetPropertyStoreForWindow(ctypes.c_void_p(h), ctypes.byref(IPropertyStore._iid_), ctypes.byref(loja)) == 0:
+            v = loja.GetValue(_CHAVE)
+            if v.vt == 31 and v.GetValue():
+                return v.GetValue()
+    except OSError:  # a janela fechou no meio
+        pass
+    return _app_do_processo(pid, exe) if "\\WindowsApps\\" in exe else ""
+
+
 def _abertas():
     """As janelas que o Windows poria na barra dele."""
     u, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
@@ -105,7 +190,7 @@ def _abertas():
             exe = psutil.Process(pid.value).exe()
         except psutil.Error:
             return True
-        saida.append({"h": h, "exe": exe, "titulo": titulo.value})
+        saida.append({"h": h, "exe": exe, "titulo": titulo.value, "app": _app(h, pid.value, exe)})
         return True
 
     u.EnumWindows(cada, 0)
@@ -117,13 +202,31 @@ def listar():
     global itens
     todos = monta(fixos(), _abertas(), ctypes.windll.user32.GetForegroundWindow())
     itens = {i["id"]: i for i in todos}  # troca de uma vez: o Win+número lê de outra thread
-    return [{k: i[k] for k in ("id", "nome", "aberto", "ativo", "fixo")} for i in todos]
+    return [{**{k: i[k] for k in ("id", "nome", "aberto", "ativo", "fixo")}, "janelas": len(i["hwnds"]), "fixavel": bool(i["alvo"])} for i in todos]
 
 
 def na_posicao(n):
     """O programa do Win+n: a ordem da barra, sem contar o Iniciar."""
     ids = list(itens)
     return ids[n - 1] if n <= len(ids) else None
+
+
+def nova(chave):
+    """Manda abrir, mesmo que já tenha janela."""
+    item = itens.get(chave)
+    try:
+        if item:
+            os.startfile(item["alvo"])
+            return True
+    except OSError as e:
+        print(f"[barra] não abriu {chave}: {e!r}")
+    return False
+
+
+def fechar(chave):
+    """Pede pra fechar as janelas (WM_CLOSE: o programa ainda pode perguntar se salva)."""
+    for h in itens.get(chave, {}).get("hwnds", []):
+        ctypes.windll.user32.PostMessageW(h, 0x10, 0, 0)
 
 
 def abrir(chave):
@@ -134,12 +237,7 @@ def abrir(chave):
     u = ctypes.windll.user32
     faz, h = decide(item["hwnds"], u.GetForegroundWindow())
     if faz == "abre":
-        try:
-            os.startfile(item["alvo"])
-        except OSError as e:
-            print(f"[barra] não abriu {chave}: {e!r}")
-            return False
-        return True
+        return nova(chave)
     elif faz == "minimiza":
         u.ShowWindow(h, 6)
     else:

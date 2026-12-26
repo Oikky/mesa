@@ -1,9 +1,9 @@
 // Tela de apps (no lugar do Iniciar). O app fundo/ mostra e esconde a janela; aqui é a lista e a busca.
-import { $, h, icon } from "./ui.js";
+import { $, h, icon, botaoJogo, itensJogo, opcoes as menuDe } from "./ui.js";
 
 const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos");
 const jogosEl = $(document, ".jogos"), energia = $(document, ".energia"), opcoes = $(document, ".opcoes");
-let ws = null, dados = { apps: [], fixos: [], jogos: [] }, achados = [], sel = 0, tudo = false, ver = null, desenhado = "";
+let ws = null, dados = { apps: [], fixos: [], jogos: [], barra: [] }, achados = [], sel = 0, tudo = false, ver = null, desenhado = "";
 const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
 const fechar = () => window.menu?.fechar();
 const icone = (a) => {
@@ -18,11 +18,37 @@ $(main, ".busca").insertAdjacentHTML("afterbegin", icon("search"));
 energia.innerHTML = icon("power");
 
 const abrir = (a) => { send({ t: "apps", a: "abrir", id: a.id }); fechar(); };
-/** Clique abre; botão direito fixa ou desafixa. */
+const doJogo = (id) => `steam://rungameid/${id}`;
+let escolhendo = false;  // veio do "Adicionar à barra…": o clique põe e tira da barra em vez de abrir
+function modo(sim) {
+  escolhendo = sim;
+  $(document, ".tudo").classList.toggle("escolhendo", sim);
+}
+$(main, ".escolha button").onclick = () => fechar();
+
+/** Clique abre; botão direito mostra o que dá pra fazer. `a.jogo` = número do jogo na Steam. */
 function liga(el, a) {
-  el.title = `${a.nome}\nBotão direito: ${dados.fixos.includes(a.id) ? "desafixar" : "fixar"}`;
-  el.onclick = () => abrir(a);
-  el.oncontextmenu = (e) => { e.preventDefault(); send({ t: "apps", a: "fixar", id: a.id }); };
+  const naBarra = dados.barra.includes(a.id), jogo = a.jogo || a.id.match(/^steam:\/\/rungameid\/(\d+)$/)?.[1];
+  const manda = (acao, sai) => () => { send({ t: "apps", a: acao, id: a.id }); if (sai) fechar(); };
+  const abre = () => { if (a.jogo) { send({ t: "jogo", id: a.jogo }); fechar(); } else abrir(a); };
+  const fixa = { nome: dados.fixos.includes(a.id) ? "Tirar desta tela" : "Fixar nesta tela", icone: "star", faz: manda("fixar") };
+  el.classList.toggle("nabarra", naBarra);
+  el.title = a.nome;
+  el.onclick = () => (escolhendo ? manda("barra")() : abre());
+  el.oncontextmenu = (e) => {
+    e.preventDefault();
+    const programa = !a.id.includes("://") && !a.id.includes("!");  // da Loja não tem .exe pra mostrar
+    menuDe(e.clientX, e.clientY, jogo ? [...itensJogo(jogo, naBarra, send, fechar), ...(a.jogo ? [] : [null, fixa])] : [
+      { nome: "Abrir", icone: "external-link", faz: abre },
+      ...(programa ? [{ nome: "Abrir como administrador", icone: "lock", faz: manda("admin", true) }] : []),
+      null,
+      { nome: naBarra ? "Tirar da barra" : "Fixar na barra", icone: "pin", faz: manda("barra") },
+      fixa,
+      null,
+      ...(programa ? [{ nome: "Abrir local do arquivo", icone: "folder", faz: manda("local", true) }] : []),
+      { nome: "Desinstalar…", icone: "trash-2", faz: manda("desinstalar", true) },
+    ], { pe: 88 });  // a barra cobre o pé desta tela
+  };
 }
 
 function acha() {
@@ -58,13 +84,9 @@ function desenha() {
     return b;
   }));
   jogosEl.replaceChildren(...dados.jogos.slice(0, 8).map((j, i) => {
-    const b = h("button"), img = h("img"), pe = h("span");
+    const b = botaoJogo(j);
     b.style.setProperty("--i", i);
-    img.alt = "";
-    img.src = `/jogos/${encodeURIComponent(j.capa)}`;
-    pe.append(h("span", "", j.nome), h("small", "", j.horas ? `${j.horas} h` : ""));
-    b.append(pe, img);
-    b.onclick = () => { send({ t: "jogo", id: String(j.id) }); fechar(); };
+    liga(b, { id: doJogo(j.id), nome: j.nome, jogo: String(j.id) });
     return b;
   }));
   acha();
@@ -87,7 +109,8 @@ function hora() {
 setInterval(hora, 5000);
 
 window.menu?.ver((aberto) => {
-  if (aberto) {
+  if (!aberto) modo(false);
+  else {
     zera();
     hora();
     send({ t: "apps", a: "atualizar" });
@@ -101,7 +124,7 @@ campo.oninput = () => { sel = 0; acha(); };
 $(main, ".todos").onclick = () => { tudo = true; sel = 0; acha(); campo.focus(); };
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return campo.value || tudo || !opcoes.hidden ? zera() : fechar();
-  if (e.key === "Enter" && e.target === campo && achados[sel]) return abrir(achados[sel]);
+  if (e.key === "Enter" && e.target === campo && achados[sel]) return ul.children[sel].click();
   if ((e.key === "ArrowDown" || e.key === "ArrowUp") && achados.length) {
     e.preventDefault();
     sel += e.key === "ArrowDown" ? 1 : -1;
@@ -135,7 +158,11 @@ function conecta() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === "apps") { dados = m.d; desenha(); }
-    else if (m.t === "menu") window.menu?.alternar();
+    else if (m.t === "menu") {
+      const ja = document.body.className === "abre";
+      if (m.modo) modo(true);
+      if (!m.modo || !ja) window.menu?.alternar();
+    }
     else if (m.t === "ver") { if (ver && ver !== m.d) location.reload(); ver = m.d; }
   };
   ws.onclose = () => setTimeout(conecta, 2000);

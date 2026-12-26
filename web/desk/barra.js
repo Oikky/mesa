@@ -1,18 +1,18 @@
 // A barra (Dock) da tela principal: programas, hora e, na capa, música e baterias. O app fundo/ põe por cima.
-import { $, h, icon, ring, coverKeeper, coverUrls } from "./ui.js";
+import { $, h, icon, ring, coverKeeper, coverUrls, desliza, opcoes } from "./ui.js";
 
 const WIN = '<svg class="win" viewBox="0 0 24 24"><path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/></svg>';
 const dock = $(document, ".dock"), pop = $(document, ".pop"), nav = $(document, "nav"), mini = $(document, ".mini");
 let ws = null, media = {}, video = null, ver = null, fecha = 0;
 const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
 
-for (const [k, i] of [["busca", "search"], ["rede", "volume-2"]]) $(pop, `[data-k="${k}"]`).innerHTML = icon(i);
+$(pop, '[data-k="rede"]').innerHTML = icon("volume-2");
 $(pop, '[data-m="prev"]').innerHTML = icon("skip-back");
 $(pop, '[data-m="next"]').innerHTML = icon("skip-forward");
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b) return;
+  if (!b || b.closest(".ctx")) return;
   if (b.dataset.k) send({ t: "barra", a: "tecla", k: b.dataset.k });
   else if (b.dataset.id) send({ t: "barra", a: "abrir", id: b.dataset.id });
   else if (b.dataset.m) send({ t: "media", a: b.dataset.m });
@@ -20,9 +20,9 @@ document.addEventListener("click", (e) => {
 });
 
 // o resto da janela é vidro: o clique passa pra quem está embaixo
-let dentro = false;
+let dentro = false, arrasto = null, fechaOpcoes = () => {}, some = 0;
 addEventListener("mousemove", (e) => {
-  const agora = Boolean(e.target.closest?.(".dock, .pop"));
+  const agora = Boolean(arrasto || e.target.closest?.(".dock, .pop, .ctx, .fundos"));
   if (agora !== dentro) window.barra?.mouse((dentro = agora));
 });
 document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = false)));
@@ -31,7 +31,102 @@ document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = fals
 if (window.barra) document.body.classList.add("fora");
 window.barra?.ver((sim) => {
   document.body.classList.toggle("fora", !sim);
-  if (!sim) { dentro = false; abre(false); }
+  if (!sim) { dentro = false; abre(false); abreFundos(false); fechaOpcoes(); }
+});
+
+// botão direito: o que dá pra fazer com o programa; no resto da barra, só adicionar
+dock.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  abre(false);
+  const b = e.target.closest("[data-id]"), a = b && lista.find((x) => x.id === b.dataset.id);
+  const manda = (acao) => () => send({ t: "barra", a: acao, id: a.id });
+  const r = (b || dock).getBoundingClientRect();
+  fechaOpcoes = opcoes(b ? r.x + r.width / 2 : e.clientX, dock.getBoundingClientRect().y - 8, [
+    ...(a ? [
+      a.aberto && !a.fixavel ? null : { nome: a.aberto ? "Abrir outra janela" : "Abrir", icone: a.aberto ? "plus" : "external-link", faz: manda(a.aberto ? "nova" : "abrir") },
+      a.fixavel || a.fixo ? { nome: a.fixo ? "Tirar da barra" : "Fixar na barra", icone: "pin", faz: manda("alternar") } : null,
+      a.aberto ? { nome: a.janelas > 1 ? `Fechar as ${a.janelas} janelas` : "Fechar janela", icone: "x", faz: manda("fechar") } : null,
+    ].filter(Boolean).concat(null) : []),
+    { nome: "Adicionar à barra…", icone: "layout-grid", faz: () => send({ t: "barra", a: "escolher" }) },
+  ], { acima: true });
+  const m = $(document, ".ctx");
+  m.addEventListener("mouseenter", () => clearTimeout(some));
+  m.addEventListener("mouseleave", () => { some = setTimeout(fechaOpcoes, 600); });
+});
+
+// apps em segundo plano (a bandeja do Windows): o clique e o botão direito vão pro próprio programa
+const fundos = $(document, ".fundos"), seta = $(dock, ".seta");
+seta.innerHTML = icon("chevron-down");
+let fechaFundos = 0, preso = false;  // preso: o menu do programa está aberto, a barra espera
+function abreFundos(sim) {
+  clearTimeout(fechaFundos);
+  fundos.hidden = !sim;
+  preso = false;
+  seta.setAttribute("aria-expanded", String(sim));
+  if (!sim) return;
+  abre(false);
+  const r = seta.getBoundingClientRect();
+  fundos.style.left = `${Math.min(innerWidth - fundos.offsetWidth - 8, r.x + r.width / 2 - fundos.offsetWidth / 2)}px`;
+}
+seta.addEventListener("click", () => abreFundos(fundos.hidden));
+for (const el of [seta, fundos]) {
+  el.addEventListener("mouseenter", () => { clearTimeout(fechaFundos); preso = false; });
+  el.addEventListener("mouseleave", () => { if (!preso) fechaFundos = setTimeout(() => abreFundos(false), 600); });
+}
+for (const [ev, b] of [["click", "esq"], ["dblclick", "duplo"], ["contextmenu", "dir"]]) {
+  fundos.addEventListener(ev, (e) => {
+    e.preventDefault();
+    const id = e.target.closest("[data-b]")?.dataset.b;
+    if (!id) return;
+    if (b === "dir") { preso = true; window.barra?.segurar(); }
+    send({ t: "barra", a: "bandeja", b, id });
+  });
+}
+
+// arrastar um fixo muda o lugar dele (e o número do Win+1 a 9)
+nav.addEventListener("mousedown", (e) => {
+  const b = e.target.closest("[data-id]");
+  if (e.button !== 0 || !b || !fixo(b)) return;
+  let x0 = e.clientX, x = x0, mexeu = false, quadro = 0;
+  const passo = b.offsetWidth + 4;
+  const desenha = () => {
+    quadro = 0;
+    // passa do meio do vizinho com folga: bem na linha, a mão tremendo faria trocar e destrocar
+    for (;;) {
+      const lado = x - x0 > passo * .6 ? 1 : x - x0 < -passo * .6 ? -1 : 0;
+      const viz = lado > 0 ? b.nextElementSibling : lado < 0 ? b.previousElementSibling : null;
+      if (!viz || !fixo(viz)) break;
+      x0 += lado * passo;
+      desliza([viz], () => { if (lado > 0) viz.after(b); else viz.before(b); });
+    }
+    b.style.translate = `${x - x0}px`;
+  };
+  const move = (ev) => {
+    x = ev.clientX;
+    if (!mexeu && Math.abs(x - x0) < 8) return;
+    if (!mexeu) {
+      mexeu = true;
+      arrasto = b;
+      b.classList.add("arrasta");
+      nav.classList.add("movendo");
+    }
+    quadro ||= requestAnimationFrame(desenha);  // o mouse avisa mais vezes do que a tela desenha
+  };
+  const solta = () => {
+    removeEventListener("mousemove", move);
+    removeEventListener("mouseup", solta);
+    arrasto = null;
+    if (quadro) { cancelAnimationFrame(quadro); desenha(); }
+    nav.classList.remove("movendo");
+    desliza([b], () => { b.classList.remove("arrasta"); b.style.translate = ""; });
+    if (!mexeu) return;
+    const come = (c) => c.stopPropagation();  // o clique que vem com o soltar não vale
+    addEventListener("click", come, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", come, { capture: true }), 0);
+    send({ t: "barra", a: "ordem", ids: [...nav.children].filter(fixo).map((x) => x.dataset.id) });
+  };
+  addEventListener("mousemove", move);
+  addEventListener("mouseup", solta);
 });
 
 function abre(sim) {
@@ -83,6 +178,7 @@ function cria(a) {
   b.dataset.id = a.id;
   b.title = a.nome;
   img.alt = a.nome;
+  img.draggable = false;
   img.src = `/barra-icon/${encodeURIComponent(a.id)}`;
   img.onerror = () => img.replaceWith(h("b", "", a.nome.slice(0, 2)));
   b.append(img);
@@ -91,6 +187,8 @@ function cria(a) {
 
 /** Mandou abrir: o ícone pula até a janela aparecer (ou desiste em 12 s). */
 const abrindo = new Map();
+let lista = [];
+const fixo = (b) => lista.some((a) => a.id === b.dataset.id && a.fixo);
 function pula(id, sim) {
   clearTimeout(abrindo.get(id));
   if (sim) abrindo.set(id, setTimeout(() => pula(id, false), 12000)); else abrindo.delete(id);
@@ -102,6 +200,8 @@ function pula(id, sim) {
 const on = {
   abrindo(d) { pula(d.id, true); if (d.tecla) window.barra?.chamar(); },
   barra(d) {
+    if (arrasto) return;  // no meio do arrastar: ao soltar vem a lista nova
+    lista = d;
     // reaproveita os botões: trocar tudo no meio de um clique perderia o clique (e cortaria o pulo)
     const tem = new Map([...nav.children].map((b) => [b.dataset.id, b]));
     const nova = d.map((a) => {
@@ -112,7 +212,20 @@ const on = {
       b.classList.toggle("ativo", a.ativo);
       return b;
     });
-    if (nova.some((b, i) => nav.children[i + 1] !== b) || nav.children.length !== nova.length + 1) nav.replaceChildren(inicio, ...nova);
+    if (nova.some((b, i) => nav.children[i + 1] !== b) || nav.children.length !== nova.length + 1) desliza([...nav.children], () => nav.replaceChildren(inicio, ...nova));
+  },
+  bandeja(d) {
+    seta.hidden = !d.length;
+    if (!d.length) abreFundos(false);
+    const tem = new Map([...fundos.children].map((b) => [b.dataset.b, b]));
+    fundos.replaceChildren(...d.map((i) => {
+      let b = tem.get(i.id);
+      if (!b) { b = h("button"); b.dataset.b = i.id; b.append(h("img")); }
+      const img = b.firstChild, src = `/bandeja-icon/${i.id}?v=${i.v}`;
+      if (img.getAttribute("src") !== src) img.src = src;
+      img.alt = b.title = i.nome;
+      return b;
+    }));
   },
   media(d) { media = d || {}; musica(); },
   video(d) { video = d; musica(); },

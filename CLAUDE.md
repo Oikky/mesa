@@ -97,8 +97,8 @@ desenho comum ou janela "layered" ficam pretos dentro da área de trabalho.
 `Tela no PC.ps1` instala (npm + `node node_modules\electron\install.js`, o npm novo não roda o script do
 Electron), cria o `fundo.on`, fecha o wallpaper do WE e liga; `-Remover` desliga e volta pras fitas no WE.
 Parar o app: só o `electron.exe` com `Mesa Tablet\fundo` na linha de comando (o da Noru também é electron.exe).
-Segurar (ou botão direito): no fundo vazio abre "Adicionar aqui" (qualquer widget ou app em qualquer tela,
-um de cada por tela, `editar.js`); num widget mostra "Remover". Tela vazia de propósito fica vazia.
+Segurar (ou botão direito) abre um menu: num widget ou app, abrir/remover; no fundo vazio, opções do Windows e a galeria "Adicionar nesta tela", com cada widget de verdade em miniatura (qualquer widget ou app em qualquer tela,
+um de cada por tela, `editar.js`). Tela vazia de propósito fica vazia.
 Página em `web/desk/` (módulos JS; `main.js`
 grade/WebSocket, `meio.js`, `som.js`, `note.js`, `fundo.js` com as medidas de `C:\Fundo`), servida só pro
 próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. Posições em `config/desk.json`
@@ -124,13 +124,17 @@ a cada 2 s e recebe de volta os botões apertados no PC. Mesma regra do widget: 
 janelas, no lugar da barra do Windows (esconde a nativa; fica escondida e a tela toda livre, sobe com o Iniciar/tecla
 Windows ou com o mouse no meio da borda de baixo; some em tela cheia). Liga
 com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Windows. Programas fixos em `FIXOS`
-(ou `config/barra.json`). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
+(ou `config/barra.json`, que nasce quando eu fixo/tiro/arrasto algo: botão direito na barra ou na tela de apps;
+jogo da Steam também). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
 aparecer. Armadilha: janela `focusable: false` do Electron come o apertar do mouse (nenhum clique chega): `barra.cjs`
-devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem os ícones perto do relógio nem prévia de janelas.
+devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem prévia de janelas.
+**Bandeja** (seta ao lado da capa, `server/bandeja.py`): com a barra do Windows escondida o Windows 11 não entrega os ícones
+dos apps em segundo plano. A Mesa cria uma janela `Shell_TrayWnd` na frente da do Explorer, anota os avisos dos programas
+e repassa tudo. Por isso `FindWindow("Shell_TrayWnd")` acha a NOSSA: a do Windows é a que tem `TrayNotifyWnd` dentro.
 
 **Tela de apps** (`fundo/menu.cjs` + `web/desk/menu.*` + `server/menu.py`), no lugar do Iniciar, ligada junto com a barra:
 a tecla Windows sozinha (`server/tecla.py`, gancho de teclado) e o Iniciar da barra abrem; Win+E etc. seguem do Windows.
-Só troca se a tela está conectada (senão abre o Iniciar normal). Fixados em `config/apps.json` (botão direito fixa);
+Só troca se a tela está conectada (senão abre o Iniciar normal). Fixados em `config/apps.json`; botão direito num app ou jogo = menu de opções (`opcoes()` em `ui.js`);
 jogos = 3 mais jogados + últimos jogados na Steam + os de fora dela (`jogos.recentes()`; nomes pela loja,
 guardados em `config/jogos/nomes.json`); reiniciar/desligar só segurando.
 

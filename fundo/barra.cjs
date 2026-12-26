@@ -19,11 +19,13 @@ const u = koffi.load("user32.dll");
 const R = koffi.struct("BarRect", { l: "int", t: "int", r: "int", b: "int" });
 const APPBAR = koffi.struct("APPBARDATA", { cbSize: "uint32", hWnd: "intptr_t", uCallbackMessage: "uint32", uEdge: "uint32", rc: R, lParam: "intptr_t" });
 const SHAppBarMessage = koffi.load("shell32.dll").func("uintptr_t SHAppBarMessage(uint32, _Inout_ APPBARDATA *)");
-const FindWindowW = u.func("intptr_t FindWindowW(str16, str16)");
+const FindWindowExW = u.func("intptr_t FindWindowExW(intptr_t, intptr_t, str16, str16)");
 const ShowWindow = u.func("bool ShowWindow(intptr_t, int)");
 const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()");
 const GetWindowRect = u.func("bool GetWindowRect(intptr_t, _Out_ BarRect *)");
 const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)");
+const GetAsyncKeyState = u.func("int16 GetAsyncKeyState(int)");
+const IsWindowVisible = u.func("bool IsWindowVisible(intptr_t)");
 const IsZoomed = u.func("bool IsZoomed(intptr_t)");
 const GetWindowThreadProcessId = u.func("uint32 GetWindowThreadProcessId(intptr_t, _Out_ uint32 *)");
 const k32 = koffi.load("kernel32.dll");
@@ -36,17 +38,28 @@ const appbar = (msg, extra = {}) => {
   const d = { cbSize: koffi.sizeof(APPBAR), hWnd: 0, uCallbackMessage: 0, uEdge: 3, rc: { l: 0, t: 0, r: 0, b: 0 }, lParam: 0, ...extra };
   return SHAppBarMessage(msg, d);
 };
-const tray = () => FindWindowW("Shell_TrayWnd", null);
+/** A barra do Windows de verdade: a Mesa tem uma janela com o mesmo nome (server/bandeja.py), sem nada dentro. */
+function tray() {
+  let h = 0;
+  while ((h = Number(FindWindowExW(0, h, "Shell_TrayWnd", null)))) if (Number(FindWindowExW(h, 0, "TrayNotifyWnd", null))) return h;
+  return 0;
+}
 let win = null, hwnd = 0;
 let dentro = false, aberta = false, ate = 0;  // mouse em cima; barra à mostra; até quando fica
 
+let escondeu = false;
 function esconderDoWindows() {
+  const dele = tray();
+  // só quando ela reaparece: este pedido segura o mouse uns 70 ms, e de segundo em segundo travava o arrastar
+  if (escondeu && !IsWindowVisible(dele)) return;
+  escondeu = true;
   if (!fs.existsSync(ANTES)) fs.writeFileSync(ANTES, JSON.stringify({ estado: Number(appbar(4)) }));
   appbar(10, { lParam: 1 });  // ocultar automaticamente: devolve o espaço dela
-  ShowWindow(tray(), 0);      // e some de vez, pra não subir por baixo da nossa
+  ShowWindow(dele, 0);        // e some de vez, pra não subir por baixo da nossa
 }
 
 function devolver() {
+  escondeu = false;
   if (!fs.existsSync(ANTES)) return;
   appbar(10, { lParam: JSON.parse(fs.readFileSync(ANTES, "utf8")).estado });
   ShowWindow(tray(), 5);
@@ -75,9 +88,10 @@ function abrir() {
   // janela que não ativa: o Electron come o apertar do mouse (só o soltar chega na página) e nenhum clique
   // funciona. Devolve o apertar pra página
   win.hookWindowMessage(0x0021, (_w, l) => {  // WM_MOUSEACTIVATE
-    if (l.readUInt16LE(2) !== 0x0201) return;  // só o botão esquerdo
+    const button = { 0x0201: "left", 0x0204: "right" }[l.readUInt16LE(2)];
+    if (!button) return;
     const m = screen.getCursorScreenPoint(), r = win.getBounds();
-    win.webContents.sendInputEvent({ type: "mouseDown", x: m.x - r.x, y: m.y - r.y, button: "left", clickCount: 1 });
+    win.webContents.sendInputEvent({ type: "mouseDown", x: m.x - r.x, y: m.y - r.y, button, clickCount: 1 });
   });
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
   win.loadURL(URL);
@@ -130,6 +144,14 @@ function mostrar(sim) {
   win.webContents.send("barra-ver", sim);
 }
 
+/** O menu de um programa da bandeja está aberto: a barra espera um clique em qualquer lugar (ou o Esc). */
+let segura = 0;
+const apertou = () => [1, 2, 0x1B].map((k) => GetAsyncKeyState(k) !== 0).some(Boolean);  // lê todas: zera o "apertou desde a última vez"
+function segurando() {
+  if (segura && (apertou() || Date.now() > segura)) segura = 0;
+  return segura > 0;
+}
+
 /** O mouse e o Iniciar chamam a barra; sem os dois ela desce. */
 function olhar() {
   if (!win || win.isDestroyed()) return;
@@ -137,7 +159,7 @@ function olhar() {
   const x = Math.abs(m.x - (b.x + b.width / 2)), y = b.y + b.height - m.y;
   const menu = apps.aberto() || palco.aberto() || noIniciar(), cheia = !menu && telaCheia();
   const noMeio = x <= ZONA / 2 && y > 0 && y <= FAIXA;
-  const chama = menu || (!cheia && noMeio && (y <= 2 || aberta)) || (aberta && dentro);
+  const chama = menu || (!cheia && noMeio && (y <= 2 || aberta)) || (aberta && dentro) || segurando();
   if (chama) ate = Date.now() + ESPERA;
   if (menu) ShowWindow(tray(), 0);
   mostrar(!cheia && Date.now() < ate);
@@ -159,6 +181,7 @@ function tick() {
 module.exports = function barra() {
   ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
   ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
+  ipcMain.on("barra-segurar", () => { apertou(); segura = Date.now() + 60000; });
   tick();
   setInterval(tick, 1000);
   setInterval(olhar, 80);

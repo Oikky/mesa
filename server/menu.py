@@ -39,6 +39,37 @@ def abrir(ident):
         os.startfile("shell:AppsFolder\\" + ident)
 
 
+def alvo(ident):
+    """(programa, argumentos) de um item do Iniciar; ("", "") se é da Loja, um site ou não achou."""
+    if not conhecido(ident) or "!" in ident or "://" in ident:
+        return "", ""
+    cmd = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $i=(New-Object -Com Shell.Application).NameSpace('shell:AppsFolder').ParseName($env:MESA_APP); "
+           "ConvertTo-Json -Compress @(\"$($i.ExtendedProperty('System.Link.TargetParsingPath'))\", \"$($i.ExtendedProperty('System.Link.Arguments'))\")")
+    try:
+        saida = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, timeout=15,
+                               env={**os.environ, "MESA_APP": ident}, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        exe, args = json.loads(saida.decode("utf-8-sig"))
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"[menu] {ident}: {e!r}")
+        return "", ""
+    return (exe, args) if os.path.isfile(exe) and exe.lower().endswith(".exe") else ("", "")
+
+
+def opcao(acao, ident):
+    """As opções do botão direito num app."""
+    if not conhecido(ident):
+        return
+    if acao == "desinstalar":  # a lista do Windows: lá ele escolhe e confirma
+        return os.startfile("ms-settings:appsfeatures")
+    exe, args = alvo(ident)
+    if not exe:
+        print(f"[menu] {ident}: sem .exe pra {acao}")
+    elif acao == "admin":
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, args, os.path.dirname(exe), 1)
+    elif acao == "local":
+        subprocess.Popen(f'explorer /select,"{exe}"')
+
+
 def fixos():
     try:
         return [str(i) for i in json.loads(CONFIG.read_text(encoding="utf-8"))["fixos"]]

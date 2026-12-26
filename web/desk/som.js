@@ -24,7 +24,7 @@ export function mixerList(mix, tabs, cfg) {
 }
 
 /** Arrastar pra rolar (não há roda do mouse no wallpaper); fader fica de fora. */
-function dragScroll(el) {
+export function dragScroll(el) {
   el.addEventListener("mousedown", (e) => {
     // sem nada escondido, arrastar ali move o widget
     if (e.target.closest(".fader") || (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)) return;

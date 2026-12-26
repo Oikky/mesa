@@ -1,0 +1,9 @@
+/* menu de opções (botão direito) da barra e da tela de apps: opcoes() em ui.js */
+.ctx { position: fixed; z-index: 20; min-width: 200px; padding: 6px; border-radius: 16px; background: #15161bfa; border: 1px solid #ffffff1f; color: #fff;
+  box-shadow: 0 10px 34px #000a; font: 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; animation: ctx .14s cubic-bezier(.23, 1, .32, 1); }
+.ctx button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.ctx button:hover, .ctx button:focus-visible { background: #ffffff1c; outline: 0; }
+.ctx .ic { font-size: 15px; opacity: .7; }
+.ctx hr { height: 1px; margin: 5px 8px; border: 0; background: #ffffff1a; }
+@keyframes ctx { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .ctx { animation: none; } }
