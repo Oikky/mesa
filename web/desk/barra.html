@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Barra da Mesa</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="barra.css">
+<div class="pop" hidden>
+  <div class="capa"></div><div class="nomes"><b></b><span></span></div>
+  <div class="ctrl"><button data-m="prev" aria-label="Anterior"></button><button data-m="toggle" aria-label="Tocar ou pausar"></button><button data-m="next" aria-label="Próxima"></button></div>
+  <div class="linha"><div class="aneis"></div><span class="clima"></span><button data-k="busca" title="Buscar"></button><button data-k="rede" title="Wi-Fi e volume"></button></div>
+</div>
+<div class="dock">
+  <button class="hora" data-k="avisos" title="Calendário e notificações"><b></b><span></span></button>
+  <hr>
+  <nav></nav>
+  <hr>
+  <button class="mini" title="Música e baterias" aria-expanded="false"><div class="capa"></div></button>
+</div>
+<script type="module" src="barra.js"></script>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Apps da Mesa</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="menu.css">
+<body class="fecha">
+<div class="tudo">
+  <header>
+    <div class="hora"><b></b><span></span></div>
+    <div class="quem"><i></i><span></span><button class="energia" aria-label="Energia" aria-expanded="false"></button>
+      <div class="opcoes" hidden><button data-p="lock">Bloquear</button><button data-p="restart" data-segura>Segure para reiniciar</button><button data-p="shutdown" data-segura>Segure para desligar</button></div>
+    </div>
+  </header>
+  <main>
+    <label class="busca"><input placeholder="Digite o nome do app" spellcheck="false" autocomplete="off"></label>
+    <ul></ul>
+    <section class="soltos"></section>
+    <button class="todos">Todos os apps <small></small></button>
+  </main>
+  <section class="jogos"></section>
+</div>
+<script type="module" src="menu.js"></script>
+</html>

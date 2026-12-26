@@ -1,6 +1,7 @@
 """Ícone grande (256 px) de um app, o mesmo que o menu Iniciar mostra: pros atalhos das telas do PC."""
 import ctypes
 import io
+from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from functools import lru_cache
 
@@ -11,6 +12,8 @@ from PIL import Image
 # alvos que são só um protocolo: o ícone vem do app instalado
 ALIASES = {"spotify:": r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
            "discord:": r"shell:AppsFolder\com.squirrel.Discord.Discord"}
+# atalho de jogo da Steam (.url) só entrega o ícone numa thread COM "apartment"; nas outras vem uma folha em branco
+_STA = ThreadPoolExecutor(1, initializer=lambda: comtypes.CoInitializeEx(comtypes.COINIT_APARTMENTTHREADED))
 
 
 class IShellItemImageFactory(IUnknown):
@@ -26,16 +29,26 @@ class BITMAPINFOHEADER(ctypes.Structure):
                 ("used", wintypes.DWORD), ("important", wintypes.DWORD)]
 
 
-@lru_cache(maxsize=64)
+def aparar(img):
+    """App sem ícone grande: o Windows devolve o pequeno no meio de uma moldura. Fica só o desenho."""
+    box = img.getchannel("A").crop((8, 8, 248, 248)).getbbox()
+    lado = box and max(box[2] - box[0], box[3] - box[1])
+    if not box or lado > 96:
+        return img
+    x, y = 8 + (box[0] + box[2] - lado) // 2, 8 + (box[1] + box[3] - lado) // 2
+    return img.crop((x, y, x + lado, y + lado))
+
+
+@lru_cache(maxsize=512)
 def png(target):
     """PNG com o ícone do caminho/atalho/`shell:AppsFolder\\...`; None se não for um app."""
     name = ALIASES.get(target, target)
     if not (name.startswith("shell:") or name[1:3] == ":\\"):
         return None
-    try:
-        comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
-    except OSError:
-        pass  # a thread já tem COM (noutro modo): serve igual
+    return _STA.submit(_extrair, name).result()
+
+
+def _extrair(name):
     factory = ctypes.POINTER(IShellItemImageFactory)()
     create = ctypes.WinDLL("shell32").SHCreateItemFromParsingName
     create.restype = ctypes.c_long
@@ -58,5 +71,5 @@ def png(target):
         return None
     out = io.BytesIO()
     img = Image.frombuffer("RGBA", (256, 256), pixels.raw, "raw", "BGRa", 0, 1)  # alfa pré-multiplicado
-    img.save(out, "PNG")
+    aparar(img).save(out, "PNG")
     return out.getvalue()

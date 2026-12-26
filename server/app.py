@@ -40,6 +40,9 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 from audio import Mixer  # noqa: E402
 import battery  # noqa: E402
+import janelas  # noqa: E402
+import menu  # noqa: E402
+import tecla  # noqa: E402
 import appicon  # noqa: E402
 import desk  # noqa: E402
 import jogos  # noqa: E402
@@ -66,6 +69,9 @@ from video import Video  # noqa: E402
 WEB = ROOT / "web"
 
 clients: set[WebSocket] = set()
+barra_clients: set[WebSocket] = set()  # a barra (web/desk/barra.html), pra lista de janelas
+menu_clients: set[WebSocket] = set()  # a tela de apps (web/desk/menu.html)
+palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
@@ -237,7 +243,14 @@ async def lifespan(_):
              asyncio.create_task(watch_spotify()),
              asyncio.create_task(watch_battery()),
              asyncio.create_task(watch_pc()), asyncio.create_task(watch_weather()),
-             asyncio.create_task(watch_fundo())]
+             asyncio.create_task(watch_fundo()),
+             asyncio.create_task(watch_barra())]
+    loop_menu = asyncio.get_running_loop()
+    # só troca o Iniciar pela nossa tela se ela está mesmo ligada: senão a tecla Windows fica como é
+    tecla.ligar(lambda: bool(menu_clients),
+                lambda: asyncio.run_coroutine_threadsafe(manda_menu({"t": "menu"}), loop_menu),
+                lambda: bool(palco_clients),
+                lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu))
     yield
     for t in tasks:
         t.cancel()
@@ -269,6 +282,44 @@ def battery_state():
     st = mixer.state() or {}
     return {"laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []]),
             "tablet": tablet.aneis(time.monotonic())}
+
+
+async def watch_barra():
+    """Programas abertos pra barra: só manda quando muda (ou quando uma barra chega)."""
+    ultimo, quem = None, set()
+    while True:
+        if barra_clients:
+            d = await asyncio.to_thread(janelas.listar)
+            texto = json.dumps({"t": "barra", "d": d})
+            for ws in list(barra_clients):
+                if texto != ultimo or ws not in quem:
+                    try:
+                        await ws.send_text(texto)
+                    except Exception:
+                        barra_clients.discard(ws)
+            ultimo, quem = texto, set(barra_clients)
+        await asyncio.sleep(0.5)
+
+
+async def manda_menu(msg):
+    for ws in list(menu_clients):
+        try:
+            await ws.send_text(json.dumps(msg))
+        except Exception:
+            menu_clients.discard(ws)
+
+
+async def manda_palco(volta):
+    msg = json.dumps({"t": "tab", "volta": volta, "d": await asyncio.to_thread(janelas.palco)})
+    for ws in list(palco_clients):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            palco_clients.discard(ws)
+
+
+def dados_menu():
+    return {"t": "apps", "d": {"usuario": menu.usuario(), "apps": menu.apps, "fixos": menu.fixos(), "jogos": jogos.recentes()}}
 
 
 async def watch_battery():
@@ -579,6 +630,32 @@ async def serve_client(ws: WebSocket):
                 noru.rect(msg)
             elif t == "noru-cores" and ws in desk_clients:
                 noru.cores(msg.get("cores"))
+            elif t == "apps" and ws in desk_clients:
+                a, ident = msg.get("a"), str(msg.get("id"))
+                if a == "abrir":
+                    await asyncio.to_thread(menu.abrir, ident)
+                    continue
+                if a == "fixar" and menu.conhecido(ident):
+                    menu.fixar(ident)
+                elif a == "entrei":
+                    menu_clients.add(ws)
+                    if not menu.apps:
+                        await asyncio.to_thread(menu.ler)
+                elif a == "atualizar":  # abriu a tela: pode ter programa novo
+                    await asyncio.to_thread(menu.ler)
+                await ws.send_text(json.dumps(dados_menu()))
+            elif t == "palco" and ws in desk_clients:
+                palco_clients.add(ws)
+            elif t == "barra" and ws in desk_clients:
+                a = msg.get("a")
+                if a == "entrei":
+                    barra_clients.add(ws)
+                elif a == "abrir":
+                    await asyncio.to_thread(janelas.abrir, str(msg.get("id")))
+                elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
+                    await manda_menu({"t": "menu"})
+                elif a == "tecla":
+                    janelas.tecla(str(msg.get("k")))
             elif t == "jogo" and ws in desk_clients:
                 await asyncio.to_thread(jogos.abrir, msg.get("id"))
             elif t == "tarefa" and ws in desk_clients:
@@ -1038,6 +1115,9 @@ async def desk_ws(ws: WebSocket):
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
+        barra_clients.discard(ws)
+        menu_clients.discard(ws)
+        palco_clients.discard(ws)
         teclado.sair(ws)
 
 
@@ -1090,6 +1170,30 @@ async def jogo_capa(req: Request, name: str):
     if not from_this_pc(req) or not f.is_file():
         return Response(status_code=404)
     return FileResponse(f)
+
+
+@setup.get("/menu-icon")
+def menu_icon(req: Request, id: str):
+    data = from_this_pc(req) and menu.conhecido(id) and appicon.png("shell:AppsFolder\\" + id)
+    if not data:
+        return Response(status_code=404)
+    return Response(data, media_type="image/png")
+
+
+@setup.get("/palco-icon/{janela}")
+def palco_icon(req: Request, janela: int):
+    exe, nome = (from_this_pc(req) and janelas.exes.get(janela)) or (None, "")
+    if exe and "\\WindowsApps\\" in exe:  # app da Loja: o .exe não tem o ícone, o atalho tem
+        exe = next(("shell:AppsFolder\\" + a["id"] for a in menu.apps if a["nome"] == nome), exe)
+    data = appicon.png(exe) if exe else None
+    return Response(data, media_type="image/png") if data else Response(status_code=404)
+
+
+@setup.get("/barra-icon/{chave}")
+def barra_icon(req: Request, chave: str):
+    item = janelas.itens.get(chave)
+    data = from_this_pc(req) and item and appicon.png(item["alvo"])
+    return Response(data, media_type="image/png") if data else Response(status_code=404)
 
 
 @setup.get("/appicon/{pad_id}")

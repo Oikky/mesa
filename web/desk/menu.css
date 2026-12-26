@@ -1,0 +1,61 @@
+/* Tela de apps: tela cheia da principal, no lugar do Iniciar. O pé fica livre pra barra. */
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body { color: #fff; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; --t: .3s; --e: cubic-bezier(.16, 1, .3, 1); }
+body.fecha { --t: .16s; --e: cubic-bezier(.4, 0, 1, 1); }
+[hidden] { display: none !important; }
+button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tudo { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 2vh; padding: 4vh 56px 8px;
+  background: radial-gradient(90% 80% at 22% 100%, #7a2f1cf2 0, transparent 60%), radial-gradient(70% 60% at 85% 0, #2c1a16 0, transparent 70%), #0b0a0bf7;
+  transition: opacity var(--t) var(--e); }
+header { display: flex; justify-content: space-between; align-items: flex-start; }
+.hora b { display: block; font: 200 56px/1 "Segoe UI Variable Display", "Segoe UI"; font-variant-numeric: tabular-nums; }
+.hora span { color: #ffffff8c; }
+.quem { position: relative; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.quem i { width: 32px; height: 32px; border-radius: 16px; background: #e0714a; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; }
+.energia { width: 38px; height: 38px; border-radius: 19px; font-size: 20px; margin-left: 6px; }
+.energia:hover, .opcoes button:hover, .todos:hover { background: #ffffff1c; }
+.opcoes { position: absolute; z-index: 3; right: 0; top: 46px; display: grid; padding: 6px; width: 220px; border-radius: 16px; background: #15161bfa; border: 1px solid #ffffff1f; }
+.opcoes button { text-align: left; padding: 10px 12px; border-radius: 10px; }
+.opcoes [data-segura] { background: linear-gradient(#e0714a80, #e0714a80) no-repeat left / 0 100%; }
+.opcoes [data-segura].segurando { background-size: 100% 100%; transition: background-size .8s linear; }
+main { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+.busca { display: flex; align-items: center; gap: 12px; height: 58px; flex: none; border-radius: 29px; padding: 0 20px; background: #ffffff12; border: 1px solid #ffffff1f; color: #ffffffa0; font-size: 20px; }
+.busca input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: inherit; font-size: 19px; }
+.busca:focus-within { border-color: #e0714a; }
+.soltos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px 6px; align-content: start; overflow: auto; min-height: 0; scrollbar-width: none; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border-radius: 14px; min-width: 0; }
+.app:hover { background: #ffffff14; }
+.app img { width: 54px; height: 54px; }
+.app span { font-size: 13px; line-height: 1.25; text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.todos { align-self: center; flex: none; padding: 8px 18px; border-radius: 18px; background: #ffffff12; font-size: 13px; }
+.todos small { color: #ffffff73; margin-left: 6px; }
+ul { display: none; list-style: none; padding: 0; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff2a transparent; }
+.achando ul { display: block; }
+.achando .soltos, .achando .todos { display: none; }
+li { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 14px; cursor: pointer; }
+li img { width: 28px; height: 28px; }
+li span { flex: 1; }
+li.sel { background: #e0714a33; }
+kbd { font: 11px "Segoe UI"; color: #ffffffa0; }
+.jogos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px; }
+/* capa inteira (2:3), com nome e horas em cima; a barra passa por cima do pé delas */
+.jogos button { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; text-align: left; }
+.jogos img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 14px; }
+.jogos button:hover img { filter: brightness(1.2); }
+.jogos span { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.jogos small { color: #ffffff73; }
+
+/* abrir e fechar: o fundo acende, a busca cresce do centro, ícones em cascata e jogos subindo */
+header, .busca, .soltos .app, .todos, .jogos button { transition: opacity var(--t) var(--e) var(--d, 0s), transform var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s); }
+.fecha .tudo { opacity: 0; }
+.fecha header { opacity: 0; translate: 0 -20px; }
+.fecha .busca { opacity: 0; transform: scale(.7); }
+.fecha .soltos .app, .fecha .todos { opacity: 0; translate: 0 14px; transform: scale(.9); }
+.fecha .jogos button { opacity: 0; translate: 0 70px; }
+.abre .soltos .app { --d: calc(var(--i) * 14ms + 50ms); }
+.abre .jogos button { --d: calc(var(--i) * 24ms + 90ms); }
+.abre .todos { --d: 220ms; }
+@media (prefers-reduced-motion: reduce) { header, .busca, .soltos .app, .todos, .jogos button { transition-property: opacity; transition-delay: 0s; translate: 0 0 !important; transform: none !important; } }

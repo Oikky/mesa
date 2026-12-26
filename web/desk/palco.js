@@ -1,0 +1,97 @@
+// Palco (Win+Tab). O app fundo/ mostra a janela e desenha a miniatura ao vivo; aqui é a lista e o teclado.
+import { $, h } from "./ui.js";
+
+const nav = $(document, "nav"), carta = $(document, ".carta"), area = $(carta, ".area"), vazio = $(document, "p");
+let ws = null, janelas = [], sel = 0, aberto = false, ver = null, espera = 0;
+const icone = (j) => `/palco-icon/${j.h}`;
+
+/** Pede a miniatura da escolhida, depois que o cartão parou no lugar. */
+function espia(ms) {
+  clearTimeout(espera);
+  window.palco?.miniatura(0);
+  espera = setTimeout(() => {
+    const j = janelas[sel], r = area.getBoundingClientRect(), e = devicePixelRatio;
+    if (aberto && j) window.palco?.miniatura(j.h, { x: r.x * e, y: r.y * e, w: r.width * e, h: r.height * e });
+  }, ms);
+}
+
+function escolhe(i, ms = 60) {
+  if (!janelas.length) return;
+  sel = (i + janelas.length) % janelas.length;
+  [...nav.children].forEach((b, n) => { b.classList.toggle("sel", n === sel); b.setAttribute("aria-selected", String(n === sel)); });
+  nav.children[sel].scrollIntoView({ block: "nearest" });
+  const j = janelas[sel];
+  $(carta, "header img").src = $(area, "img").src = icone(j);
+  $(carta, "header span").textContent = j.titulo;
+  espia(ms);
+}
+
+function desenha() {
+  carta.hidden = !janelas.length;
+  vazio.hidden = Boolean(janelas.length);
+  nav.replaceChildren(...janelas.map((j, i) => {
+    const b = h("button"), img = h("img"), texto = h("span");
+    b.style.setProperty("--i", i);
+    b.setAttribute("role", "option");
+    img.alt = "";
+    img.src = icone(j);
+    texto.append(h("b", "", j.nome), h("small", "", j.titulo));
+    b.append(img, texto);
+    b.onmousemove = () => { if (sel !== i) escolhe(i); };
+    b.onclick = () => window.palco?.ir(j.h);
+    return b;
+  }));
+}
+
+const ir = () => { if (janelas[sel]) window.palco?.ir(janelas[sel].h); };
+function encerrar() {
+  const j = janelas[sel];
+  if (!j) return;
+  window.palco?.encerrar(j.h);
+  janelas.splice(sel, 1);
+  desenha();
+  if (janelas.length) escolhe(Math.min(sel, janelas.length - 1));
+  else window.palco?.miniatura(0);
+}
+
+/** Win+Tab: fechado, abre já na janela anterior; aberto, anda (com Shift, volta). */
+function tab(lista, volta) {
+  if (aberto) return escolhe(sel + (volta ? -1 : 1));
+  janelas = lista;
+  desenha();
+  aberto = true;
+  window.palco?.abrir();
+  document.body.className = "abre";
+  escolhe(volta ? -1 : 1 % Math.max(1, janelas.length), 320);
+}
+
+window.palco?.ver((sim) => {
+  aberto = sim;
+  document.body.className = sim ? "abre" : "fecha";
+  if (!sim) clearTimeout(espera);
+});
+
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") window.palco?.fechar();
+  else if (e.key === "Enter" && !e.target.closest("header")) { e.preventDefault(); ir(); }
+  else if (e.key === "Delete") encerrar();
+  else if (e.key === "Tab" || e.key.startsWith("Arrow")) {
+    e.preventDefault();
+    escolhe(sel + (e.shiftKey || e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+$(carta, "header button").onclick = encerrar;
+area.onclick = ir;
+$(document, ".tudo").onclick = (e) => { if (e.target.matches(".tudo, nav, p")) window.palco?.fechar(); };
+
+function conecta() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => ws.send(JSON.stringify({ t: "palco" }));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.t === "tab") tab(m.d, m.volta);
+    else if (m.t === "ver") { if (ver && ver !== m.d) location.reload(); ver = m.d; }
+  };
+  ws.onclose = () => setTimeout(conecta, 2000);
+}
+conecta();

@@ -1,0 +1,157 @@
+// A barra da Mesa (web/desk/barra.html) na tela principal, no lugar da barra do Windows: janela por cima de
+// todas, escondida. Sobe com o Iniciar (tecla Windows) ou com o mouse no meio da borda de baixo.
+// Liga com o arquivo config/barra.on; apagar ele devolve a barra do Windows.
+const { BrowserWindow, ipcMain, screen } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const koffi = require("koffi");
+const apps = require("./menu.cjs");
+const palco = require("./palco.cjs");
+
+const URL = "http://127.0.0.1:8070/desk/barra.html";
+const CONFIG = path.join(__dirname, "..", "config");
+const LIGADA = path.join(CONFIG, "barra.on");
+const ANTES = path.join(CONFIG, "barra-antes.json");  // como a barra do Windows estava (sobrevive a um fechamento à força)
+const ALTURA = 420, LARGURA = 1400;
+const ZONA = 620, FAIXA = 90, ESPERA = 500;  // largura do chamado, altura que segura a barra, ms até sumir
+
+const u = koffi.load("user32.dll");
+const R = koffi.struct("BarRect", { l: "int", t: "int", r: "int", b: "int" });
+const APPBAR = koffi.struct("APPBARDATA", { cbSize: "uint32", hWnd: "intptr_t", uCallbackMessage: "uint32", uEdge: "uint32", rc: R, lParam: "intptr_t" });
+const SHAppBarMessage = koffi.load("shell32.dll").func("uintptr_t SHAppBarMessage(uint32, _Inout_ APPBARDATA *)");
+const FindWindowW = u.func("intptr_t FindWindowW(str16, str16)");
+const ShowWindow = u.func("bool ShowWindow(intptr_t, int)");
+const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()");
+const GetWindowRect = u.func("bool GetWindowRect(intptr_t, _Out_ BarRect *)");
+const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)");
+const IsZoomed = u.func("bool IsZoomed(intptr_t)");
+const GetWindowThreadProcessId = u.func("uint32 GetWindowThreadProcessId(intptr_t, _Out_ uint32 *)");
+const k32 = koffi.load("kernel32.dll");
+const OpenProcess = k32.func("intptr_t OpenProcess(uint32, bool, uint32)");
+const CloseHandle = k32.func("bool CloseHandle(intptr_t)");
+const QueryName = k32.func("bool QueryFullProcessImageNameW(intptr_t, uint32, _Out_ uint8_t *, _Inout_ uint32 *)");
+const GetClassNameW = u.func("int GetClassNameW(intptr_t, _Out_ uint8_t *, int)");
+
+const appbar = (msg, extra = {}) => {
+  const d = { cbSize: koffi.sizeof(APPBAR), hWnd: 0, uCallbackMessage: 0, uEdge: 3, rc: { l: 0, t: 0, r: 0, b: 0 }, lParam: 0, ...extra };
+  return SHAppBarMessage(msg, d);
+};
+const tray = () => FindWindowW("Shell_TrayWnd", null);
+let win = null, hwnd = 0;
+let dentro = false, aberta = false, ate = 0;  // mouse em cima; barra à mostra; até quando fica
+
+function esconderDoWindows() {
+  if (!fs.existsSync(ANTES)) fs.writeFileSync(ANTES, JSON.stringify({ estado: Number(appbar(4)) }));
+  appbar(10, { lParam: 1 });  // ocultar automaticamente: devolve o espaço dela
+  ShowWindow(tray(), 0);      // e some de vez, pra não subir por baixo da nossa
+}
+
+function devolver() {
+  if (!fs.existsSync(ANTES)) return;
+  appbar(10, { lParam: JSON.parse(fs.readFileSync(ANTES, "utf8")).estado });
+  ShowWindow(tray(), 5);
+  fs.rmSync(ANTES);
+}
+
+/** No pé da tela principal (o setBounds do Electron respeita a área de trabalho: vai pelo Windows). */
+function encostar(b) {
+  const largura = Math.min(LARGURA, b.width);
+  const p = screen.dipToScreenRect(null, { x: b.x + Math.round((b.width - largura) / 2), y: b.y + b.height - ALTURA, width: largura, height: ALTURA });
+  const r = {};
+  GetWindowRect(hwnd, r);
+  if (r.l !== p.x || r.t !== p.y) SetWindowPos(hwnd, -1, p.x, p.y, p.width, p.height, 0x0010);  // no topo, sem ativar
+}
+
+function abrir() {
+  win = new BrowserWindow({
+    show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false,
+    width: LARGURA, height: ALTURA,
+    // sem isso a subida da barra pode parar no meio quando o Chromium acha que ela está em segundo plano
+    webPreferences: { spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, "barra-preload.cjs") },
+  });
+  hwnd = Number(win.getNativeWindowHandle().readBigInt64LE());
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
+  win.loadURL(URL);
+  dentro = aberta = false;
+  win.webContents.on("did-finish-load", () => win.webContents.send("barra-ver", aberta));
+  win.showInactive();
+  encostar(screen.getPrimaryDisplay().bounds);
+}
+
+function fechar() {
+  if (win) {
+    win.destroy();
+    win = null;
+  }
+  devolver();
+}
+
+/** Jogo ou vídeo ocupando a tela principal inteira (janela só maximizada não conta). */
+function telaCheia() {
+  const h = GetForegroundWindow();
+  if (!h || h === hwnd || IsZoomed(h)) return false;
+  const nome = Buffer.alloc(128);
+  const n = GetClassNameW(h, nome, 64);
+  if (["Progman", "WorkerW"].includes(nome.toString("utf16le", 0, n * 2))) return false;
+  const r = {};
+  GetWindowRect(h, r);
+  const p = screen.dipToScreenRect(null, screen.getPrimaryDisplay().bounds);
+  return r.l <= p.x && r.t <= p.y && r.r >= p.x + p.width && r.b >= p.y + p.height;
+}
+
+let frente = 0, iniciar = false;
+/** O Iniciar (ou a busca dele) está aberto: é o que a tecla Windows faz. */
+function noIniciar() {
+  const h = GetForegroundWindow();
+  if (h === frente) return iniciar;
+  frente = h;
+  const pid = [0], nome = Buffer.alloc(1040), n = [520];
+  GetWindowThreadProcessId(h, pid);
+  const p = OpenProcess(0x1000, false, pid[0]);
+  const ok = p && QueryName(p, 0, nome, n);
+  if (p) CloseHandle(p);
+  iniciar = Boolean(ok) && /\\(StartMenuExperienceHost|SearchHost)\.exe$/i.test(nome.toString("utf16le", 0, n[0] * 2));
+  return iniciar;
+}
+
+function mostrar(sim) {
+  if (sim === aberta) return;
+  aberta = sim;
+  if (!sim) { dentro = false; win.setIgnoreMouseEvents(true, { forward: true }); }
+  win.webContents.send("barra-ver", sim);
+}
+
+/** O mouse e o Iniciar chamam a barra; sem os dois ela desce. */
+function olhar() {
+  if (!win || win.isDestroyed()) return;
+  const b = screen.getPrimaryDisplay().bounds, m = screen.getCursorScreenPoint();
+  const x = Math.abs(m.x - (b.x + b.width / 2)), y = b.y + b.height - m.y;
+  const menu = apps.aberto() || palco.aberto() || noIniciar(), cheia = !menu && telaCheia();
+  const noMeio = x <= ZONA / 2 && y > 0 && y <= FAIXA;
+  const chama = menu || (!cheia && noMeio && (y <= 2 || aberta)) || (aberta && dentro);
+  if (chama) ate = Date.now() + ESPERA;
+  if (menu) ShowWindow(tray(), 0);
+  mostrar(!cheia && Date.now() < ate);
+  // a barra fica por cima da tela de apps (o moveTop do Electron não vale pra janela que não ativa)
+  if (apps.aberto() || palco.aberto()) SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0013);  // no topo, sem mover nem ativar
+}
+
+function tick() {
+  if (!fs.existsSync(LIGADA)) return fechar();
+  if (!win || win.isDestroyed()) { win = null; abrir(); }
+  esconderDoWindows();  // o Explorer às vezes mostra de novo
+  encostar(screen.getPrimaryDisplay().bounds);
+  // tela cheia: a janela sai de vez, pra não pesar no jogo
+  const some = !aberta && telaCheia();
+  if (some && win.isVisible()) win.hide();
+  else if (!some && !win.isVisible()) win.showInactive();
+}
+
+module.exports = function barra() {
+  ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
+  tick();
+  setInterval(tick, 1000);
+  setInterval(olhar, 80);
+};

@@ -34,9 +34,14 @@ web/tablet-dados.json
 config/desk.json
 config/tarefas.json
 config/teclado.on
+config/fone.json
 config/teclado_eq.json
 config/teclado_presets.json
 
 config/fundo.on
 config/jogos.json
 config/jogos/
+config/barra.on
+config/barra.json
+config/barra-antes.json
+config/apps.json

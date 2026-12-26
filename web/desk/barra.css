@@ -1,0 +1,38 @@
+/* A barra (Dock): janela transparente por cima de todas, só na tela principal */
+html, body { background: transparent !important; margin: 0; overflow: hidden; height: 100%; user-select: none; --cor: 224 113 74; }
+button { background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dock, .pop { position: fixed; background: #07090df2; border: 1px solid #ffffff24; color: #fff; }
+.fora .dock { translate: -50% 90px; }
+.dock { transition: translate .22s cubic-bezier(.22, 1, .36, 1); left: 50%; translate: -50%; bottom: 8px; height: 64px; border-radius: 22px; display: flex; align-items: center; gap: 12px; padding: 0 14px; white-space: nowrap; }
+.dock hr { width: 1px; height: 30px; border: 0; background: #ffffff22; margin: 0; }
+.hora { display: grid; line-height: 1.1; text-align: left; }
+.hora b { font: 200 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.hora span { font-size: 11px; color: #ffffff8c; }
+nav { display: flex; gap: 4px; }
+.app { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .15s cubic-bezier(.2, .8, .2, 1); }
+.app img { width: 30px; height: 30px; }
+.app .win { width: 22px; height: 22px; fill: #fff; }
+.app:hover { transform: translateY(-12px) scale(1.3); }
+.app:has(+ .app:hover), .app:hover + .app { transform: translateY(-5px) scale(1.13); }
+.app.aberto::after { content: ""; position: absolute; bottom: 0; width: 5px; height: 3px; border-radius: 2px; background: #fff8; }
+.app.ativo::after { width: 16px; background: rgb(var(--cor)); }
+.capa { width: 44px; height: 44px; border-radius: 12px; background: #ffffff14 center / cover; flex: none; display: grid; place-items: center; font-size: 18px; color: #ffffff8c; }
+.mini .capa { box-shadow: 0 0 0 2px rgb(var(--cor) / .6); }
+.pop { bottom: 82px; width: 340px; border-radius: 20px; padding: 14px; box-sizing: border-box; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.pop[hidden] { display: none; }
+.nomes { display: grid; line-height: 1.3; font-size: 13px; }
+.nomes * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nomes span, .clima { color: #ffffff8c; font-size: 12px; }
+.ctrl { display: flex; }
+.ctrl button, .linha button { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; font-size: 17px; }
+.ctrl button:hover, .linha button:hover { background: #ffffff1c; }
+.linha { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; border-top: 1px solid #ffffff1a; padding-top: 12px; }
+.aneis { display: flex; gap: 10px; margin-right: auto; }
+.aneis .ring { font-size: 10px; gap: 2px; }
+.aneis .ring > svg:first-child { width: 40px; height: 40px; }
+.aneis .ring > svg.ic { top: 20px; font-size: 15px; }
+.aneis .ring .lado { top: 20px; font-size: 7px; }
+.aneis .ring .lado.e { left: calc(50% - 13px); }
+.aneis .ring .lado.d { right: calc(50% - 13px); }
+@media (prefers-reduced-motion: reduce) { .dock, .app { transition: none; } }

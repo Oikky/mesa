@@ -1,0 +1,75 @@
+// Telas em cima de tudo na tela principal: a de apps (tecla Windows) e o Palco (Win+Tab, palco.cjs). Janela
+// escondida que o teclado chama (server/tecla.py avisa a página, a página pede aqui). Fecha no Esc, ao perder o
+// foco ou ao abrir algo.
+const { BrowserWindow, ipcMain, screen } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const koffi = require("koffi");
+
+const DESK = "http://127.0.0.1:8070/desk/";
+const LIGADA = path.join(__dirname, "..", "config", "barra.on");
+
+const u = koffi.load("user32.dll");
+const SetForegroundWindow = u.func("bool SetForegroundWindow(intptr_t)");
+const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()");
+const keybd_event = u.func("void keybd_event(uint8, uint8, uint32, uintptr_t)");
+/** `nome` é a página (web/desk/<nome>.html), o preload e o começo dos canais de IPC. */
+function tela(nome, aoFechar = () => {}) {
+const URL = `${DESK}${nome}.html`;
+let win = null, aberto = false, sumir = 0, antes = 0;
+const alca = () => Number(win.getNativeWindowHandle().readBigInt64LE());
+
+function criar() {
+  win = new BrowserWindow({
+    show: false, frame: false, transparent: true, skipTaskbar: true, resizable: false, hasShadow: false, type: "toolbar",
+    ...screen.getPrimaryDisplay().bounds,
+    webPreferences: { spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, `${nome}-preload.cjs`) },
+  });
+  win.setAlwaysOnTop(true);
+  win.on("blur", () => mostrar(false));
+  win.on("closed", () => { win = null; aberto = false; });
+  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
+  win.loadURL(URL);
+}
+
+function mostrar(sim) {
+  if (!win || sim === aberto) return;
+  aberto = sim;
+  clearTimeout(sumir);
+  if (sim) {
+    antes = GetForegroundWindow();
+    win.setBounds(screen.getPrimaryDisplay().bounds);
+    win.show();
+    keybd_event(0x12, 0, 0, 0);  // o Windows só deixa vir pra frente quem "acabou de usar o teclado"
+    keybd_event(0x12, 0, 2, 0);
+    SetForegroundWindow(alca());
+    win.focus();
+  } else {
+    aoFechar();
+    sumir = setTimeout(() => {  // tempo da animação de fechar
+    if (!win) return;
+    // fechou pela própria tela (Esc, tecla): o teclado volta pra janela de antes
+    if (GetForegroundWindow() === alca() && antes) SetForegroundWindow(antes);
+    win.hide();
+    }, 180);
+  }
+  win.webContents.send(`${nome}-ver`, sim);
+}
+
+function ligar() {
+  ipcMain.on(`${nome}-alternar`, () => mostrar(!aberto));
+  ipcMain.on(`${nome}-fechar`, () => mostrar(false));
+  const tick = () => {
+    if (!fs.existsSync(LIGADA)) win?.destroy();  // sem a página ligada o servidor deixa o Windows como é
+    else if (!win) criar();
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+return { ligar, aberto: () => aberto, janela: () => (win ? alca() : 0) };
+}
+
+const apps = tela("menu");
+module.exports = () => apps.ligar();
+module.exports.aberto = apps.aberto;
+module.exports.tela = tela;

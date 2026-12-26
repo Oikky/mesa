@@ -120,6 +120,22 @@ fone QCY vêm do BLE (`Fone.java`: anúncio 0x521C num endereço diferente do de
 O que toca no tablet também aparece no cartão do PC: o `Listener.java` manda pro `POST /tablet` (`server/tablet.py`)
 a cada 2 s e recebe de volta os botões apertados no PC. Mesma regra do widget: PC tocando ganha.
 
+**Barra da Mesa** (`fundo/barra.cjs` + `web/desk/barra.*` + `server/janelas.py`): o "Dock" na tela principal, por cima das
+janelas, no lugar da barra do Windows (esconde a nativa; fica escondida e a tela toda livre, sobe com o Iniciar/tecla
+Windows ou com o mouse no meio da borda de baixo; some em tela cheia). Liga
+com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Windows. Programas fixos em `FIXOS`
+(ou `config/barra.json`). Ainda não tem os ícones perto do relógio nem prévia de janelas.
+
+**Tela de apps** (`fundo/menu.cjs` + `web/desk/menu.*` + `server/menu.py`), no lugar do Iniciar, ligada junto com a barra:
+a tecla Windows sozinha (`server/tecla.py`, gancho de teclado) e o Iniciar da barra abrem; Win+E etc. seguem do Windows.
+Só troca se a tela está conectada (senão abre o Iniciar normal). Fixados em `config/apps.json` (botão direito fixa);
+jogos = 3 mais jogados + últimos jogados na Steam + os de fora dela (`jogos.recentes()`; nomes pela loja,
+guardados em `config/jogos/nomes.json`); reiniciar/desligar só segurando.
+
+**Palco** (`fundo/palco.cjs` + `web/desk/palco.*`), no lugar da Visão de Tarefas: Win+Tab (engolido por `server/tecla.py`)
+abre a lista de janelas com a escolhida grande, ao vivo (miniatura do DWM, desenhada pelo Windows por cima da
+página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra.
+
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda
 `{t:"noru-rect", tela, x, y, w, h, vw, vh, sx, sy, sw, sh}` (px da página; `s*` = px de verdade na tela do

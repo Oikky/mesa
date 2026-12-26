@@ -2,6 +2,10 @@
 
 import json
 import os
+import re
+import shutil
+import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
@@ -19,9 +23,100 @@ def load():
     return [j for j in data if isinstance(j, dict) and str(j.get("id", "")).isdigit() and j.get("nome") and j.get("capa")]
 
 
+def escolhe(lista, steam, total=8):
+    """Os 3 mais jogados, depois os últimos jogados; os de fora da Steam (Zelda) ficam sempre."""
+    if not steam:
+        return lista
+    anotado = {str(j["id"]): j for j in lista}
+    da_steam = {j["id"] for j in steam}
+    fora = [j for j in lista if str(j["id"]) not in da_steam and int(j["id"]) > 2**32]
+    todos = [{**j, "horas": max(j["horas"], anotado.get(j["id"], {}).get("horas") or 0)} for j in steam]
+    topo = sorted(todos, key=lambda j: -j["horas"])[:3]
+    resto = sorted((j for j in todos if j not in topo), key=lambda j: -j["ultimo"])
+    return topo + resto[:total - 3 - len(fora)] + fora
+
+
+NOMES = CAPAS / "nomes.json"
+SOFTWARE = {str(g) for g in range(50, 61)}  # gêneros de programa na loja (utilitário, design...): não são jogos
+
+
+def ficha(ident):
+    """{nome, jogo} pela loja da Steam, perguntado uma vez só e guardado. None = sem resposta agora."""
+    try:
+        salvos = json.loads(NOMES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        salvos = {}
+    if ident not in salvos:
+        url = f"https://store.steampowered.com/api/appdetails?appids={int(ident)}&l=brazilian"
+        try:
+            with urllib.request.urlopen(url, timeout=6) as r:
+                d = json.load(r)[ident]
+        except (OSError, ValueError, KeyError) as e:
+            print(f"[jogos] {ident}: {e!r}")
+            return None
+        dados = d.get("data") or {}
+        generos = {g["id"] for g in dados.get("genres", [])}
+        # sem gênero nenhum é ferramenta (SteamVR)
+        salvos[ident] = {"nome": dados.get("name", ""), "jogo": dados.get("type") == "game" and bool(generos) and not generos & SOFTWARE}
+        CAPAS.mkdir(parents=True, exist_ok=True)
+        NOMES.write_text(json.dumps(salvos, ensure_ascii=False, indent=1), encoding="utf-8")
+    return salvos[ident]
+
+
+@lru_cache(maxsize=1)
+def _steam(raiz, conta, _versao):
+    """Jogos que a conta já abriu: horas e a última vez, com nome e capa (copiada pra config/jogos)."""
+    texto = conta.read_text(encoding="utf-8", errors="replace")
+    vistos = {}
+    for m in re.finditer(r'"(\d+)"\s*\{([^{}]*)', texto):
+        ultimo = re.search(r'"LastPlayed"\s+"(\d+)"', m[2])
+        if ultimo:
+            minutos = re.search(r'"Playtime"\s+"(\d+)"', m[2])
+            vistos[m[1]] = (int(ultimo[1]), int(minutos[1]) // 60 if minutos else 0)
+    saida = []
+    for ident, (ultimo, horas) in sorted(vistos.items(), key=lambda v: -v[1][0]):
+        capa = CAPAS / f"{ident}.jpg"
+        if not capa.is_file():
+            pasta = raiz / "appcache" / "librarycache" / ident
+            achou = next(pasta.rglob("library_600x900.jpg"), None) or next(pasta.rglob("library_capsule.jpg"), None)
+            if not achou:
+                continue
+            CAPAS.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(achou, capa)
+        f = ficha(ident)
+        if f and f["jogo"]:
+            saida.append({"id": ident, "nome": f["nome"], "ultimo": ultimo, "horas": horas, "capa": capa.name})
+        if len(saida) == 12:  # sobra pros 3 mais jogados saírem daqui também
+            break
+    # os anotados em jogos.json contam pros mais jogados mesmo sem ter sido abertos há tempo
+    for j in load():
+        ident = str(j["id"])
+        if ident in vistos and not any(s["id"] == ident for s in saida):
+            saida.append({"id": ident, "nome": j["nome"], "ultimo": vistos[ident][0], "horas": vistos[ident][1], "capa": j["capa"]})
+    return saida
+
+
+def steam():
+    """O histórico da conta usada por último neste PC; sem Steam, nada."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            raiz = Path(winreg.QueryValueEx(k, "SteamPath")[0])
+        conta = max(raiz.glob("userdata/*/config/localconfig.vdf"), key=lambda p: p.stat().st_mtime)
+        return _steam(raiz, conta, conta.stat().st_mtime)
+    except (ImportError, OSError, ValueError, IndexError, KeyError) as e:
+        print(f"[jogos] {e!r}")
+        return []
+
+
+def recentes():
+    """A prateleira da tela de apps."""
+    return escolhe(load(), steam())
+
+
 def abrir(ident):
     """Abre pela Steam, e só o que está na lista (o id vem da página)."""
-    if not any(str(j["id"]) == ident for j in load()):
+    if not any(str(j["id"]) == ident for j in load() + recentes()):
         return False
     os.startfile(f"steam://rungameid/{ident}")
     return True

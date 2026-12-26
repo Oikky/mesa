@@ -4,7 +4,9 @@ O endereço BLE não é o do áudio: procura o anúncio 0x521C que cita o endere
 0008 do serviço a001 = [esquerdo, direito, estojo], com o bit 7 = carregando.
 """
 import asyncio
+import json
 import uuid
+from pathlib import Path
 
 from winrt.windows.devices.bluetooth import BluetoothCacheMode, BluetoothLEDevice
 from winrt.windows.devices.bluetooth.advertisement import BluetoothLEAdvertisementWatcher, BluetoothLEScanningMode
@@ -12,7 +14,16 @@ from winrt.windows.devices.bluetooth.genericattributeprofile import GattCommunic
 
 SERVICO = uuid.UUID("0000a001-0000-1000-8000-00805f9b34fb")
 BATERIA = uuid.UUID("00000008-0000-1000-8000-00805f9b34fb")
-_achado = {}  # endereço de áudio -> endereço BLE: procurar de novo só se a leitura falhar
+# endereço de áudio -> endereço BLE. Fica em disco: o fone só se anuncia por pouco tempo (ao sair do estojo),
+# e sem isso religar a Mesa com ele já no ouvido perdia os dois lados.
+SALVOS = Path(__file__).resolve().parent.parent / "config" / "fone.json"
+
+
+def _salvos():
+    try:
+        return json.loads(SALVOS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def e_dele(mac, dados):
@@ -80,15 +91,24 @@ async def _le(endereco):
         aparelho.close()
 
 
+async def _tenta(endereco):
+    try:
+        return await asyncio.wait_for(_le(endereco), 15)
+    except (TimeoutError, OSError):
+        return b""
+
+
 async def _bytes(mac):
-    endereco = _achado.get(mac) or await _procura(mac)
+    salvos = _salvos()
+    if mac in salvos and (v := await _tenta(salvos[mac])):
+        return v
+    endereco = await _procura(mac)  # sem endereço salvo, ou ele mudou
     if not endereco:
         return b""
-    v = await asyncio.wait_for(_le(endereco), 15)
+    v = await _tenta(endereco)
     if v:
-        _achado[mac] = endereco
-    else:
-        _achado.pop(mac, None)
+        SALVOS.parent.mkdir(exist_ok=True)
+        SALVOS.write_text(json.dumps({**salvos, mac: endereco}), encoding="utf-8")
     return v
 
 

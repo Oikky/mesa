@@ -3,6 +3,9 @@
 // funciona de verdade e cada monitor sabe qual tela é sem ninguém configurar.
 const { app, BrowserWindow, screen } = require("electron");
 const koffi = require("koffi");
+const barra = require("./barra.cjs");  // a barra por cima das janelas (config/barra.on)
+const menu = require("./menu.cjs");  // a tela de apps da tecla Windows (idem)
+const palco = require("./palco.cjs");  // o Palco do Win+Tab (idem)
 
 const BASE = "http://127.0.0.1:8070/desk/index.html";
 if (!app.requestSingleInstanceLock()) app.exit(0);  // a Mesa chama de novo a cada vez que liga
@@ -106,6 +109,9 @@ const later = () => { clearTimeout(timer); timer = setTimeout(sync, 1500); };  /
 
 app.whenReady().then(() => {
   sync();
+  barra();
+  menu();
+  palco();
   for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, later);
   setInterval(() => { if (layerMoved()) sync(); }, 2000);
 });
