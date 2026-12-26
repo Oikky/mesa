@@ -37,7 +37,9 @@ function mostrar(sim) {
   aberto = sim;
   clearTimeout(sumir);
   if (sim) {
-    antes = GetForegroundWindow();
+    // reaberta antes de sumir: a da frente ainda é ela mesma, e guardar isso deixaria a tela escondida com o teclado
+    const frente = GetForegroundWindow();
+    if (frente !== alca()) antes = frente;
     win.setBounds(screen.getPrimaryDisplay().bounds);
     win.show();
     keybd_event(0x12, 0, 0, 0);  // o Windows só deixa vir pra frente quem "acabou de usar o teclado"
@@ -72,4 +74,5 @@ return { ligar, aberto: () => aberto, janela: () => (win ? alca() : 0) };
 const apps = tela("menu");
 module.exports = () => apps.ligar();
 module.exports.aberto = apps.aberto;
+module.exports.janela = apps.janela;
 module.exports.tela = tela;

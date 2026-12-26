@@ -10,7 +10,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .hora b { font: 200 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
 .hora span { font-size: 11px; color: #ffffff8c; }
 nav { display: flex; gap: 4px; }
-.app { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .2s cubic-bezier(.23, 1, .32, 1), opacity .2s ease; }
+.app { position: relative; width: 44px; height: 44px; display: grid; place-items: center; transition: transform .2s cubic-bezier(.23, 1, .32, 1); }
 .app img { width: 30px; height: 30px; }
 .app .win { width: 22px; height: 22px; fill: #fff; }
 .app:hover { transform: translateY(-12px) scale(1.3); }
@@ -25,7 +25,6 @@ nav { display: flex; gap: 4px; }
 .app img { border-radius: 7px; object-fit: cover; }
 .app.arrasta { z-index: 1; cursor: grabbing; transform: translateY(-12px) scale(1.3); will-change: translate; }
 .movendo .app { pointer-events: none; }  /* os vizinhos não crescem enquanto um passa por cima */
-@starting-style { .app { opacity: 0; transform: scale(.9); } }
 .app.abrindo::after { opacity: 1; animation: pisca .36s ease infinite alternate; }
 @keyframes pula { to { transform: translateY(-11px); } }
 @keyframes pisca { from { opacity: .25; } }

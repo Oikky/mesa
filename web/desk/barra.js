@@ -31,6 +31,7 @@ document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = fals
 if (window.barra) document.body.classList.add("fora");
 window.barra?.ver((sim) => {
   document.body.classList.toggle("fora", !sim);
+  if (sim) requestAnimationFrame(() => requestAnimationFrame(() => window.barra.subi?.()));  // desenhou mesmo
   if (!sim) { dentro = false; abre(false); abreFundos(false); fechaOpcoes(); }
 });
 
@@ -97,7 +98,7 @@ nav.addEventListener("mousedown", (e) => {
       const viz = lado > 0 ? b.nextElementSibling : lado < 0 ? b.previousElementSibling : null;
       if (!viz || !fixo(viz)) break;
       x0 += lado * passo;
-      desliza([viz], () => { if (lado > 0) viz.after(b); else viz.before(b); });
+      desliza([viz], () => { if (lado > 0) b.before(viz); else b.after(viz); });
     }
     b.style.translate = `${x - x0}px`;
   };
@@ -207,7 +208,10 @@ const on = {
     const nova = d.map((a) => {
       if (a.aberto && abrindo.has(a.id)) pula(a.id, false);
       let b = tem.get(a.id);
-      if (!b) b = cria(a);
+      if (!b) {
+        b = cria(a);
+        if (tem.size) b.animate({ opacity: [0, 1] }, 200);  // recém-chegado; no CSS, quem só muda de lugar piscaria
+      }
       b.classList.toggle("aberto", a.aberto);
       b.classList.toggle("ativo", a.ativo);
       return b;

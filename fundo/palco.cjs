@@ -63,3 +63,4 @@ module.exports = function palco() {
   ipcMain.on("palco-encerrar", (_e, h) => PostMessageW(h, 0x0010, 0, 0));  // WM_CLOSE: o programa ainda pode pedir pra salvar
 };
 module.exports.aberto = t.aberto;
+module.exports.janela = t.janela;

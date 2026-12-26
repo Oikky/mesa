@@ -112,7 +112,8 @@ function fechar() {
 /** Jogo ou vídeo ocupando a tela principal inteira (janela só maximizada não conta). */
 function telaCheia() {
   const h = GetForegroundWindow();
-  if (!h || h === hwnd || IsZoomed(h)) return false;
+  // escondida ou nossa (tela de apps, Palco) não é jogo, mesmo cobrindo tudo
+  if (!h || [hwnd, apps.janela(), palco.janela()].includes(h) || !IsWindowVisible(h) || IsZoomed(h)) return false;
   const nome = Buffer.alloc(128);
   const n = GetClassNameW(h, nome, 64);
   if (["Progman", "WorkerW"].includes(nome.toString("utf16le", 0, n * 2))) return false;
@@ -142,6 +143,20 @@ function mostrar(sim) {
   aberta = sim;
   if (!sim) { dentro = false; win.setIgnoreMouseEvents(true, { forward: true }); }
   win.webContents.send("barra-ver", sim);
+  clearTimeout(confere);
+  if (sim) confere = setTimeout(acorda, 700, false);
+}
+
+/** Mandou subir e a página não confirmou que desenhou: mostra a janela de novo; se nem assim, recarrega. */
+let confere = 0;
+function acorda(denovo) {
+  if (!win || win.isDestroyed() || !aberta) return;
+  console.log(new Date().toISOString(), `[barra] não subiu${denovo ? " de novo: recarregando" : ": mostrando outra vez"}`);
+  if (denovo) return win.webContents.reload();
+  win.hide();
+  win.showInactive();
+  win.webContents.send("barra-ver", true);
+  confere = setTimeout(acorda, 700, true);
 }
 
 /** O menu de um programa da bandeja está aberto: a barra espera um clique em qualquer lugar (ou o Esc). */
@@ -181,6 +196,7 @@ function tick() {
 module.exports = function barra() {
   ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
   ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
+  ipcMain.on("barra-subi", () => clearTimeout(confere));
   ipcMain.on("barra-segurar", () => { apertou(); segura = Date.now() + 60000; });
   tick();
   setInterval(tick, 1000);
