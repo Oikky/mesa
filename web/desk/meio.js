@@ -185,7 +185,7 @@ const relogio = {
 
 const batteries = (d) => [
   ...(d.laptop ? [{ name: "Notebook", icon: "laptop", ...d.laptop }] : []),
-  ...(d.bt || []).map((b) => ({ ...b, icon: "headphones" })),
+  ...(d.bt || []).map((b) => ({ icon: "headphones", ...b })),
   ...(d.tablet || []),
 ];
 const texto = (b) => (b.dir >= 0 ? `${b.pct} · ${b.dir}%` : b.pct < 0 ? "—" : `${b.pct}%`);

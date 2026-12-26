@@ -146,7 +146,12 @@ public class Mesa extends AppWidgetProvider {
         JSONArray bt = pc == null ? null : pc.optJSONArray("bt");
         for (int i = 0; bt != null && i < bt.length(); i++) {
             JSONObject d = bt.optJSONObject(i);
-            if (d != null) s.rings.add(new Ring(R.drawable.ic_headphones, d.optString("name"), d.optInt("pct", -1), false));
+            if (d == null) continue;
+            Ring r = new Ring("earbuds".equals(d.optString("icon")) ? R.drawable.ic_earbuds : R.drawable.ic_headphones,
+                    d.optString("name"), d.optInt("pct", -1), false);
+            r.dir = d.optInt("dir", -1);
+            r.lado = d.optString("lado");
+            s.rings.add(r);
         }
         return s;
     }
