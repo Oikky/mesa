@@ -7,7 +7,7 @@ import note from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { editar } from "./editar.js";
-import { desliza } from "./ui.js";
+import { desliza, dicas } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
 const WIDGETS = { ...meio, ...som, ...note };
@@ -240,6 +240,7 @@ function connect() {
 }
 
 grade.append(ghost);
+dicas();
 editar({
   catalog: () => [
     ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome, desc: DESC[id] })),

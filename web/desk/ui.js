@@ -119,6 +119,44 @@ export function opcoes(x, y, itens, { acima = false, pe = 8, fim } = {}) {
   return fecha;
 }
 
+/** A caixinha com o nome, no lugar da do Windows: vale pra qualquer coisa com `title`. Precisa do ctx.css. */
+export function dicas() {
+  const caixa = h("div", "dica");
+  caixa.setAttribute("aria-hidden", "true");  // quem lê a tela já tem o nome no aria-label
+  let alvo = null, espera = 0, sumiu = 0;
+  const some = () => {
+    clearTimeout(espera);
+    if (caixa.isConnected) { caixa.remove(); sumiu = performance.now(); }
+    alvo = null;
+  };
+  const mostra = () => {
+    if (!alvo?.isConnected || alvo.getAttribute("aria-expanded") === "true" || document.querySelector(".ctx")) return;
+    // o nome já está escrito ali, inteiro: não repete
+    const nome = [...alvo.querySelectorAll("span")].find((s) => s.textContent === alvo.dataset.dica);
+    if (nome && nome.scrollWidth <= nome.clientWidth && nome.scrollHeight <= nome.clientHeight + 1) return;
+    caixa.textContent = alvo.dataset.dica;
+    document.body.append(caixa);
+    const r = alvo.getBoundingClientRect(), c = caixa.getBoundingClientRect(), cima = r.y - c.height - 8;
+    caixa.style.left = `${Math.max(8, Math.min(r.x + r.width / 2 - c.width / 2, innerWidth - c.width - 8))}px`;
+    caixa.style.top = `${cima > 8 ? cima : r.bottom + 8}px`;
+  };
+  addEventListener("mousemove", (e) => {
+    const el = e.target.closest?.("[title], [data-dica]");
+    if (el?.title) {  // tira o `title`: senão a do Windows aparece junto
+      el.dataset.dica = el.title;
+      if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.title);
+      el.removeAttribute("title");
+    }
+    if (el === alvo) return;
+    some();
+    alvo = el || null;
+    // já estava lendo as caixinhas: a do vizinho vem na hora
+    if (el) espera = setTimeout(mostra, performance.now() - sumiu < 300 ? 0 : 450);
+  }, true);
+  addEventListener("mousedown", some, true);
+  document.addEventListener("mouseleave", some);
+}
+
 /** O que dá pra fazer com um jogo: na tela de apps e na prateleira. `depois`: escolheu algo que sai da tela. */
 export function itensJogo(id, naBarra, send, depois = () => {}) {
   const steam = (a) => () => { send({ t: "jogo", a, id }); depois(); };

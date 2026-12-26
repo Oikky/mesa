@@ -1,5 +1,5 @@
 // Tela de apps (no lugar do Iniciar). O app fundo/ mostra e esconde a janela; aqui é a lista e a busca.
-import { $, h, icon, botaoJogo, itensJogo, opcoes as menuDe } from "./ui.js";
+import { $, h, icon, botaoJogo, dicas, itensJogo, opcoes as menuDe } from "./ui.js";
 
 const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos");
 const jogosEl = $(document, ".jogos"), energia = $(document, ".energia"), opcoes = $(document, ".opcoes");
@@ -16,6 +16,7 @@ const icone = (a) => {
 
 $(main, ".busca").insertAdjacentHTML("afterbegin", icon("search"));
 energia.innerHTML = icon("power");
+dicas();
 
 const abrir = (a) => { send({ t: "apps", a: "abrir", id: a.id }); fechar(); };
 const doJogo = (id) => `steam://rungameid/${id}`;
