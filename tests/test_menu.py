@@ -14,6 +14,10 @@ def test_so_a_tecla_windows_sozinha_abre():
     assert w.tecla(0x5C, False) is False  # soltar sem ter apertado
 
 
+def test_numero_da_barra():
+    assert [tecla.numero(v) for v in (ord("1"), ord("9"), 0x61, 0x69, ord("0"), 0x60, ord("A"), 0x09)] == [1, 9, 1, 9, 0, 0, 0, 0]
+
+
 def test_lista_sem_desinstaladores_e_fixar_alterna(tmp_path, monkeypatch):
     brutos = [{"Name": "Zed", "AppID": "z"}, {"Name": "Uninstall Zed", "AppID": "u"},
               {"Name": "Site", "AppID": "https://x"}, {"Name": "Abc", "AppID": "a"}]

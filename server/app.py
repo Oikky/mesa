@@ -250,7 +250,9 @@ async def lifespan(_):
     tecla.ligar(lambda: bool(menu_clients),
                 lambda: asyncio.run_coroutine_threadsafe(manda_menu({"t": "menu"}), loop_menu),
                 lambda: bool(palco_clients),
-                lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu))
+                lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu),
+                lambda: bool(barra_clients),
+                lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu))
     yield
     for t in tasks:
         t.cancel()
@@ -299,6 +301,18 @@ async def watch_barra():
                         barra_clients.discard(ws)
             ultimo, quem = texto, set(barra_clients)
         await asyncio.sleep(0.5)
+
+
+async def abre_barra(ident, tecla=False):
+    """Clique num programa da barra ou Win+número. Se estava fechado, a barra mostra que está abrindo."""
+    if not await asyncio.to_thread(janelas.abrir, ident):
+        return
+    msg = json.dumps({"t": "abrindo", "d": {"id": ident, "tecla": tecla}})
+    for ws in list(barra_clients):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            barra_clients.discard(ws)
 
 
 async def manda_menu(msg):
@@ -651,7 +665,7 @@ async def serve_client(ws: WebSocket):
                 if a == "entrei":
                     barra_clients.add(ws)
                 elif a == "abrir":
-                    await asyncio.to_thread(janelas.abrir, str(msg.get("id")))
+                    await abre_barra(str(msg.get("id")))
                 elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
                     await manda_menu({"t": "menu"})
                 elif a == "tecla":

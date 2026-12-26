@@ -74,23 +74,45 @@ function musica() {
   cover(coverUrls(media, video));
 }
 
+const inicio = h("button", "app");
+inicio.dataset.k = "inicio";
+inicio.title = "Iniciar";
+inicio.innerHTML = WIN;
+function cria(a) {
+  const b = h("button", "app"), img = h("img");
+  b.dataset.id = a.id;
+  b.title = a.nome;
+  img.alt = a.nome;
+  img.src = `/barra-icon/${encodeURIComponent(a.id)}`;
+  img.onerror = () => img.replaceWith(h("b", "", a.nome.slice(0, 2)));
+  b.append(img);
+  return b;
+}
+
+/** Mandou abrir: o ícone pula até a janela aparecer (ou desiste em 12 s). */
+const abrindo = new Map();
+function pula(id, sim) {
+  clearTimeout(abrindo.get(id));
+  if (sim) abrindo.set(id, setTimeout(() => pula(id, false), 12000)); else abrindo.delete(id);
+  const b = [...nav.children].find((x) => x.dataset.id === id);
+  b?.classList.toggle("abrindo", sim);
+  b?.setAttribute("aria-busy", String(sim));
+}
+
 const on = {
+  abrindo(d) { pula(d.id, true); if (d.tecla) window.barra?.chamar(); },
   barra(d) {
-    const inicio = h("button", "app");
-    inicio.dataset.k = "inicio";
-    inicio.title = "Iniciar";
-    inicio.innerHTML = WIN;
-    nav.replaceChildren(inicio, ...d.filter((a) => a.fixo || a.aberto).map((a) => {
-      const b = h("button", `app${a.aberto ? " aberto" : ""}${a.ativo ? " ativo" : ""}`);
-      b.dataset.id = a.id;
-      b.title = a.nome;
-      const img = h("img");
-      img.alt = a.nome;
-      img.src = `/barra-icon/${encodeURIComponent(a.id)}`;
-      img.onerror = () => img.replaceWith(h("b", "", a.nome.slice(0, 2)));
-      b.append(img);
+    // reaproveita os botões: trocar tudo no meio de um clique perderia o clique (e cortaria o pulo)
+    const tem = new Map([...nav.children].map((b) => [b.dataset.id, b]));
+    const nova = d.map((a) => {
+      if (a.aberto && abrindo.has(a.id)) pula(a.id, false);
+      let b = tem.get(a.id);
+      if (!b) b = cria(a);
+      b.classList.toggle("aberto", a.aberto);
+      b.classList.toggle("ativo", a.ativo);
       return b;
-    }));
+    });
+    if (nova.some((b, i) => nav.children[i + 1] !== b) || nav.children.length !== nova.length + 1) nav.replaceChildren(inicio, ...nova);
   },
   media(d) { media = d || {}; musica(); },
   video(d) { video = d; musica(); },

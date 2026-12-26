@@ -124,7 +124,9 @@ a cada 2 s e recebe de volta os botões apertados no PC. Mesma regra do widget: 
 janelas, no lugar da barra do Windows (esconde a nativa; fica escondida e a tela toda livre, sobe com o Iniciar/tecla
 Windows ou com o mouse no meio da borda de baixo; some em tela cheia). Liga
 com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Windows. Programas fixos em `FIXOS`
-(ou `config/barra.json`). Ainda não tem os ícones perto do relógio nem prévia de janelas.
+(ou `config/barra.json`). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
+aparecer. Armadilha: janela `focusable: false` do Electron come o apertar do mouse (nenhum clique chega): `barra.cjs`
+devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem os ícones perto do relógio nem prévia de janelas.
 
 **Tela de apps** (`fundo/menu.cjs` + `web/desk/menu.*` + `server/menu.py`), no lugar do Iniciar, ligada junto com a barra:
 a tecla Windows sozinha (`server/tecla.py`, gancho de teclado) e o Iniciar da barra abrem; Win+E etc. seguem do Windows.

@@ -2,7 +2,7 @@
 
 Gancho de teclado só de leitura, menos no soltar do Win sozinho: aí entra antes uma tecla que não faz nada
 (0xE8), e o Windows não abre o Iniciar. Win+Tab é engolido e abre o Palco (web/desk/palco.html) no lugar da
-Visão de Tarefas.
+Visão de Tarefas. Win+1 a Win+9 também: abrem os programas na ordem da barra da Mesa.
 """
 import ctypes
 import threading
@@ -35,7 +35,12 @@ class KBD(ctypes.Structure):
                 ("time", wintypes.DWORD), ("extra", ctypes.c_void_p)]
 
 
-def _rodar(ativo, abrir, ativo_tab, tab):
+def numero(vk):
+    """1 a 9 da fileira de cima ou do teclado numérico, senão 0."""
+    return next((vk - zero for zero in (0x30, 0x60) if zero < vk <= zero + 9), 0)
+
+
+def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num):
     u = ctypes.WinDLL("user32")
     proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, ctypes.c_void_p)
     u.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, ctypes.c_void_p]
@@ -44,29 +49,34 @@ def _rodar(ativo, abrir, ativo_tab, tab):
     u.SetWindowsHookExW.restype = ctypes.c_void_p
     u.GetAsyncKeyState.restype = ctypes.c_short
     estado = Win()
-    engolido = False  # o Tab do Win+Tab: o soltar dele também não passa
+    engolidas = set()  # o Tab do Win+Tab, o 1 do Win+1: o soltar delas também não passa
 
     def apertada(vk):
         return u.GetAsyncKeyState(vk) < 0
 
     @proc
     def gancho(codigo, msg, dados):
-        nonlocal engolido
         if codigo == 0:
             k = ctypes.cast(dados, ctypes.POINTER(KBD)).contents
             desce = msg in (0x100, 0x104)
             simulada = k.flags & 0x10
             soltou = not simulada and estado.tecla(k.vk, desce)
-            if not simulada and k.vk == 0x09:
+            n = numero(k.vk)
+            if not simulada and (n or k.vk == 0x09):
                 # pergunta ao Windows se o Win está mesmo apertado: um Win+L pode comer o soltar
-                if desce and any(apertada(w) for w in WIN) and not apertada(0x11) and not apertada(0x12) and ativo_tab():
-                    engolido = True
+                if desce and any(apertada(w) for w in WIN) and not apertada(0x11) and not apertada(0x12) \
+                        and (ativo_num() and not apertada(0x10) if n else ativo_tab()):
+                    segurando = k.vk in engolidas  # repetição do teclado
+                    engolidas.add(k.vk)
                     u.keybd_event(0xE8, 0, 0, 0)  # pro Windows não achar que foi o Win sozinho
                     u.keybd_event(0xE8, 0, 2, 0)
-                    tab(apertada(0x10))
+                    if not n:
+                        tab(apertada(0x10))
+                    elif not segurando:
+                        num(n)
                     return 1
-                if not desce and engolido:
-                    engolido = False
+                if not desce and k.vk in engolidas:
+                    engolidas.discard(k.vk)
                     return 1
             if soltou and ativo():
                 u.keybd_event(0xE8, 0, 0, 0)
@@ -84,5 +94,5 @@ def _rodar(ativo, abrir, ativo_tab, tab):
         pass
 
 
-def ligar(ativo, abrir, ativo_tab, tab):
-    threading.Thread(target=_rodar, args=(ativo, abrir, ativo_tab, tab), daemon=True, name="tecla-windows").start()
+def ligar(ativo, abrir, ativo_tab, tab, ativo_num, num):
+    threading.Thread(target=_rodar, args=(ativo, abrir, ativo_tab, tab, ativo_num, num), daemon=True, name="tecla-windows").start()

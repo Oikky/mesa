@@ -114,20 +114,32 @@ def _abertas():
 
 def listar():
     """O que a página precisa (sem caminhos nem títulos de janela)."""
+    global itens
     todos = monta(fixos(), _abertas(), ctypes.windll.user32.GetForegroundWindow())
-    itens.clear()
-    itens.update({i["id"]: i for i in todos})
+    itens = {i["id"]: i for i in todos}  # troca de uma vez: o Win+número lê de outra thread
     return [{k: i[k] for k in ("id", "nome", "aberto", "ativo", "fixo")} for i in todos]
 
 
+def na_posicao(n):
+    """O programa do Win+n: a ordem da barra, sem contar o Iniciar."""
+    ids = list(itens)
+    return ids[n - 1] if n <= len(ids) else None
+
+
 def abrir(chave):
+    """True quando mandou abrir um programa que estava fechado (a barra mostra o ícone pulando)."""
     item = itens.get(chave)
     if not item:
-        return
+        return False
     u = ctypes.windll.user32
     faz, h = decide(item["hwnds"], u.GetForegroundWindow())
     if faz == "abre":
-        os.startfile(item["alvo"])
+        try:
+            os.startfile(item["alvo"])
+        except OSError as e:
+            print(f"[barra] não abriu {chave}: {e!r}")
+            return False
+        return True
     elif faz == "minimiza":
         u.ShowWindow(h, 6)
     else:
@@ -136,6 +148,7 @@ def abrir(chave):
         u.keybd_event(0x12, 0, 0, 0)  # o Windows só deixa trazer pra frente quem "acabou de usar o teclado"
         u.keybd_event(0x12, 0, 2, 0)
         u.SetForegroundWindow(h)
+    return False
 
 
 def tecla(nome):

@@ -59,7 +59,7 @@ function encostar(b) {
   const p = screen.dipToScreenRect(null, { x: b.x + Math.round((b.width - largura) / 2), y: b.y + b.height - ALTURA, width: largura, height: ALTURA });
   const r = {};
   GetWindowRect(hwnd, r);
-  if (r.l !== p.x || r.t !== p.y) SetWindowPos(hwnd, -1, p.x, p.y, p.width, p.height, 0x0010);  // no topo, sem ativar
+  if (r.l !== p.x || r.t !== p.y || r.r - r.l !== p.width || r.b - r.t !== p.height) SetWindowPos(hwnd, -1, p.x, p.y, p.width, p.height, 0x0010);  // no topo, sem ativar
 }
 
 function abrir() {
@@ -72,6 +72,13 @@ function abrir() {
   hwnd = Number(win.getNativeWindowHandle().readBigInt64LE());
   win.setAlwaysOnTop(true, "screen-saver");
   win.setIgnoreMouseEvents(true, { forward: true });
+  // janela que não ativa: o Electron come o apertar do mouse (só o soltar chega na página) e nenhum clique
+  // funciona. Devolve o apertar pra página
+  win.hookWindowMessage(0x0021, (_w, l) => {  // WM_MOUSEACTIVATE
+    if (l.readUInt16LE(2) !== 0x0201) return;  // só o botão esquerdo
+    const m = screen.getCursorScreenPoint(), r = win.getBounds();
+    win.webContents.sendInputEvent({ type: "mouseDown", x: m.x - r.x, y: m.y - r.y, button: "left", clickCount: 1 });
+  });
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
   win.loadURL(URL);
   dentro = aberta = false;
@@ -151,6 +158,7 @@ function tick() {
 
 module.exports = function barra() {
   ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
+  ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
   tick();
   setInterval(tick, 1000);
   setInterval(olhar, 80);

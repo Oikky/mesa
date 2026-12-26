@@ -15,8 +15,16 @@ nav { display: flex; gap: 4px; }
 .app .win { width: 22px; height: 22px; fill: #fff; }
 .app:hover { transform: translateY(-12px) scale(1.3); }
 .app:has(+ .app:hover), .app:hover + .app { transform: translateY(-5px) scale(1.13); }
-.app.aberto::after { content: ""; position: absolute; bottom: 0; width: 5px; height: 3px; border-radius: 2px; background: #fff8; }
-.app.ativo::after { width: 16px; background: rgb(var(--cor)); }
+.app::after { content: ""; position: absolute; bottom: 0; width: 16px; height: 3px; border-radius: 2px; background: #fffc; opacity: 0; transform: scaleX(.4); transition: transform .2s cubic-bezier(.23, 1, .32, 1), opacity .2s ease, background-color .2s ease; }
+.app.aberto::after { opacity: 1; }
+.app.ativo::after { transform: none; background: rgb(var(--cor)); }
+/* apertar afunda; abrindo pula até a janela aparecer */
+.app img { transition: transform .14s cubic-bezier(.23, 1, .32, 1); }
+.app:active img { transform: scale(.86); }
+.app.abrindo img { animation: pula .36s cubic-bezier(.23, 1, .32, 1) infinite alternate; }
+.app.abrindo::after { opacity: 1; animation: pisca .36s ease infinite alternate; }
+@keyframes pula { to { transform: translateY(-11px); } }
+@keyframes pisca { from { opacity: .25; } }
 .capa { width: 44px; height: 44px; border-radius: 12px; background: #ffffff14 center / cover; flex: none; display: grid; place-items: center; font-size: 18px; color: #ffffff8c; }
 .mini .capa { box-shadow: 0 0 0 2px rgb(var(--cor) / .6); }
 .pop { bottom: 82px; width: 340px; border-radius: 20px; padding: 14px; box-sizing: border-box; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
@@ -35,4 +43,4 @@ nav { display: flex; gap: 4px; }
 .aneis .ring .lado { top: 20px; font-size: 7px; }
 .aneis .ring .lado.e { left: calc(50% - 13px); }
 .aneis .ring .lado.d { right: calc(50% - 13px); }
-@media (prefers-reduced-motion: reduce) { .dock, .app { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dock, .app, .app img, .app::after { transition: none; } .app.abrindo img { animation-name: pisca; } }
