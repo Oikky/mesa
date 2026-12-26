@@ -68,8 +68,18 @@ function tab(lista, volta) {
 window.palco?.ver((sim) => {
   aberto = sim;
   document.body.className = sim ? "abre" : "fecha";
-  if (!sim) clearTimeout(espera);
+  if (!sim) { clearTimeout(espera); legenda.remove(); }
+  ws?.send(JSON.stringify({ t: "manete", a: "aberto", v: sim }));
 });
+
+// manete: os mesmos comandos do teclado
+const legenda = h("div", "legenda", "A  ir pra janela     B  voltar     Y  fechar a janela     LB / RB  apps");
+const TECLA = { cima: "ArrowUp", baixo: "ArrowDown", esq: "ArrowUp", dir: "ArrowDown", a: "Enter", b: "Escape", y: "Delete" };
+function manete({ b, d }) {
+  if (b === "fecha") return window.palco?.fechar();
+  if (b === "entra" || d) document.body.append(legenda);
+  if (d && TECLA[b]) document.body.dispatchEvent(new KeyboardEvent("keydown", { key: TECLA[b], bubbles: true, cancelable: true }));
+}
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") window.palco?.fechar();
@@ -86,10 +96,11 @@ $(document, ".tudo").onclick = (e) => { if (e.target.matches(".tudo, nav, p")) w
 
 function conecta() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ t: "palco" }));
+  ws.onopen = () => { ws.send(JSON.stringify({ t: "manete", a: "entrei", p: "palco" })); ws.send(JSON.stringify({ t: "palco" })); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === "tab") tab(m.d, m.volta);
+    if (m.t === "manete") manete(m.d);
+    else if (m.t === "tab") tab(m.d, m.volta);
     else if (m.t === "ver") { if (ver && ver !== m.d) location.reload(); ver = m.d; }
   };
   ws.onclose = () => setTimeout(conecta, 2000);

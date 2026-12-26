@@ -128,6 +128,14 @@ com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Win
 jogo da Steam também). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
 aparecer. Armadilha: janela `focusable: false` do Electron come o apertar do mouse (nenhum clique chega): `barra.cjs`
 devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem prévia de janelas.
+**Manete** (Xbox/XInput; `server/manete.py` lê, a classe `Manete` do `app.py` escolhe a página, `web/desk/manete.js` anda com o
+destaque `.mira`): botão Xbox (ou ☰ + ⧉ juntos) abre a tela de apps, em jogo de tela cheia só segurando; direcional/analógico anda, A abre,
+B volta, X opções, Y todos os apps, LB/RB troca apps ↔ janelas (na área de trabalho, entre as telas), ☰ abre o menu do fundo; descer da
+última linha entra na barra. Na tela inicial só funciona com a área de trabalho na frente. Não depende do foco da janela.
+Num programa comum a manete vira mouse e teclado (`Mouse`): analógico esquerdo move, direito rola, A clica, X botão direito, B volta
+(apaga com o teclado na tela), Y teclado na tela, setas, ☰ Enter, LB Esc, RB janelas; os dois analógicos apertados desligam/ligam.
+Jogo (pasta da Steam/Epic/Xbox ou cobrindo a tela, `janelas._do_jogo`) não recebe nada disso.
+A Steam disputava o botão Xbox: desliguei lá "Botão Guia coloca Steam em 1º plano" (Controle → avançadas).
 **Bandeja** (seta ao lado da capa, `server/bandeja.py`): com a barra do Windows escondida o Windows 11 não entrega os ícones
 dos apps em segundo plano. A Mesa cria uma janela `Shell_TrayWnd` na frente da do Explorer, anota os avisos dos programas
 e repassa tudo. Por isso `FindWindow("Shell_TrayWnd")` acha a NOSSA: a do Windows é a que tem `TrayNotifyWnd` dentro.

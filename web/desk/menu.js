@@ -1,5 +1,7 @@
 // Tela de apps (no lugar do Iniciar). O app fundo/ mostra e esconde a janela; aqui é a lista e a busca.
-import { $, h, icon, botaoJogo, dicas, itensJogo, opcoes as menuDe } from "./ui.js";
+import { $, h, icon, botaoJogo, dicas, fechaOpcoes, itensJogo, opcoes as menuDe } from "./ui.js";
+
+import { manete } from "./manete.js";
 
 const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos");
 const jogosEl = $(document, ".jogos"), energia = $(document, ".energia"), opcoes = $(document, ".opcoes");
@@ -128,8 +130,20 @@ window.menu?.ver((aberto) => {
     campo.focus();
   }
   document.body.className = aberto ? "abre" : "fecha";
+  if (!aberto) controle({ b: "zera" });
+  send({ t: "manete", a: "aberto", v: aberto });
 });
 if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no navegador, pra olhar
+
+const controle = manete({
+  inicio: ".soltos .app",
+  alvos: ".escolha button, .soltos .app, .todos, ul li, .jogos button, .energia",
+  camadas: [[".opcoes", () => energia.click()], [".ctx", () => fechaOpcoes()]],
+  volta: () => (campo.value || tudo ? zera() : fechar()),
+  sai: (lado) => send({ t: "manete", a: "sai", lado }),
+  botoes: { y() { if (tudo) zera(); else $(main, ".todos").click(); } },
+  dica: "A  abrir     B  voltar     X  opções     Y  todos os apps     LB / RB  janelas abertas",
+});
 
 campo.oninput = () => { sel = 0; acha(); };
 $(main, ".todos").onclick = () => { tudo = true; sel = 0; acha(); campo.focus(); };
@@ -165,10 +179,11 @@ for (const b of opcoes.querySelectorAll("[data-segura]")) {
 
 function conecta() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => send({ t: "apps", a: "entrei" });
+  ws.onopen = () => { send({ t: "manete", a: "entrei", p: "menu" }); send({ t: "apps", a: "entrei" }); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === "apps") { dados = m.d; desenha(); }
+    else if (m.t === "manete") { if (m.d.b === "fecha") fechar(); else controle(m.d); }
     else if (m.t === "menu") {
       const ja = document.body.className === "abre";
       if (m.modo) modo(true);

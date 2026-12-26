@@ -160,7 +160,7 @@ function acorda(denovo) {
 }
 
 /** O menu de um programa da bandeja está aberto: a barra espera um clique em qualquer lugar (ou o Esc). */
-let segura = 0;
+let segura = 0, naManete = false;  // naManete: o destaque da manete está na barra
 const apertou = () => [1, 2, 0x1B].map((k) => GetAsyncKeyState(k) !== 0).some(Boolean);  // lê todas: zera o "apertou desde a última vez"
 function segurando() {
   if (segura && (apertou() || Date.now() > segura)) segura = 0;
@@ -174,7 +174,7 @@ function olhar() {
   const x = Math.abs(m.x - (b.x + b.width / 2)), y = b.y + b.height - m.y;
   const menu = apps.aberto() || palco.aberto() || noIniciar(), cheia = !menu && telaCheia();
   const noMeio = x <= ZONA / 2 && y > 0 && y <= FAIXA;
-  const chama = menu || (!cheia && noMeio && (y <= 2 || aberta)) || (aberta && dentro) || segurando();
+  const chama = menu || (!cheia && noMeio && (y <= 2 || aberta)) || (aberta && dentro) || segurando() || naManete;
   if (chama) ate = Date.now() + ESPERA;
   if (menu) ShowWindow(tray(), 0);
   mostrar(!cheia && Date.now() < ate);
@@ -197,6 +197,7 @@ module.exports = function barra() {
   ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
   ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
   ipcMain.on("barra-subi", () => clearTimeout(confere));
+  ipcMain.on("barra-manete", (_e, sim) => { naManete = sim; });
   ipcMain.on("barra-segurar", () => { apertou(); segura = Date.now() + 60000; });
   tick();
   setInterval(tick, 1000);

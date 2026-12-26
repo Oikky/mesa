@@ -7,7 +7,8 @@ import note from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { editar } from "./editar.js";
-import { desliza, dicas } from "./ui.js";
+import { manete } from "./manete.js";
+import { desliza, dicas, fechaOpcoes } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
 const WIDGETS = { ...meio, ...som, ...note };
@@ -223,6 +224,7 @@ function onMessage(msg) {
     ver = msg.d;
     return;
   }
+  if (msg.t === "manete") return controle(msg.d);
   if (msg.t === "desk") return layout(msg.d.telas[tela]);
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
@@ -234,11 +236,22 @@ function onMessage(msg) {
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { document.getElementById("off").hidden = true; noruCores(bg.cor()); };
+  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); noruCores(bg.cor()); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => { document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
 }
 
+// manete, quando a área de trabalho está na frente (nenhuma janela por cima)
+const controle = manete({
+  inicio: ".w-app .body",
+  alvos: ".w-app .body, .w button, .w [role=slider], .capas button",
+  camadas: [[".teq", (el) => el.querySelector('[data-k="fechar"]').click()], [".galeria", (el) => el.querySelector("header button").click()], [".ctx", () => fechaOpcoes()]],
+  sai: (lado) => { if (tela === "meio") ctx.send({ t: "manete", a: "sai", lado }); },
+  botoes: {
+    start() { document.getElementById("fundo").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 3 })); },
+  },
+  dica: "A  abrir     X  opções     ☰  adicionar     Botão Xbox  apps",
+});
 grade.append(ghost);
 dicas();
 editar({

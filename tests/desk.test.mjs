@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fits, snap } from "../web/desk/grid.js";
+import { vizinho } from "../web/desk/manete.js";
+
+test("manete: anda pro alinhado mais perto e para na borda", () => {
+  const r = (x, y) => ({ x, y, width: 10, height: 10 }), de = r(0, 0);
+  const l = [r(20, 0), r(30, 40), r(0, 60), r(40, 0)];
+  assert.equal(vizinho(de, l, "dir"), 0);
+  assert.equal(vizinho(de, l, "baixo"), 2);
+  assert.equal(vizinho(de, l, "esq"), -1);
+});
 
 const a = { id: "a", x: 0, y: 0, w: 4, h: 2 };
 test("fits recusa sobreposição e borda, aceita encostado", () => {

@@ -249,6 +249,43 @@ def abrir(chave):
     return False
 
 
+# cobrem a tela inteira e não são jogo
+VIDEO = {"msedge.exe", "chrome.exe", "opera.exe", "brave.exe", "firefox.exe", "vlc.exe", "claude.exe", "spotify.exe"}
+PASTAS_DE_JOGO = ("\\steamapps\\common\\", "\\epic games\\", "\\xboxgames\\")
+
+
+def _do_jogo(exe, cobre):
+    """Jogo mesmo em janela, pela pasta; fora delas, quem cobre a tela inteira sem ser navegador ou vídeo."""
+    exe = exe.lower()
+    return any(p in exe for p in PASTAS_DE_JOGO) and "wallpaper_engine" not in exe or cobre and exe.rsplit("\\", 1)[-1] not in VIDEO
+
+
+@lru_cache(maxsize=64)
+def _exe(pid):
+    try:
+        return psutil.Process(pid).exe()
+    except psutil.Error:
+        return ""
+
+
+def frente():
+    """O que está na frente, pra manete: "area" (área de trabalho), "jogo" (em janela ou não) ou ""."""
+    u = ctypes.windll.user32
+    h, classe = u.GetForegroundWindow(), ctypes.create_unicode_buffer(64)
+    u.GetClassNameW(h, classe, 64)
+    if classe.value in ("Progman", "WorkerW"):
+        return "area"
+    r, m = wintypes.RECT(), (wintypes.DWORD * 10)(40)  # MONITORINFO: tamanho, retângulo, área livre, marcas
+    u.GetWindowRect(h, ctypes.byref(r))
+    if not h or not u.IsWindowVisible(h) or not u.GetMonitorInfoW(u.MonitorFromWindow(h, 2), m):
+        return ""
+    pid = wintypes.DWORD()
+    u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    x, y, x2, y2 = (ctypes.c_long(v).value for v in m[1:5])
+    cobre = not u.IsZoomed(h) and r.left <= x and r.top <= y and r.right >= x2 and r.bottom >= y2
+    return "jogo" if _do_jogo(_exe(pid.value), cobre) else ""
+
+
 def tecla(nome):
     teclas = TECLAS.get(nome, ())
     for k in teclas:

@@ -251,7 +251,7 @@ header button.on { background: #fff; color: #0b0b0d; }
 
 /* jogos guardados no canto, com o topo das capas aparecendo; o fundo segue a cor da música */
 .jogos { position: fixed; z-index: 5; left: calc(var(--cm) * 3.6); bottom: 0; padding: calc(var(--cm) * .45) calc(var(--cm) * .6); border: 1px solid rgb(var(--cor, 196 83 47) / .35); border-bottom: 0; border-radius: calc(var(--cm) * .8) calc(var(--cm) * .8) 0 0; background: linear-gradient(rgb(var(--cor, 196 83 47) / .34), rgb(var(--cor, 196 83 47) / .12)), #0a0c10f2; translate: 0 calc(100% - var(--cm) * 1.9); transition: translate .4s cubic-bezier(.23, 1, .32, 1); }
-.jogos:is(:hover, :focus-within, .aberta) { translate: 0 0; }
+.jogos:is(:hover, :focus-within, .aberta, :has(.mira)) { translate: 0 0; }
 .jogos.acesa { background: linear-gradient(rgb(var(--jogo) / .28), rgb(var(--jogo) / .1)), #0a0c10f2; border-color: rgb(var(--jogo) / .45); }
 .capas { display: flex; gap: calc(var(--cm) * .45); }
 .capas button { display: flex; flex-direction: column; gap: calc(var(--cm) * .15); width: calc(var(--cm) * 3); text-align: left; }
@@ -261,8 +261,8 @@ header button.on { background: #fff; color: #0b0b0d; }
 .capas img { width: 100%; height: calc(var(--cm) * 4.5); border-radius: calc(var(--cm) * .35); object-fit: cover; }
 /* o apontado sobe e clareia, os outros apagam (mexe no conteúdo: o lugar do mouse não foge) */
 .capas button > * { transition: translate .35s cubic-bezier(.23, 1, .32, 1), filter .35s ease, opacity .35s ease; }
-.capas button:is(:hover, :focus-visible) > * { translate: 0 calc(var(--cm) * -.25); }
-.capas button:is(:hover, :focus-visible) img { filter: brightness(1.12); }
-.capas:has(button:is(:hover, :focus-visible)) button:not(:hover, :focus-visible) img { filter: brightness(.5) saturate(.8); }
-.capas:has(button:is(:hover, :focus-visible)) button:not(:hover, :focus-visible) > span { opacity: .5; }
+.capas button:is(:hover, :focus-visible, .mira) > * { translate: 0 calc(var(--cm) * -.25); }
+.capas button:is(:hover, :focus-visible, .mira) img { filter: brightness(1.12); }
+.capas:has(button:is(:hover, :focus-visible, .mira)) button:not(:hover, :focus-visible, .mira) img { filter: brightness(.5) saturate(.8); }
+.capas:has(button:is(:hover, :focus-visible, .mira)) button:not(:hover, :focus-visible, .mira) > span { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .jogos, .capas button > *, .w, [data-tela="meio"] .w-app { transition: none; } }

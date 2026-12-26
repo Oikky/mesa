@@ -78,6 +78,7 @@ export function ring(pct, name, label, mark, zap, dir = -1, lado = "") {
  * Precisa do ctx.css.
  */
 let fechaCtx = () => {};
+export const fechaOpcoes = () => fechaCtx();
 export function opcoes(x, y, itens, { acima = false, pe = 8, fim } = {}) {
   fechaCtx();
   const m = h("div", "ctx"), antes = document.activeElement;

@@ -63,6 +63,13 @@ def test_fixar_tirar_e_ordenar(tmp_path, monkeypatch):
     assert ids() == ["edge", "loja"]
 
 
+def test_quem_e_jogo_pra_manete():
+    jogo = r"C:\SteamLibrary\steamapps\common\Celeste\Celeste.exe"
+    assert janelas._do_jogo(jogo, False) and janelas._do_jogo(r"C:\j\zelda.exe", True)
+    assert not janelas._do_jogo(r"C:\e\msedge.exe", True)  # vídeo em tela cheia
+    assert not janelas._do_jogo(r"C:\n\notepad.exe", False)
+
+
 def test_palco_mantem_a_ordem_e_da_nome():
     abertas = [{"h": 2, "exe": r"C:\a\msedge.exe", "titulo": "Site"}, {"h": 1, "exe": r"C:\b\Code.exe", "titulo": "app.py"},
                {"h": 3, "exe": r"C:\w\ApplicationFrameHost.exe", "titulo": "Calculadora"}]

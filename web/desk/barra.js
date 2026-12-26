@@ -1,5 +1,7 @@
 // A barra (Dock) da tela principal: programas, hora e, na capa, música e baterias. O app fundo/ põe por cima.
-import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, opcoes } from "./ui.js";
+import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, opcoes } from "./ui.js";
+
+import { manete } from "./manete.js";
 
 const WIN = '<svg class="win" viewBox="0 0 24 24"><path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/></svg>';
 const dock = $(document, ".dock"), pop = $(document, ".pop"), nav = $(document, "nav"), mini = $(document, ".mini");
@@ -200,7 +202,23 @@ function pula(id, sim) {
   b?.setAttribute("aria-busy", String(sim));
 }
 
+// manete: chega aqui descendo da tela de apps ou da inicial; a barra fica de pé enquanto o destaque está nela
+const controle = manete({
+  inicio: ".app",
+  alvos: ".dock button",
+  camadas: [[".pop", () => abre(false)], [".fundos", () => abreFundos(false)], [".ctx", () => fechaMenu()]],
+  volta: () => send({ t: "manete", a: "sai", lado: "cima" }),
+  sai: (lado) => { if (lado === "cima") send({ t: "manete", a: "sai", lado }); },
+});
+
 const on = {
+  manete(d) {
+    if (d.b === "entra" || d.b === "some") window.barra?.manete(d.b === "entra");
+    if (d.b === "some") { abre(false); abreFundos(false); fechaMenu(); }
+    // o menu desses é do próprio programa e abre onde está o mouse: com a manete só o A
+    if (d.b === "x" && !fundos.hidden) return;
+    controle(d);
+  },
   abrindo(d) { pula(d.id, true); if (d.tecla) window.barra?.chamar(); },
   barra(d) {
     if (arrasto) return;  // no meio do arrastar: ao soltar vem a lista nova
@@ -246,7 +264,7 @@ const on = {
 
 function conecta() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => send({ t: "barra", a: "entrei" });
+  ws.onopen = () => { send({ t: "barra", a: "entrei" }); send({ t: "manete", a: "entrei", p: "barra" }); };
   ws.onmessage = (e) => { const m = JSON.parse(e.data); on[m.t]?.(m.d); };
   ws.onclose = () => setTimeout(conecta, 2000);
 }

@@ -42,6 +42,7 @@ from audio import Mixer  # noqa: E402
 import bandeja  # noqa: E402
 import battery  # noqa: E402
 import janelas  # noqa: E402
+import manete  # noqa: E402
 import menu  # noqa: E402
 import tecla  # noqa: E402
 import appicon  # noqa: E402
@@ -254,6 +255,8 @@ async def lifespan(_):
                 lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu),
                 lambda: bool(barra_clients),
                 lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu))
+    manete.ligar(controle.frente, lambda b, d: asyncio.run_coroutine_threadsafe(controle.botao(b, d), loop_menu),
+                 lambda: asyncio.run_coroutine_threadsafe(controle.mudou(), loop_menu))
     bandeja.ligar((ROOT / "config" / "barra.on").exists)
     yield
     for t in tasks:
@@ -306,6 +309,99 @@ async def watch_barra():
         await asyncio.sleep(0.5)
 
 
+# ---------------- manete nas telas do PC ----------------
+class Manete:
+    """Qual página recebe os botões: Palco ou tela de apps, se abertos; senão a tela inicial, se é ela na frente.
+    A barra pega o lugar de qualquer uma quando a pessoa desce até ela."""
+
+    def __init__(self):
+        self.paginas, self.abertas = {}, set()  # nome -> ws; "menu"/"palco" abertos agora
+        self.area, self.barra, self.tela, self.usando = False, False, "meio", False
+
+    def base(self):
+        return next((n for n in ("palco", "menu") if n in self.abertas), self.tela if self.area else None)
+
+    async def manda(self, nome, b, d=True):
+        ws = self.paginas.get(nome)
+        if ws:
+            try:
+                await ws.send_text(json.dumps({"t": "manete", "d": {"b": b, "d": d}}))
+            except Exception:
+                self.paginas.pop(nome, None)
+
+    async def larga_barra(self):
+        if self.barra:
+            self.barra = False
+            await self.manda("barra", "some")
+
+    def frente(self):
+        """Chamado da thread que lê a manete."""
+        f = janelas.frente()
+        self.area = f == "area"
+        return "mesa" if self.base() else f if f == "jogo" else ""
+
+    async def mudou(self):
+        if not self.base():
+            await self.larga_barra()
+
+    async def botao(self, b, desce):
+        base = self.base()
+        if b == "guia":
+            self.usando = True
+            await self.larga_barra()
+            if base == "palco":
+                await self.manda("palco", "b")
+            else:
+                await manda_menu({"t": "menu"})
+        elif not base:  # num programa comum só o RB chega aqui (o resto é mouse e teclado, em manete.py)
+            if b == "rb" and desce:
+                self.usando = True
+                await manda_palco(False)
+        elif b in ("lb", "rb"):
+            if not desce:
+                return
+            self.usando = True
+            await self.larga_barra()
+            if base in ("menu", "palco"):  # fecha uma e abre a outra
+                await self.manda(base, "fecha")
+                await (manda_palco(False) if base == "menu" else manda_menu({"t": "menu"}))
+            else:  # na área de trabalho: de uma tela pra outra
+                telas = [t for t in ("note", "meio", "direita") if t in self.paginas]
+                await self.manda(base, "some")
+                self.tela = telas[(telas.index(base) + (1 if b == "rb" else -1)) % len(telas)] if base in telas else "meio"
+                await self.manda(self.tela, "entra")
+        else:
+            await self.manda("barra" if self.barra else base, b, desce)
+
+    async def recebe(self, ws, msg):
+        a, nome = msg.get("a"), next((n for n, w in self.paginas.items() if w is ws), None)
+        if a == "entrei" and msg.get("p") in ("menu", "palco", "barra", "meio", "note", "direita"):
+            self.paginas[msg["p"]] = ws
+        elif a == "aberto" and nome:
+            (self.abertas.add if msg.get("v") else self.abertas.discard)(nome)
+            if not msg.get("v"):
+                await self.larga_barra()
+            elif self.usando:
+                await self.manda(nome, "entra")
+            if not self.abertas:
+                self.usando = False
+        elif a == "sai" and nome == "barra":
+            await self.larga_barra()
+            await self.manda(self.base(), "entra")
+        elif a == "sai" and nome and msg.get("lado") == "baixo" and "barra" in self.paginas:
+            self.barra = True
+            await self.manda(nome, "some")
+            await self.manda("barra", "entra")
+
+    def saiu(self, ws):
+        for n in [n for n, w in self.paginas.items() if w is ws]:
+            del self.paginas[n]
+            self.abertas.discard(n)
+
+
+controle = Manete()
+
+
 async def abre_barra(ident, tecla=False):
     """Clique num programa da barra ou Win+número. Se estava fechado, a barra mostra que está abrindo."""
     if not await asyncio.to_thread(janelas.abrir, ident):
@@ -351,6 +447,15 @@ def prateleira():
     """Os jogos, iguais na tela de apps e no canto da tela do meio."""
     na_barra = {f.get("app") for f in janelas.fixos()}
     return [{**j, "barra": f"steam://rungameid/{j['id']}" in na_barra} for j in jogos.recentes()]
+
+
+tarefa_apps = []  # guardada: o Python joga fora tarefa que ninguém segura
+
+
+async def rele_apps():
+    await manda_apps()
+    await asyncio.to_thread(menu.ler)
+    await manda_apps()
 
 
 async def manda_apps():
@@ -689,9 +794,12 @@ async def serve_client(ws: WebSocket):
                     menu_clients.add(ws)
                     if not menu.apps:
                         await asyncio.to_thread(menu.ler)
-                elif a == "atualizar":  # abriu a tela: pode ter programa novo
-                    await asyncio.to_thread(menu.ler)
+                elif a == "atualizar":  # abriu a tela: pode ter programa novo. Demora ~1 s: não segura os cliques
+                    tarefa_apps[:] = [asyncio.create_task(rele_apps())]
+                    continue
                 await manda_apps()
+            elif t == "manete" and ws in desk_clients:
+                await controle.recebe(ws, msg)
             elif t == "palco" and ws in desk_clients:
                 palco_clients.add(ws)
             elif t == "barra" and ws in desk_clients:
@@ -713,6 +821,7 @@ async def serve_client(ws: WebSocket):
                         janelas.alterna(str(msg.get("id")))
                     await manda_apps()
                 elif a == "escolher":  # a tela de apps no modo "o que vai pra barra"
+                    await controle.larga_barra()
                     await manda_menu({"t": "menu", "modo": "barra"})
                 elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
                     await manda_menu({"t": "menu"})
@@ -1184,6 +1293,7 @@ async def desk_ws(ws: WebSocket):
         barra_clients.discard(ws)
         menu_clients.discard(ws)
         palco_clients.discard(ws)
+        controle.saiu(ws)
         teclado.sair(ws)
 
 

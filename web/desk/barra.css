@@ -16,6 +16,7 @@ nav { display: flex; gap: 4px; }
 .app:hover { transform: translateY(-12px) scale(1.3); }
 .app:has(+ .app:hover), .app:hover + .app { transform: translateY(-5px) scale(1.13); }
 .app::after { content: ""; position: absolute; bottom: 0; width: 16px; height: 3px; border-radius: 2px; background: #fffc; opacity: 0; transform: scaleX(.4); transition: transform .2s cubic-bezier(.23, 1, .32, 1), opacity .2s ease, background-color .2s ease; }
+.app.mira { transform: translateY(-8px) scale(1.2); }
 .app.aberto::after { opacity: 1; }
 .app.ativo::after { transform: none; background: rgb(var(--cor)); }
 /* apertar afunda; abrindo pula até a janela aparecer */
