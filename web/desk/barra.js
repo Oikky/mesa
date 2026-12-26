@@ -2,6 +2,7 @@
 import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, opcoes } from "./ui.js";
 
 import { manete } from "./manete.js";
+import { teclado } from "./teclado.js";
 
 const WIN = '<svg class="win" viewBox="0 0 24 24"><path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/></svg>';
 const dock = $(document, ".dock"), pop = $(document, ".pop"), nav = $(document, "nav"), mini = $(document, ".mini");
@@ -26,7 +27,7 @@ dicas();
 // o resto da janela é vidro: o clique passa pra quem está embaixo
 let dentro = false, arrasto = null, fechaOpcoes = () => {}, some = 0;
 addEventListener("mousemove", (e) => {
-  const agora = Boolean(arrasto || e.target.closest?.(".dock, .pop, .ctx, .fundos"));
+  const agora = Boolean(arrasto || e.target.closest?.(".dock, .pop, .ctx, .fundos, .teclado"));
   if (agora !== dentro) window.barra?.mouse((dentro = agora));
 });
 document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = false)));
@@ -206,15 +207,23 @@ function pula(id, sim) {
 const controle = manete({
   inicio: ".app",
   alvos: ".dock button",
-  camadas: [[".pop", () => abre(false)], [".fundos", () => abreFundos(false)], [".ctx", () => fechaMenu()]],
+  camadas: [[".teclado", () => {}], [".pop", () => abre(false)], [".fundos", () => abreFundos(false)], [".ctx", () => fechaMenu()]],
   volta: () => send({ t: "manete", a: "sai", lado: "cima" }),
   sai: (lado) => { if (lado === "cima") send({ t: "manete", a: "sai", lado }); },
 });
 
+const escrita = teclado(send);
+
 const on = {
+  escrever(sim) {
+    escrita.abre(sim);
+    document.body.classList.toggle("escrevendo", sim);
+    on.manete({ b: sim ? "entra" : "some" });
+  },
   manete(d) {
     if (d.b === "entra" || d.b === "some") window.barra?.manete(d.b === "entra");
     if (d.b === "some") { abre(false); abreFundos(false); fechaMenu(); }
+    if (escrita.aberto() && escrita.botao(d.b, d.d)) return;
     // o menu desses é do próprio programa e abre onde está o mouse: com a manete só o A
     if (d.b === "x" && !fundos.hidden) return;
     controle(d);

@@ -137,13 +137,16 @@ if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no na
 
 const controle = manete({
   inicio: ".soltos .app",
-  alvos: ".escolha button, .soltos .app, .todos, ul li, .jogos button, .energia",
+  alvos: ".busca, .escolha button, .soltos .app, .todos, ul li, .jogos button, .energia",
   camadas: [[".opcoes", () => energia.click()], [".ctx", () => fechaOpcoes()]],
   volta: () => (campo.value || tudo ? zera() : fechar()),
   sai: (lado) => send({ t: "manete", a: "sai", lado }),
   botoes: { y() { if (tudo) zera(); else $(main, ".todos").click(); } },
   dica: "A  abrir     B  voltar     X  opções     Y  todos os apps     LB / RB  janelas abertas",
 });
+
+// com a manete, a busca abre o teclado na tela (clique de verdade é o mouse: já tem teclado)
+$(main, ".busca").addEventListener("click", (e) => { if (!e.isTrusted) send({ t: "manete", a: "teclado", v: true }); });
 
 campo.oninput = () => { sel = 0; acha(); };
 $(main, ".todos").onclick = () => { tudo = true; sel = 0; acha(); campo.focus(); };

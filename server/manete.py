@@ -6,11 +6,6 @@ só segurando, e nele os outros botões nem saem daqui. Com um programa comum na
 import ctypes
 import threading
 import time
-from ctypes import wintypes
-
-import comtypes
-import comtypes.client
-from comtypes import COMMETHOD, GUID, HRESULT, IUnknown
 
 BOTOES = {"cima": 0x1, "baixo": 0x2, "esq": 0x4, "dir": 0x8, "start": 0x10, "l3": 0x40, "r3": 0x80, "lb": 0x100, "rb": 0x200,
           "guia": 0x400, "a": 0x1000, "b": 0x2000, "x": 0x4000, "y": 0x8000}
@@ -76,46 +71,16 @@ def inclina(x, y):
     return x * v, y * v
 
 
-class _Tip(IUnknown):
-    _iid_ = GUID("{37c994e7-432b-4834-a2f7-dce1f13b834b}")
-    _methods_ = [COMMETHOD([], HRESULT, "Toggle", (["in"], wintypes.HWND, "janela"))]
-
-
-class _Painel(IUnknown):
-    _iid_ = GUID("{5752238B-24F0-495A-82F1-2FD593056796}")
-    _methods_ = [COMMETHOD([], HRESULT, n) for n in ("Advise", "AdviseWithHWND", "Unadvise")] + [
-        COMMETHOD([], HRESULT, "Location", (["out"], ctypes.POINTER(wintypes.RECT), "onde"))]
-
-
-class Teclado:
-    """O teclado na tela do Windows (o do tablet)."""
-
-    def abre_fecha(self):
-        try:
-            tip = comtypes.client.CreateObject(GUID("{4ce576fa-83dc-4F88-951c-9d0782b4e376}"), interface=_Tip)
-            tip.Toggle(ctypes.windll.user32.GetDesktopWindow())
-        except OSError as e:
-            print(f"[manete] teclado na tela: {e!r}")
-
-    def aberto(self):
-        try:
-            r = comtypes.client.CreateObject(GUID("{D5120AA3-46BA-44C5-822D-CA8092C1FC72}"), interface=_Painel).Location()
-            return r.bottom > r.top
-        except OSError:
-            return False
-
-
 class Mouse:
     """A manete num programa comum: analógico esquerdo move, direito rola, A clica (segurar arrasta), X botão direito,
-    B volta (com o teclado na tela, apaga), Y teclado na tela, direcional = setas, menu = Enter, LB = Esc."""
+    B volta, direcional = setas, menu = Enter, LB = Esc."""
     VELOCIDADE, RODA = 1500, 2600  # px e unidades da rodinha (120 = um dente) por segundo, com o analógico no fim
-    TECLAS = {"cima": 0x26, "baixo": 0x28, "esq": 0x25, "dir": 0x27, "lb": 0x1B}
+    TECLAS = {"cima": 0x26, "baixo": 0x28, "esq": 0x25, "dir": 0x27, "lb": 0x1B, "b": 0xA6}  # 0xA6 = "voltar" do navegador
 
-    def __init__(self, evento=None, tecla=None, teclado=None):
+    def __init__(self, evento=None, tecla=None):
         u = ctypes.WinDLL("user32")
         self.evento = evento or (lambda tipo, x=0, y=0, dado=0: u.mouse_event(tipo, x, y, dado, 0))
         self.tecla = tecla or (lambda vk: (u.keybd_event(vk, 0, 0, 0), u.keybd_event(vk, 0, 2, 0)))
-        self.teclado = teclado or Teclado()
         self.ligado, self.preso, self.resto = True, False, [0, 0, 0, 0]
 
     def _inteiro(self, i, v):  # guarda a sobra: devagar também anda
@@ -153,10 +118,6 @@ class Mouse:
         elif nome == "x":
             self.evento(0x8)
             self.evento(0x10)
-        elif nome == "y":
-            self.teclado.abre_fecha()
-        elif nome == "b":
-            self.tecla(0x08 if self.teclado.aberto() else 0xA6)  # apagar ou "voltar" do navegador
         elif nome in self.TECLAS:
             self.tecla(self.TECLAS[nome])
 
@@ -178,7 +139,6 @@ def _rodar(frente, avisa, mudou):
     except (OSError, AttributeError) as e:
         print(f"[manete] sem XInput: {e!r}")
         return
-    comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
     leitor, mouse, ligadas, procura, olha, onde, antes = Leitor(), Mouse(), [], 0, 0, None, time.monotonic()
     while True:
         agora = time.monotonic()
@@ -209,8 +169,8 @@ def _rodar(frente, avisa, mudou):
             if onde == "":
                 if desce and nome in ("l3", "r3") and botoes & 0xC0 == 0xC0:
                     mouse.alterna()  # os dois analógicos apertados: desliga o mouse (jogo em janela) e liga de novo
-                elif nome == "rb" and desce and mouse.ligado:
-                    avisa("rb", True)  # a lista de janelas abertas
+                elif nome in ("rb", "y") and desce and mouse.ligado:
+                    avisa(nome, True)  # janelas abertas; teclado na tela
                 else:
                     mouse.botao(nome, desce, bool(botoes & BOTOES["guia"]))
         if onde == "":

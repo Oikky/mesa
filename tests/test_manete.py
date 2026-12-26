@@ -28,12 +28,7 @@ def test_botao_xbox_na_hora_e_no_jogo_so_segurando():
 def test_vira_mouse_num_programa():
     ev, teclas = [], []
 
-    class Tela:
-        esta = False
-        def abre_fecha(self): self.esta = not self.esta  # noqa: E704
-        def aberto(self): return self.esta  # noqa: E704
-
-    m = manete.Mouse(lambda *a: ev.append(a), teclas.append, Tela())
+    m = manete.Mouse(lambda *a: ev.append(a), teclas.append)
     m.move(3000, -3000, 0, 0, .01)  # analógico parado nunca é zero
     assert ev == []
     m.move(32767, 0, 0, 0, .01)
@@ -47,11 +42,9 @@ def test_vira_mouse_num_programa():
     m.botao("a", False)
     assert ev == [(0x2,), (0x4,)]
     m.botao("b", True)
-    m.botao("y", True)
-    m.botao("b", True)
     m.botao("start", False, guia=True)
     m.botao("start", False)
-    assert teclas == [0xA6, 0x08, 0x0D]
+    assert teclas == [0xA6, 0x0D]
     m.alterna()
     ev.clear()
     m.move(32767, 0, 0, 0, .1)

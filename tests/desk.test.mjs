@@ -9,6 +9,8 @@ test("manete: anda pro alinhado mais perto e para na borda", () => {
   assert.equal(vizinho(de, l, "dir"), 0);
   assert.equal(vizinho(de, l, "baixo"), 2);
   assert.equal(vizinho(de, l, "esq"), -1);
+  // tecla larga da linha de baixo, com o centro mais perto, não rouba o passo pro lado
+  assert.equal(vizinho({ x: 60, y: 0, width: 50, height: 40 }, [{ x: 0, y: 0, width: 50, height: 40 }, { x: 20, y: 46, width: 70, height: 40 }], "esq"), 0);
 });
 
 const a = { id: "a", x: 0, y: 0, w: 4, h: 2 };

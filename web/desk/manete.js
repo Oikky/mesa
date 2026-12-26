@@ -15,7 +15,7 @@ export function vizinho(de, rects, lado) {
     // distância de lado entre as bordas: quem está na mesma linha (ou coluna) não perde nada
     const torto = ex ? Math.max(0, Math.max(de.y, r.y) - Math.min(de.y + de.height, r.y + r.height))
       : Math.max(0, Math.max(de.x, r.x) - Math.min(de.x + de.width, r.x + r.width));
-    const desvio = Math.abs(ex ? y - cy : x - cx), n = frente + torto * 3 + desvio * .3;
+    const desvio = Math.abs(ex ? y - cy : x - cx), n = frente + torto * 3 + desvio * .3 + (ex && torto ? 300 : 0);  // pros lados, só sai da linha se ela acabou
     if (n < nota) { nota = n; melhor = i; }
   });
   return melhor;
@@ -48,7 +48,7 @@ export function manete({ alvos, inicio, camadas = [], volta, sai, botoes = {}, d
   const entra = () => {
     const l = lista();
     if (!l.length) return aponta(null);
-    if (!onde || camada()) return aponta((!camada() && l.find((el) => el.matches(inicio || alvos))) || l.find((el) => el.getAttribute("aria-label") !== "Fechar") || l[0]);
+    if (!onde || camada()) return aponta((!camada() && l.find((el) => el.matches(inicio || alvos))) || l.find((el) => "inicio" in el.dataset) || l.find((el) => el.getAttribute("aria-label") !== "Fechar") || l[0]);
     const [x, y] = meio(onde), longe = (el) => { const [a, b] = meio(el.getBoundingClientRect()); return Math.hypot(a - x, b - y); };
     aponta(l.reduce((m, el) => (longe(el) < longe(m) ? el : m)));
   };

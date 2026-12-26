@@ -286,6 +286,25 @@ def frente():
     return "jogo" if _do_jogo(_exe(pid.value), cobre) else ""
 
 
+class _Tecla(ctypes.Structure):
+    _fields_ = [("tipo", wintypes.DWORD), ("vao", wintypes.DWORD), ("vk", wintypes.WORD), ("scan", wintypes.WORD), ("marcas", wintypes.DWORD),
+                ("hora", wintypes.DWORD), ("extra", ctypes.c_size_t), ("sobra", ctypes.c_ubyte * 8)]  # INPUT, no ramo do teclado
+
+
+ESPECIAIS = {"apaga": 0x08, "enter": 0x0D, "esq": 0x25, "dir": 0x27}
+
+
+def digita(texto="", especial=None):
+    """Escreve no programa que está na frente (o teclado na tela da manete)."""
+    if especial in ESPECIAIS:
+        passos = [(ESPECIAIS[especial], 0, m) for m in (0, 2)]
+    else:
+        bruto = str(texto)[:8].encode("utf-16-le")
+        passos = [(0, int.from_bytes(bruto[i:i + 2], "little"), 4 | m) for i in range(0, len(bruto), 2) for m in (0, 2)]
+    lote = (_Tecla * len(passos))(*[_Tecla(1, 0, vk, scan, m, 0, 0) for vk, scan, m in passos])
+    return ctypes.windll.user32.SendInput(len(lote), lote, ctypes.sizeof(_Tecla)) == len(lote)
+
+
 def tecla(nome):
     teclas = TECLAS.get(nome, ())
     for k in teclas:

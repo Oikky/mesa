@@ -316,9 +316,11 @@ class Manete:
 
     def __init__(self):
         self.paginas, self.abertas = {}, set()  # nome -> ws; "menu"/"palco" abertos agora
-        self.area, self.barra, self.tela, self.usando = False, False, "meio", False
+        self.area, self.barra, self.tela, self.usando, self.escrevendo = False, False, "meio", False, False
 
     def base(self):
+        if self.escrevendo:  # o teclado na tela mora na barra e pega todos os botões
+            return "barra"
         return next((n for n in ("palco", "menu") if n in self.abertas), self.tela if self.area else None)
 
     async def manda(self, nome, b, d=True):
@@ -333,6 +335,13 @@ class Manete:
         if self.barra:
             self.barra = False
             await self.manda("barra", "some")
+
+    async def teclado(self, sim):
+        if sim == self.escrevendo or "barra" not in self.paginas:
+            return
+        await self.larga_barra()
+        self.escrevendo = sim
+        await self.paginas["barra"].send_text(json.dumps({"t": "escrever", "d": sim}))
 
     def frente(self):
         """Chamado da thread que lê a manete."""
@@ -349,14 +358,21 @@ class Manete:
         if b == "guia":
             self.usando = True
             await self.larga_barra()
+            if self.escrevendo:
+                await self.teclado(False)
+                base = self.base()
             if base == "palco":
                 await self.manda("palco", "b")
             else:
                 await manda_menu({"t": "menu"})
-        elif not base:  # num programa comum só o RB chega aqui (o resto é mouse e teclado, em manete.py)
+        elif not base:  # num programa comum só o RB e o Y chegam aqui (o resto é mouse e teclado, em manete.py)
             if b == "rb" and desce:
                 self.usando = True
                 await manda_palco(False)
+            elif b == "y" and desce:
+                await self.teclado(True)
+        elif self.escrevendo:
+            await self.manda("barra", b, desce)
         elif b in ("lb", "rb"):
             if not desce:
                 return
@@ -380,11 +396,14 @@ class Manete:
         elif a == "aberto" and nome:
             (self.abertas.add if msg.get("v") else self.abertas.discard)(nome)
             if not msg.get("v"):
+                await self.teclado(False)
                 await self.larga_barra()
             elif self.usando:
                 await self.manda(nome, "entra")
             if not self.abertas:
                 self.usando = False
+        elif a == "teclado":
+            await self.teclado(bool(msg.get("v")))
         elif a == "sai" and nome == "barra":
             await self.larga_barra()
             await self.manda(self.base(), "entra")
@@ -397,6 +416,8 @@ class Manete:
         for n in [n for n, w in self.paginas.items() if w is ws]:
             del self.paginas[n]
             self.abertas.discard(n)
+            if n == "barra":
+                self.escrevendo = self.barra = False
 
 
 controle = Manete()
@@ -798,6 +819,8 @@ async def serve_client(ws: WebSocket):
                     tarefa_apps[:] = [asyncio.create_task(rele_apps())]
                     continue
                 await manda_apps()
+            elif t == "digita" and ws in desk_clients:
+                janelas.digita(msg.get("c") or "", msg.get("k"))
             elif t == "manete" and ws in desk_clients:
                 await controle.recebe(ws, msg)
             elif t == "palco" and ws in desk_clients:
