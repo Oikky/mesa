@@ -201,3 +201,53 @@ header button.on { background: #fff; color: #0b0b0d; }
 .w-energia button svg { font-size: 2.2em; }
 .w-energia button small { font-size: .7em; line-height: 0; margin-top: 2cqh; }
 .w-energia button.holding { background-size: 100% 100%; transition: background-size 1.5s linear; }
+
+/* ---- tela do meio: visual "3A" ---- */
+[data-tela="meio"] .w { padding: calc(var(--cm) * .14); }
+[data-tela="meio"] .body { border-radius: calc(var(--cm) * .55); border-color: #ffffff17; background: #07090dc7; }
+[data-tela="meio"] :is(.w-app, .w-relogiao, .w-noru):not(.marked, .drag) .body { border-color: transparent; background: none; }
+[data-tela="meio"] .w-app { padding: calc(var(--cm) * .25); transition: translate .1s cubic-bezier(.22, 1, .36, 1); }
+[data-tela="meio"] .w-app:hover { translate: 0 calc(var(--cm) * -.2); }
+
+.w-relogiao .body { display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
+.w-relogiao b { font: 200 min(80cqh, 44cqw)/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.w-relogiao span { letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .45); color: #ffffffa8; }
+
+/* cartão em pé: a capa (pastinha) com o vinil saindo dela; deitado continua o de cima */
+.w-cartao { container: cartao / size; }
+@container cartao (orientation: portrait) {
+  .w-cartao .body { flex-direction: column; justify-content: center; gap: calc(var(--cm) * .35); padding: calc(var(--cm) * .5); text-align: center; }
+  .w-cartao .cover { width: 89cqw; height: 63cqw; text-align: left; }
+  .w-cartao .cover img { width: 63cqw; height: 63cqw; border-radius: 4cqw; }
+  .w-cartao .cover .kb { left: 49cqw; top: 49cqw; width: 11cqw; height: 11cqw; border-radius: 3cqw; }
+  .w-cartao .cover .kbq { left: 36cqw; }
+  .w-cartao .cover .kb svg { width: 7cqw; height: 7cqw; }
+  .w-cartao .vinyl { top: 3cqw; left: 31cqw; width: 57cqw; height: 57cqw; box-shadow: 0 0 0 1px #ffffff2e, 0 2cqh 6cqh #0009; }
+  /* o microfone menor, no canto, pra não cobrir o tempo da música */
+  .w-cartao [data-mic] { width: 11cqw !important; height: 11cqw !important; right: 3cqw !important; bottom: 3cqw !important; border-radius: 3cqw !important; }
+  .w-cartao [data-mic] svg { width: 7cqw; height: 7cqw; }
+  .w-cartao .info { flex: none; width: 100%; padding: 0; }
+  .w-cartao .time { order: 3; width: 84%; }
+  .w-cartao .prog { width: 100%; }
+  .w-cartao .time b, .w-cartao .rings { display: none; }
+  .w-cartao .title { font-size: 7cqw; }
+  .w-cartao :is(.artist, .src) { font-size: 4.8cqw; }
+  .w-cartao .keys { font-size: 8.5cqw; margin-top: 2cqh; }
+  .w-cartao.idle .still { margin: 0; align-items: center; }
+  .w-cartao .still :is(.src2, .date) { font-size: 5cqw; }
+  .w-cartao .still .big-time { font-size: 30cqw; }
+}
+
+/* jogos guardados no canto, com o topo das capas aparecendo; o fundo segue a cor da música */
+.jogos { position: fixed; z-index: 5; left: calc(var(--cm) * 3.6); bottom: 0; padding: calc(var(--cm) * .55) calc(var(--cm) * .6) calc(var(--cm) * .35); border: 1px solid rgb(var(--cor, 196 83 47) / .35); border-bottom: 0; border-radius: calc(var(--cm) * .8) calc(var(--cm) * .8) 0 0; background: linear-gradient(rgb(var(--cor, 196 83 47) / .34), rgb(var(--cor, 196 83 47) / .12)), #0a0c10f2; translate: 0 calc(100% - var(--cm) * 1.9); transition: translate .2s cubic-bezier(.22, 1, .36, 1); }
+.jogos:is(:hover, :focus-within) { translate: 0 0; }
+.jogos.acesa { background: linear-gradient(rgb(var(--jogo) / .28), rgb(var(--jogo) / .1)), #0a0c10f2; border-color: rgb(var(--jogo) / .45); }
+.capas { display: flex; gap: calc(var(--cm) * .45); }
+.capas button { position: relative; width: calc(var(--cm) * 3); height: calc(var(--cm) * 4.5); transition: translate .1s cubic-bezier(.22, 1, .36, 1); }
+.capas img { width: 100%; height: 100%; border-radius: calc(var(--cm) * .3); object-fit: cover; filter: brightness(.6) saturate(.6); }
+.capas button.on { translate: 0 calc(var(--cm) * -.2); }
+.capas button.on img { filter: none; }
+.capas button.on::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: calc(var(--cm) * -.25); height: 2px; background: rgb(var(--jogo)); box-shadow: 0 0 12px rgb(var(--jogo)); }
+.pe { display: flex; justify-content: space-between; gap: 1em; margin-top: calc(var(--cm) * .5); min-height: 1.3em; letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .34); }
+.pe .jogar { color: #ffb257; letter-spacing: inherit; text-transform: inherit; }
+@media (prefers-reduced-motion: reduce) { .jogos, .capas button, [data-tela="meio"] .w-app { transition: none; } }

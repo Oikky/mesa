@@ -54,7 +54,7 @@ def test_apps_soltos_sao_opcionais_e_posicao_antiga_se_aproveita(tmp_path, monke
     assert desk.save("meio", [*desk.DEFAULT["meio"], app])
     assert desk.load()["telas"]["meio"][-1] == app
     meu = [{**i} for i in desk.DEFAULT["meio"]]
-    meu[1]["y"] = 10
+    meu[1]["y"] = 2
     velho = {"id": "atalhos", "x": 4, "y": 16, "w": 26, "h": 2}  # widget que não existe mais
     desk.PATH.write_text(json.dumps({"telas": {"meio": [*meu, velho]}}), encoding="utf-8")
     assert desk.load()["telas"]["meio"] == meu

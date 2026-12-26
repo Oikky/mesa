@@ -7,6 +7,30 @@ const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sáb
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const pad2 = (n) => String(n).padStart(2, "0");
 
+// o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
+// e em 30 passos por segundo, pra pesar pouco na placa de vídeo
+function vitrola(selo) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const giro = selo.animate({ rotate: ["0deg", "360deg"] }, { duration: 1800, iterations: Infinity, easing: "steps(54)" });
+  giro.pause();
+  giro.playbackRate = 0;
+  let alvo = 0, quadro = 0;
+  return (tocando) => {
+    if (Number(tocando) === alvo) return;
+    alvo = Number(tocando);
+    cancelAnimationFrame(quadro);
+    const de = giro.playbackRate, t0 = performance.now();
+    if (alvo) giro.play();
+    const passo = (agora) => {
+      const p = Math.min(1, Math.max(0, (agora - t0) / 1400));
+      giro.playbackRate = de + (alvo - de) * p * (2 - p);
+      if (p < 1) quadro = requestAnimationFrame(passo);
+      else if (!alvo) giro.pause();
+    };
+    quadro = requestAnimationFrame(passo);
+  };
+}
+
 const cartao = {
   nome: "Hora e música",
   mount(el, ctx) {
@@ -50,10 +74,12 @@ const cartao = {
       });
     });
     el.video = (d) => { video = d; cover(coverUrls(st, video)); };
+    const gira = vitrola($(el, ".vinyl i"));
     const paint = () => {
       const on = Boolean(st.title);
       el.classList.toggle("idle", !on);
       el.classList.toggle("playing", Boolean(st.playing));
+      gira(Boolean(st.playing));
       $(el, ".src").textContent = on ? `${st.source || "PC"} · ${st.playing ? "tocando" : "pausado"}`.toUpperCase() : "";
       $(el, ".title").textContent = on ? st.title : "Nada tocando";
       $(el, ".artist").textContent = on ? st.artist || "" : "";
@@ -97,6 +123,21 @@ const cartao = {
     tspec: (d, el) => el.eq.espectro(d),
     troda: (d, el) => el.eq.roda(d.d, d.shift),
     bat(d, el) { $(el, ".rings").replaceChildren(...batteries(d).map((b) => ring(b.pct, "", `${b.pct}%`, b.icon, b.charging))); },
+  },
+};
+
+const relogiao = {
+  nome: "Hora grande",
+  mount(el) {
+    const hora = h("b"), dia = h("span");
+    el.append(hora, dia);
+    const tick = () => {
+      const d = new Date();
+      hora.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      dia.textContent = `${DAYS[d.getDay()]}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
+    };
+    tick();
+    setInterval(tick, 1000);
   },
 };
 
@@ -158,4 +199,4 @@ const baterias = {
 // vazio: o quarto 3D é uma janela do app da Noru, posta por baixo das janelas bem em cima deste espaço
 const noru = { nome: "Quarto da Noru" };
 
-export default { cartao, calendario, relogio, baterias, noru };
+export default { cartao, relogiao, calendario, relogio, baterias, noru };

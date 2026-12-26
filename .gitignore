@@ -38,3 +38,5 @@ config/teclado_eq.json
 config/teclado_presets.json
 
 config/fundo.on
+config/jogos.json
+config/jogos/

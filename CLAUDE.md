@@ -106,8 +106,14 @@ próprio PC em `http://127.0.0.1:8070/desk/index.html?tela=meio|note|direita`. P
 Segue as regras da tela inicial do tablet: grade de células, nada se sobrepõe (solta no lugar livre mais
 perto, com prévia tracejada), apps soltos sem moldura (`apps.js`, pads "abrir programa" postos pelo "Adicionar"), cartão
 parado = hora grande + data + baterias. Ícones grandes dos apps vêm de `server/appicon.py` (`/appicon/<pad>`). Troca de faixa: `swap`/`coverKeeper` em `ui.js`.
-Nada redesenha sem parar (fundo só na troca de cor, vinil não gira): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
+A tela do meio tem o visual "3A": hora grande (widget `relogiao`), cartão em pé com o vinil (só o selo gira enquanto
+toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre pela Steam (`jogos.js`,
+`server/jogos.py`; lista em `config/jogos.json`, capas em `config/jogos/`, horas anotadas à mão).
+Nada mais redesenha sem parar (fundo só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
+
+O que toca no tablet também aparece no cartão do PC: o `Listener.java` manda pro `POST /tablet` (`server/tablet.py`)
+a cada 2 s e recebe de volta os botões apertados no PC. Mesma regra do widget: PC tocando ganha.
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda

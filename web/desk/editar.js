@@ -78,7 +78,7 @@ export function editar(api) {
   addEventListener("mousedown", (e) => {
     if (pop?.contains(e.target) || e.target.closest(".rm")) return;
     if (pop || marked) { close(); return; }
-    if (e.button !== 0 || e.target.closest(".grip")) return;
+    if (e.button !== 0 || e.target.closest(".grip, .jogos")) return;
     from = [e.clientX, e.clientY];
     const target = e.target;
     timer = setTimeout(() => { timer = 0; eatClick(); act(target, ...from); }, HOLD);

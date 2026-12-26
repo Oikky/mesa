@@ -42,6 +42,8 @@ from audio import Mixer  # noqa: E402
 import battery  # noqa: E402
 import appicon  # noqa: E402
 import desk  # noqa: E402
+import jogos  # noqa: E402
+import tablet  # noqa: E402
 from certs import DIR as CERT_DIR, ensure_certs, lan_ips  # noqa: E402
 import icons  # noqa: E402
 from media import Media  # noqa: E402
@@ -71,11 +73,24 @@ loop: asyncio.AbstractEventLoop | None = None
 async def broadcast(msg: dict):
     data = json.dumps(msg, separators=(",", ":"))
     # medidor de volume não vai pras telas do PC: redesenhar 25x por segundo travava o mouse
-    for ws in list(clients - desk_clients if msg.get("t") in ("lvl", "rta") else clients):
+    # as telas do PC podem estar mostrando o que toca no tablet: a música delas vai por desk_media()
+    pula = msg.get("t") in ("lvl", "rta", "media")
+    for ws in list(clients - desk_clients if pula else clients):
         try:
             await ws.send_text(data)
         except Exception:
             clients.discard(ws)
+    if msg.get("t") == "media":
+        await desk_media()
+
+
+def musica_da_tela():
+    return tablet.escolhe(media.snapshot(), time.monotonic())
+
+
+async def desk_media():
+    if desk_clients:
+        await to_desk("media", musica_da_tela())
 
 
 def from_thread(kind):
@@ -276,6 +291,8 @@ async def watch_pc():
     while True:
         if desk_clients:
             await to_desk("pc", await asyncio.to_thread(pcstats.machine))
+            if tablet.estado["mostrando"]:  # o tablet parou de dar notícia: volta pro PC
+                await desk_media()
         await asyncio.sleep(2)
 
 
@@ -451,7 +468,8 @@ async def serve_client(ws: WebSocket):
     try:
         if mixer.state():
             await ws.send_text(json.dumps({"t": "mix", "d": mixer.state()}))
-        await ws.send_text(json.dumps({"t": "media", "d": media.snapshot()}))
+        d = musica_da_tela() if ws in desk_clients else media.snapshot()
+        await ws.send_text(json.dumps({"t": "media", "d": d}))
         await ws.send_text(json.dumps({"t": "teclado", "d": teclado.estado()}))
         await ws.send_text(json.dumps({"t": "pads", "d": pads.load()}))
         await ws.send_text(json.dumps({"t": "video", "d": video.snapshot()}))
@@ -483,6 +501,8 @@ async def serve_client(ws: WebSocket):
             elif t == "teclado":  # botão na capa do widget do PC
                 teclado.modo(msg.get("capa"))
                 await broadcast({"t": "teclado", "d": teclado.estado()})
+            elif t == "media" and ws in desk_clients and tablet.estado["mostrando"]:
+                tablet.pedir(msg.get("a"))
             elif t == "media":
                 asyncio.create_task(media.command(msg["a"], msg.get("v")))
             elif t == "default":
@@ -558,6 +578,8 @@ async def serve_client(ws: WebSocket):
                 noru.rect(msg)
             elif t == "noru-cores" and ws in desk_clients:
                 noru.cores(msg.get("cores"))
+            elif t == "jogo" and ws in desk_clients:
+                await asyncio.to_thread(jogos.abrir, msg.get("id"))
             elif t == "tarefa" and ws in desk_clients:
                 pcstats.marcar(msg.get("i"), msg.get("feita"))
                 await to_desk("tarefas", pcstats.tarefas())
@@ -608,7 +630,7 @@ async def mcicon(inst: str, world: str):
 
 @app.get("/art/{h}")
 async def art(h: str):
-    item = media.art.get(h)
+    item = media.art.get(h) or tablet.arte(h)
     if not item:
         return Response(status_code=404)
     data, ctype = item
@@ -692,6 +714,26 @@ async def widget(req: Request, a: str = ""):
             mixer.set_mute("master", not mx.get("mute"))
         await asyncio.sleep(0.35)  # o mixer aplica na thread dele
     return widget_state()
+
+
+@app.post("/tablet")
+async def tablet_state(req: Request):
+    """O que toca no tablet (app Android). A resposta leva os botões apertados no cartão do PC."""
+    if (req.headers.get("origin") and not own_origin(req)) or not paired(req):
+        return Response(status_code=403)
+    corpo = await req.body()
+    if len(corpo) > 2 * tablet.ARTE_MAX:
+        return Response(status_code=413)
+    try:
+        dados = json.loads(corpo)
+    except ValueError:
+        return Response(status_code=400)
+    antes = tablet.estado["mostrando"]
+    resposta = tablet.recebe(dados, time.monotonic())
+    musica_da_tela()  # atualiza o "mostrando"
+    if antes or tablet.estado["mostrando"]:
+        await desk_media()
+    return resposta
 
 
 pair_lock = asyncio.Lock()
@@ -985,6 +1027,7 @@ async def desk_ws(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
         if weather_now:
             await ws.send_text(json.dumps({"t": "clima", "d": weather_now}))
+        await ws.send_text(json.dumps({"t": "jogos", "d": jogos.load()}))
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
@@ -1032,6 +1075,14 @@ async def noru_capa(req: Request):  # a mesma de /art, com CORS: o app 3D é uma
 for path, fn in (("/art/{h}", art), ("/icon/{key}", channel_icon),
                  ("/padimg/{name}", pad_img), ("/padbg/{pad_id}", pad_bg_file)):
     setup.add_api_route(path, fn)
+
+
+@setup.get("/jogos/{name}")
+async def jogo_capa(req: Request, name: str):
+    f = jogos.CAPAS / Path(name).name
+    if not from_this_pc(req) or not f.is_file():
+        return Response(status_code=404)
+    return FileResponse(f)
 
 
 @setup.get("/appicon/{pad_id}")

@@ -13,8 +13,8 @@ def _items(rows):
 
 
 DEFAULT = {
-    "meio": _items([("cartao", 4, 1, 26, 8), ("calendario", 4, 9, 6, 6), ("baterias", 10, 9, 14, 6),
-                    ("relogio", 24, 9, 6, 6)]),
+    "meio": _items([("relogiao", 4, 6, 9, 5), ("calendario", 21, 3, 6, 6), ("relogio", 21, 9, 6, 6),
+                    ("cartao", 27, 3, 6, 9), ("baterias", 27, 12, 6, 3)]),
     "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
                     ("energia", 8, 6, 8, 2)]),
     "direita": _items([("mixer", 2, 0, 14, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 14, 3),

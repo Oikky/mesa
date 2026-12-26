@@ -5,7 +5,7 @@ import meio from "./meio.js";
 import som from "./som.js";
 import note from "./note.js";
 import { appWidget } from "./apps.js";
-import { LAYOUTS, vestir } from "./estilos.js";
+import { jogos } from "./jogos.js";
 import { editar } from "./editar.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
@@ -15,10 +15,9 @@ const MIN = [3, 2];
 const tela = new URLSearchParams(location.search).get("tela") in SCREENS
   ? new URLSearchParams(location.search).get("tela") : "meio";
 const [cols, rows] = GRID[tela];
-const estilo = new URLSearchParams(location.search).get("estilo");
 // monitor em px de verdade (o app fundo/ manda): pro quarto da Noru saber onde fica na tela
-const mon = (new URLSearchParams(location.search).get("mon") || "").split(",").map(Number);  // prévia: só olha, não mexe em nada
-if (estilo) Object.assign(document.documentElement.dataset, { estilo, tela });
+const mon = (new URLSearchParams(location.search).get("mon") || "").split(",").map(Number);
+document.documentElement.dataset.tela = tela;
 const grade = document.getElementById("grade");
 const live = new Map();  // id -> { def, el, body, item }
 const last = {};         // última mensagem de cada tipo, pra widget que monta depois
@@ -31,7 +30,7 @@ let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = 
 
 export const ctx = {
   tela,
-  send(msg) { if (ws?.readyState === 1 && (!estilo || msg.t === "panel")) ws.send(JSON.stringify(msg)); },
+  send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); },
   last,
   // um painel aberto na tela: o quarto da Noru (janela por cima do fundo) sai da frente e volta depois
   tapar(v) {
@@ -112,7 +111,7 @@ function apps() {
 
 // tamanho de quem entra na tela (cabe menor se precisar)
 const SIZE = {
-  cartao: [26, 8], calendario: [6, 6], baterias: [14, 6], relogio: [6, 6], noru: [8, 8], mixer: [15, 8], vinil: [10, 8],
+  cartao: [6, 9], relogiao: [9, 5], calendario: [6, 6], baterias: [14, 6], relogio: [6, 6], noru: [8, 8], mixer: [15, 8], vinil: [10, 8],
   saidas: [15, 3], eq: [10, 3], pads: [6, 4], fila: [9, 4], call: [10, 4], clima: [7, 3], pc: [8, 3], tarefas: [7, 5],
   rede: [8, 3], energia: [8, 2],
 };
@@ -186,7 +185,8 @@ function onMessage(msg) {
     ver = msg.d;
     return;
   }
-  if (msg.t === "desk") return layout(LAYOUTS[estilo]?.[tela] ?? msg.d.telas[tela]);
+  if (msg.t === "desk") return layout(msg.d.telas[tela]);
+  if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
@@ -201,19 +201,16 @@ function connect() {
 }
 
 grade.append(ghost);
-if (!estilo) {
-  editar({
-    catalog: () => [
-      ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome })),
-      ...openPads().filter((p) => !live.has(`app:${p.id}`)).map((p) => ({ id: `app:${p.id}`, nome: p.label || "App", app: true })),
-    ],
-    put,
-    drop(id) { live.get(id)?.el.remove(); live.delete(id); save(); },
-    cellAt: (x, y) => [Math.floor((x - off[0]) / cell), Math.floor((y - off[1]) / cell)],
-    idOf: (el) => [...live].find(([, w]) => w.el === el)?.[0],
-  });
-}
-if (estilo) vestir(estilo, tela, grade);
+editar({
+  catalog: () => [
+    ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome })),
+    ...openPads().filter((p) => !live.has(`app:${p.id}`)).map((p) => ({ id: `app:${p.id}`, nome: p.label || "App", app: true })),
+  ],
+  put,
+  drop(id) { live.get(id)?.el.remove(); live.delete(id); save(); },
+  cellAt: (x, y) => [Math.floor((x - off[0]) / cell), Math.floor((y - off[1]) / cell)],
+  idOf: (el) => [...live].find(([, w]) => w.el === el)?.[0],
+});
 addEventListener("resize", resize);
 resize();
 connect();
