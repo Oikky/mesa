@@ -64,6 +64,8 @@ public class Mesa extends AppWidgetProvider {
 
     static class Ring {
         final int icon; final String name; final int pct; final boolean charging;
+        int dir = -1;      // fone com os dois lados: pct é o esquerdo, este o direito (meia argola cada)
+        String lado = "";  // fone com um lado só: "E" ou "D"
         Ring(int icon, String name, int pct, boolean charging) { this.icon = icon; this.name = name; this.pct = pct; this.charging = charging; }
     }
 
@@ -206,7 +208,13 @@ public class Mesa extends AppWidgetProvider {
                 if (pen && lvl < 0) continue;  // teclado/mouse sem bateria informada: não ocupa anel
                 String nm = d.getName() == null ? (pen ? "Caneta" : "Fone") : d.getName();
                 if (pen && nm.toLowerCase(java.util.Locale.ROOT).contains("pen")) nm = "Caneta";
-                out.add(new Ring(pen ? R.drawable.ic_pen : R.drawable.ic_headphones, nm, lvl, false));
+                int[] l = pen ? null : Fone.lados(c, d);
+                int e = l == null ? -1 : l[0], dir = l == null ? -1 : l[1];
+                // quem informa os lados é fone sem fio: ganha o símbolo dos dois foninhos
+                Ring r = new Ring(pen ? R.drawable.ic_pen : e >= 0 || dir >= 0 ? R.drawable.ic_earbuds : R.drawable.ic_headphones, nm, e >= 0 ? e : dir >= 0 ? dir : lvl, false);
+                if (e >= 0 && dir >= 0) r.dir = dir;
+                else if (e >= 0 || dir >= 0) r.lado = e >= 0 ? "E" : "D";
+                out.add(r);
             }
         } catch (Exception ignored) { /* sem permissão de Bluetooth: sem anel do fone */ }
     }

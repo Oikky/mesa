@@ -89,8 +89,8 @@ public class Ajustes extends Activity {
         perm("Ver o que toca no tablet", "Acesso a notificações (só lê a música e os controles)", listener(),
                 () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(this, Listener.class).flattenToString())));
-        perm("Bateria dos fones", "Dispositivos Bluetooth por perto", checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED,
-                () -> requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1));
+        perm("Bateria dos fones", "Dispositivos Bluetooth por perto", checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED,
+                () -> requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}, 1));
         perm("Papel de parede animado", "Mesa · Brilho (fundo com a cor da música)", Wall.active(this),
                 () -> startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                         .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(this, Wall.class))));

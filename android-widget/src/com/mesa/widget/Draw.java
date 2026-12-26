@@ -297,19 +297,37 @@ class Draw {
     }
     static final String[] DAYS_LONG = {"domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"};
 
+    private void meia(RectF oval, Paint p, float de, float giro, int pct) {
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(W18);
+        cv.drawArc(oval, de, giro, false, p);
+        if (pct <= 0) return;
+        p.setColor(pct <= 20 ? 0xFFFF6B5E : Color.WHITE);
+        cv.drawArc(oval, de, giro * Math.min(100, pct) / 100f * ringT, false, p);
+    }
+
     void ring(Mesa.Ring r, float x, float top, float rw) {
         float cx = x + rw / 2, cy = top + rw / 2, rad = rw * .44f, st = rw * .09f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(st);
-        p.setColor(W18);
-        cv.drawCircle(cx, cy, rad, p);
-        if (r.pct > 0) {
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(r.pct <= 20 ? 0xFFFF6B5E : Color.WHITE);
-            cv.drawArc(new RectF(cx - rad, cy - rad, cx + rad, cy + rad), -90, 3.6f * Math.min(100, r.pct) * ringT, false, p);
+        RectF oval = new RectF(cx - rad, cy - rad, cx + rad, cy + rad);
+        if (r.dir >= 0) {  // uma argola, meia de cada lado, enchendo de baixo pra cima
+            meia(oval, p, 100, 160, r.pct);
+            meia(oval, p, 80, -160, r.dir);
+        } else {
+            p.setColor(W18);
+            cv.drawCircle(cx, cy, rad, p);
+            if (r.pct > 0) {
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(r.pct <= 20 ? 0xFFFF6B5E : Color.WHITE);
+                cv.drawArc(oval, -90, 3.6f * Math.min(100, r.pct) * ringT, false, p);
+            }
         }
         icon(r.icon, cx, cy, rw * .38f, Color.WHITE);
-        String num = r.pct < 0 ? "—" : r.pct + "%";
+        Paint lp = paint(interSemi, rw * .15f, Color.WHITE);
+        if (r.dir >= 0 || "E".equals(r.lado)) cv.drawText("E", cx - rw * .31f, cy + rw * .055f, lp);
+        if (r.dir >= 0 || "D".equals(r.lado)) cv.drawText("D", cx + rw * .31f - lp.measureText("D"), cy + rw * .055f, lp);
+        String num = r.dir >= 0 ? r.pct + " · " + r.dir + "%" : r.pct < 0 ? "—" : r.pct + "%";
         Paint np = paint(interSemi, 18 * u, Color.WHITE);
         np.setFontFeatureSettings("tnum");
         float w = np.measureText(num) + (r.charging ? 16 * u : 0), ty = top + rw + 14 * u + 16 * u;

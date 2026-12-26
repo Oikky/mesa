@@ -122,7 +122,7 @@ const cartao = {
     teq: (d, el) => el.eq.estado(d),
     tspec: (d, el) => el.eq.espectro(d),
     troda: (d, el) => el.eq.roda(d.d, d.shift),
-    bat(d, el) { $(el, ".rings").replaceChildren(...batteries(d).map((b) => ring(b.pct, "", `${b.pct}%`, b.icon, b.charging))); },
+    bat(d, el) { $(el, ".rings").replaceChildren(...batteries(d).map((b) => ring(b.pct, "", texto(b), b.icon, b.charging, b.dir, b.lado))); },
   },
 };
 
@@ -186,13 +186,15 @@ const relogio = {
 const batteries = (d) => [
   ...(d.laptop ? [{ name: "Notebook", icon: "laptop", ...d.laptop }] : []),
   ...(d.bt || []).map((b) => ({ ...b, icon: "headphones" })),
+  ...(d.tablet || []),
 ];
+const texto = (b) => (b.dir >= 0 ? `${b.pct} · ${b.dir}%` : b.pct < 0 ? "—" : `${b.pct}%`);
 
 const baterias = {
   nome: "Baterias",
   mount(el) { el.append(h("div", "empty", "Lendo baterias…")); },
   on: {
-    bat(d, el) { el.replaceChildren(...batteries(d).map((b) => ring(b.pct, b.name, `${b.pct}%`, b.icon, b.charging))); },
+    bat(d, el) { el.replaceChildren(...batteries(d).map((b) => ring(b.pct, b.name, texto(b), b.icon, b.charging, b.dir, b.lado))); },
   },
 };
 

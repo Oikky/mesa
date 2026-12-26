@@ -267,7 +267,8 @@ async def watch_spotify():
 
 def battery_state():
     st = mixer.state() or {}
-    return {"laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []])}
+    return {"laptop": battery.laptop(), "bt": battery.bluetooth([d["name"] for d in st.get("devices") or []]),
+            "tablet": tablet.aneis(time.monotonic())}
 
 
 async def watch_battery():
@@ -728,6 +729,12 @@ async def tablet_state(req: Request):
         dados = json.loads(corpo)
     except ValueError:
         return Response(status_code=400)
+    if time.monotonic() - tablet.estado["ts"] > 60:  # pra dar pra ver no log se o app do tablet está falando
+        print("tablet: mandando o que toca", flush=True)
+    if isinstance(dados, dict) and "aneis" in dados:  # só baterias: não mexe no que está tocando
+        tablet.recebe_aneis(dados, time.monotonic())
+        await broadcast({"t": "bat", "d": battery_state()})
+        return {}
     antes = tablet.estado["mostrando"]
     resposta = tablet.recebe(dados, time.monotonic())
     musica_da_tela()  # atualiza o "mostrando"

@@ -112,6 +112,10 @@ toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre 
 Nada mais redesenha sem parar (fundo só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
+Baterias: o `Listener.java` manda a cada 30 s `{aneis}` pro mesmo `POST /tablet` (tablet, caneta, fone). Os lados do
+fone QCY vêm do BLE (`Fone.java`: anúncio 0x521C num endereço diferente do de áudio → serviço a001, característica
+0008 = [esq, dir, estojo], bit 7 = carregando). Uma argola: meia de cada lado; um lado só = argola inteira com E/D.
+
 O que toca no tablet também aparece no cartão do PC: o `Listener.java` manda pro `POST /tablet` (`server/tablet.py`)
 a cada 2 s e recebe de volta os botões apertados no PC. Mesma regra do widget: PC tocando ganha.
 

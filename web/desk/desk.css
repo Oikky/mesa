@@ -57,6 +57,7 @@ svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width
 .rings .ring { font-size: 8cqh; gap: 3cqh; }
 .rings .ring > svg:first-child { width: 34cqh; height: 34cqh; }
 .rings .ring > svg.ic { top: 17cqh; font-size: 12cqh; }
+.rings .ring .lado { top: 17cqh; font-size: 5cqh; } .rings .ring .lado.e { left: calc(50% - 11cqh); } .rings .ring .lado.d { right: calc(50% - 11cqh); }
 
 .w-calendario .body { padding: 0 9%; display: flex; flex-direction: column; justify-content: center; }
 .w-calendario .body > .dim { font-size: 6.5cqmin; }
@@ -80,8 +81,11 @@ svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width
 .w-baterias .body { display: flex; align-items: center; justify-content: space-evenly; }
 .ring { position: relative; display: grid; justify-items: center; font-size: 9cqmin; }
 .ring > svg:first-child { width: 48cqmin; height: 48cqmin; rotate: -90deg; }
-.ring circle { fill: none; stroke: #fff3; stroke-width: 9; }
-.ring circle.on { stroke: #fff; stroke-linecap: round; }
+.ring circle, .ring path { fill: none; stroke: #fff3; stroke-width: 9; }
+.ring path { stroke-linecap: round; }
+.ring .lado { position: absolute; top: 24cqmin; translate: 0 -50%; font: 600 7cqmin "Inter", sans-serif; }
+.ring .lado.e { left: calc(50% - 15cqmin); } .ring .lado.d { right: calc(50% - 15cqmin); }
+.ring circle.on, .ring path.on { stroke: #fff; stroke-linecap: round; }
 .ring > svg.ic { position: absolute; top: 24cqmin; translate: 0 -50%; font-size: 16cqmin; }
 .ring span { font-size: 7cqmin; }
 

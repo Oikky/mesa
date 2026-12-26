@@ -16,6 +16,30 @@ def _seg(v):
     return float(v) if type(v) in (int, float) and math.isfinite(v) and v >= 0 else 0.0
 
 
+ANEIS_VELHO = 90  # o app manda a cada 30 s
+ICONES = {"tablet", "pencil", "headphones", "earbuds"}
+_aneis = {"lista": [], "ts": 0.0}
+
+
+def _pct(v):
+    return v if type(v) is int and 0 <= v <= 100 else -1
+
+
+def recebe_aneis(d, agora):
+    """Baterias do tablet e do que está ligado nele (fone com os dois lados: pct = esquerdo, dir = direito)."""
+    lista = d.get("aneis") if isinstance(d, dict) else None
+    _aneis["lista"] = [{
+        "icon": a.get("icon") if a.get("icon") in ICONES else "headphones",
+        "name": str(a.get("name") or "")[:40], "pct": _pct(a.get("pct")), "charging": a.get("charging") is True,
+        "dir": _pct(a.get("dir")), "lado": a.get("lado") if a.get("lado") in ("E", "D") else "",
+    } for a in (lista if isinstance(lista, list) else [])[:6] if isinstance(a, dict)]
+    _aneis["ts"] = agora
+
+
+def aneis(agora):
+    return _aneis["lista"] if agora - _aneis["ts"] < ANEIS_VELHO else []
+
+
 def recebe(d, agora):
     """Guarda o estado do tablet e devolve o que ele tem que fazer: {"cmd": [...], "falta": mandar a capa}."""
     d = d if isinstance(d, dict) else {}

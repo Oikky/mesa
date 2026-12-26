@@ -51,9 +51,21 @@ export function coverKeeper(apply) {
 }
 
 /** Anel de carga/uso, o mesmo desenho das baterias do tablet. */
-export function ring(pct, name, label, mark, zap) {
+export function ring(pct, name, label, mark, zap, dir = -1, lado = "") {
   const c = h("div", "ring");
-  c.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle class="on" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${Number(pct) || 0} 100"/></svg>${icon(mark)}`;
+  const meio = dir >= 0;
+  // fone com os dois lados: uma argola, meia de cada, enchendo de baixo pra cima (o svg já vem girado -90°)
+  const meia = (sweep, v) => {
+    const d = `M50 92 A42 42 0 0 ${sweep} 50 8`;
+    return `<path d="${d}" pathLength="100" stroke-dasharray="90 200" stroke-dashoffset="-5"/>` +
+      (v > 0 ? `<path class="on" d="${d}" pathLength="100" stroke-dasharray="${0.9 * Math.min(100, v)} 200" stroke-dashoffset="-5"/>` : "");
+  };
+  const arcos = meio
+    ? `<g transform="rotate(90 50 50)">${meia(1, Number(pct))}${meia(0, Number(dir))}</g>`
+    : `<circle cx="50" cy="50" r="42"/><circle class="on" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${Number(pct) || 0} 100"/>`;
+  c.innerHTML = `<svg viewBox="0 0 100 100">${arcos}</svg>${icon(mark)}`;
+  if (meio || lado === "E") c.append(h("i", "lado e", "E"));
+  if (meio || lado === "D") c.append(h("i", "lado d", "D"));
   const value = h("b", "", label);
   if (zap) value.insertAdjacentHTML("beforeend", icon("zap"));
   c.append(value);

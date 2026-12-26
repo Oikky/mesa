@@ -5,6 +5,7 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.media.MediaMetadata;
+import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.NotificationListenerService;
@@ -43,6 +44,27 @@ public class Listener extends NotificationListenerService {
     final Runnable tick = () -> net.execute(this::send);
     long lastPlaying;
     boolean wantArt, told;
+
+    // baterias do tablet, da caneta e do fone pro PC, a cada 30 s
+    final Runnable baterias = new Runnable() {
+        @Override public void run() {
+            net.execute(() -> {
+                try {
+                    String base = Mesa.base(Listener.this);
+                    if (base.isEmpty()) return;
+                    BatteryManager bm = getSystemService(BatteryManager.class);
+                    List<Mesa.Ring> l = new ArrayList<>();
+                    Mesa.headsets(Listener.this, l);
+                    JSONArray a = new JSONArray().put(new JSONObject().put("icon", "tablet").put("name", "Tablet")
+                            .put("pct", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("charging", bm.isCharging()));
+                    for (Mesa.Ring r : l) a.put(new JSONObject().put("icon", r.icon == R.drawable.ic_pen ? "pencil" : r.icon == R.drawable.ic_earbuds ? "earbuds" : "headphones")
+                            .put("name", r.name).put("pct", r.pct).put("dir", r.dir).put("lado", r.lado));
+                    post(base + "/tablet", new JSONObject().put("aneis", a));
+                } catch (Exception ignored) { /* PC fora do ar: tenta na próxima */ }
+            });
+            h.postDelayed(this, 30000);
+        }
+    };
 
     void send() {
         boolean again = false;
@@ -106,11 +128,14 @@ public class Listener extends NotificationListenerService {
         ComponentName me = new ComponentName(this, Listener.class);
         m.addOnActiveSessionsChangedListener(sessions, me, h);
         watch(m.getActiveSessions(me));
+        h.removeCallbacks(baterias);
+        h.post(baterias);
     }
 
     @Override public void onListenerDisconnected() {
         getSystemService(MediaSessionManager.class).removeOnActiveSessionsChangedListener(sessions);
         watch(null);
         h.removeCallbacks(tick);
+        h.removeCallbacks(baterias);
     }
 }
