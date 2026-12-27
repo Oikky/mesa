@@ -260,7 +260,7 @@ def _rodar(ligada):
     u.RegisterClassW(ctypes.byref(WNDCLASS(proc=janela, inst=inst, nome="Shell_TrayWnd")))
     espera = threading.Event()
     while True:
-        while not ligada():
+        while not ligada() or not do_explorer():  # no login, a barra do Explorer nasce primeiro
             espera.wait(2)
         eu = u.CreateWindowExW(0x08000088, "Shell_TrayWnd", None, 0x80000000, 0, 0, 0, 0, None, None, inst, None)
         if not eu:

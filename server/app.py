@@ -16,11 +16,6 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import uvicorn
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
-
 # COM da thread principal em modo MTA: sem isso o comtypes abre em STA e as
 # chamadas assíncronas do WinRT (painel de mídia) nunca terminam.
 sys.coinit_flags = 0
@@ -38,6 +33,16 @@ if sys.stdout is None or sys.stderr is None:
     if not os.environ.get("MESA_CHILD") and log.exists() and log.stat().st_size > 1_000_000:
         log.replace(log.with_suffix(".old.log"))
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
+import vigia  # noqa: E402
+
+if __name__ == "__main__" and sys.executable.lower().endswith("pythonw.exe") and not os.environ.get("MESA_CHILD"):
+    vigia.supervise(__file__, HTTPS_PORT)  # antes de carregar o resto: este processo só vigia
+    sys.exit()
+
+import uvicorn  # noqa: E402
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
 from audio import Mixer  # noqa: E402
 import bandeja  # noqa: E402
 import battery  # noqa: E402
@@ -218,11 +223,8 @@ def fundo_rodando():
 
 def liga_fundo():
     """Fundo das telas (fundo/, Electron), se este PC usa (config/fundo.on) e ele não está aberto."""
-    exe = ROOT / "fundo" / "node_modules" / "electron" / "dist" / "electron.exe"
-    if (ROOT / "config" / "fundo.on").exists() and exe.exists() and not fundo_rodando():
-        with open(ROOT / "logs" / "fundo.log", "ab") as log:
-            subprocess.Popen([str(exe), str(ROOT / "fundo")], stdout=log, stderr=log, cwd=ROOT / "fundo",
-                             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    if (ROOT / "config" / "fundo.on").exists() and not fundo_rodando():
+        vigia.abre_fundo()
 
 
 async def watch_fundo():
@@ -1434,14 +1436,8 @@ async def desk_guard(req, call_next):
 setup.mount("/", StaticFiles(directory=WEB), name="web")
 
 
-def already_running():
-    with socket.socket() as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", HTTPS_PORT)) == 0
-
-
 async def main():
-    if already_running():
+    if vigia.ocupada(HTTPS_PORT):
         print(f"  A Mesa já está rodando (porta {HTTPS_PORT} ocupada).")
         return
     # tablet que some da rede (tela apagou, Wi-Fi caiu) gera esse erro no Windows: não é problema
@@ -1450,7 +1446,6 @@ async def main():
             lp.default_exception_handler(ctx)
     asyncio.get_running_loop().set_exception_handler(quiet)
     crt, key = ensure_certs()
-    upd["ts"] = await asyncio.to_thread(tailscale.url)
     https = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=HTTPS_PORT,
                                           ssl_certfile=crt, ssl_keyfile=key,
                                           log_level="warning", ws_ping_interval=10))
@@ -1460,34 +1455,23 @@ async def main():
     for ip in lan_ips():
         print(f"    app:          https://{ip}:{HTTPS_PORT}/")
         print(f"    configurar:   http://{ip}:{HTTP_PORT}/")
-    if upd["ts"]:
-        print(f"    tailscale:    {upd['ts']}  (instalar como app no tablet por aqui)")
     print("  Ctrl+C pra parar.\n")
+    procura = asyncio.create_task(acha_tailscale())
     await asyncio.gather(https.serve(), http.serve())
+    procura.cancel()
 
 
-def supervise():
-    """Sem janela, a Mesa roda num processo filho: se ele cair (crash nativo do COM/áudio não deixa
-    rastro no log), volta sozinho em 2 s. Parar Mesa.bat mata os dois (mesma linha de comando)."""
-    while True:
-        t0 = time.monotonic()
-        code = subprocess.call([sys.executable, __file__], env={**os.environ, "MESA_CHILD": "1"})
-        if code == 0:  # saída normal (ex.: já tinha outra Mesa rodando)
-            return
-        # -1 (4294967295) = morto pelo Stop-Process do Parar Mesa.bat, não é crash
-        print(f"[mesa] {time.strftime('%d/%m %H:%M:%S')} servidor saiu (código {code}); reiniciando", flush=True)
-        if time.monotonic() - t0 < 10:  # caindo logo ao ligar: não ficar em loop rápido
-            time.sleep(30)
-        time.sleep(2)
+async def acha_tailscale():
+    """No login o Tailscale demora a conectar: a Mesa sobe sem esperar por ele e procura o endereço de novo."""
+    for espera in (0, 5, 15, 30, 60, 120):
+        await asyncio.sleep(espera)
+        upd["ts"] = await asyncio.to_thread(tailscale.url)
+        if upd["ts"]:
+            print(f"    tailscale:    {upd['ts']}  (instalar como app no tablet por aqui)")
+            return await broadcast({"t": "upd", "d": upd})
 
 
 if __name__ == "__main__":
     import faulthandler
     faulthandler.enable(sys.stderr)  # crash nativo deixa a pilha no log
-    if sys.executable.lower().endswith("pythonw.exe") and not os.environ.get("MESA_CHILD"):
-        if already_running():
-            print(f"  A Mesa já está rodando (porta {HTTPS_PORT} ocupada).")
-        else:
-            supervise()
-    else:
-        asyncio.run(main())
+    asyncio.run(main())

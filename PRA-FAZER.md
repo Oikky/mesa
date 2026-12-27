@@ -58,6 +58,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       o app dele (developer.spotify.com, redirect `http://127.0.0.1:8070/spotify/callback`).
 
 ## Próximo
+- [ ] 27/12: conferir no próximo login de verdade se as telas e a tela de apps abrem rápido (religando na mão: telas
+      em ~1 s, servidor em ~2 s; antes o servidor esperava 10 s e levou 24 s) e se os ícones não quebram mais.
 - [ ] Luiz: rodar `Atualizar tudo.bat` no PC dele (cria a tarefa de ligar no login) e atualizar o app
       por dentro (7 → 12). Ele vai ver o cartão virar widget e os atalhos virarem apps na grade.
 - [ ] Testar no tablet com música tocando: "Tudo junto" pulando sozinho pro PC/tablet quando começa a

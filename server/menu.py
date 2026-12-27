@@ -7,9 +7,19 @@ import subprocess
 from pathlib import Path
 
 CONFIG = Path(__file__).parent.parent / "config" / "apps.json"
+LISTA = CONFIG.with_name("apps-lista.json")  # a última leitura: a tela já abre cheia quando o PC liga
 LIXO = re.compile(r"uninstall|desinstal|eula|manual|license|release notes|readme|documentation|\.txt|reset|\(create|"
                   r"rewire|show audio|wow\)|^website$|sample|tools for|command prompt|odbc|configura(r|tion) |docs", re.I)
-apps = []  # [{id, nome}] da última leitura
+
+
+def guardada():
+    try:
+        return [{"id": str(a["id"]), "nome": str(a["nome"])} for a in json.loads(LISTA.read_text(encoding="utf-8"))]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+apps = guardada()  # [{id, nome}]
 
 
 def filtra(brutos):
@@ -24,7 +34,10 @@ def ler():
     try:
         saida = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, timeout=30,
                                creationflags=subprocess.CREATE_NO_WINDOW).stdout.decode("utf-8-sig")
-        apps[:] = filtra(json.loads(saida))
+        lista = filtra(json.loads(saida))
+        if lista and lista != apps:
+            apps[:] = lista
+            LISTA.write_text(json.dumps(lista, ensure_ascii=False), encoding="utf-8")
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"[menu] {e!r}")
     return apps

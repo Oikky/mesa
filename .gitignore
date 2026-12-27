@@ -45,3 +45,4 @@ config/barra.on
 config/barra.json
 config/barra-antes.json
 config/apps.json
+config/apps-lista.json

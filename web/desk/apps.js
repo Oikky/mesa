@@ -1,5 +1,5 @@
 // Um atalho de programa solto na grade: ícone e nome, sem moldura (como os apps no tablet).
-import { h, icon } from "./ui.js";
+import { h, icon, teima } from "./ui.js";
 
 export const appWidget = (padId) => ({
   nome: "Atalho",
@@ -16,14 +16,14 @@ export const appWidget = (padId) => ({
       img.className = "face";
       img.alt = "";
       img.draggable = false;
-      img.src = /youtube\.com/.test(p.action?.target || "") ? "/desk/youtube.svg"
+      const src = /youtube\.com/.test(p.action?.target || "") ? "/desk/youtube.svg"
         : `/appicon/${encodeURIComponent(padId)}?v=${encodeURIComponent(p.action?.target || "")}`;
-      img.onerror = () => {
+      teima(img, src, () => {
         const face = h("div", "face plate");
         if (/^(\/|https?:)/.test(p.bg || "")) face.style.backgroundImage = `url("${encodeURI(p.bg)}")`;
         else face.innerHTML = icon(p.icon || "app-window");
-        img.replaceWith(face);
-      };
+        return face;
+      });
       el.replaceChildren(img, h("span", "", p.label || ""));
       el.setAttribute("role", "button");
     },

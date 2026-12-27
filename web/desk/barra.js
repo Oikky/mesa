@@ -1,5 +1,5 @@
 // A barra (Dock) da tela principal: programas, hora e, na capa, música e baterias. O app fundo/ põe por cima.
-import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, opcoes } from "./ui.js";
+import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, opcoes, teima } from "./ui.js";
 
 import { manete } from "./manete.js";
 import { teclado } from "./teclado.js";
@@ -185,9 +185,8 @@ function cria(a) {
   b.title = a.nome;
   img.alt = a.nome;
   img.draggable = false;
-  img.src = `/barra-icon/${encodeURIComponent(a.id)}`;
-  img.onerror = () => img.replaceWith(h("b", "", a.nome.slice(0, 2)));
   b.append(img);
+  teima(img, `/barra-icon/${encodeURIComponent(a.id)}`, () => h("b", "", a.nome.slice(0, 2)));
   return b;
 }
 

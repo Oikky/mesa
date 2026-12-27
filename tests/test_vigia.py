@@ -1,0 +1,32 @@
+import json
+import socket
+
+import appicon
+import menu
+import vigia
+
+
+def test_porta_ocupada():
+    with socket.socket() as s:
+        s.bind(("0.0.0.0", 0))
+        s.listen()
+        porta = s.getsockname()[1]
+        assert vigia.ocupada(porta)
+    assert not vigia.ocupada(porta)
+
+
+def test_icone_que_falhou_no_login_e_tentado_de_novo(monkeypatch):
+    respostas = [None, b"png"]
+    monkeypatch.setattr(appicon, "_extrair", lambda nome: respostas.pop(0))
+    alvo = r"shell:AppsFolder\teste-do-login"
+    assert appicon.png(alvo) is None
+    assert appicon.png(alvo) == appicon.png(alvo) == b"png"  # o que deu certo fica guardado
+
+
+def test_lista_de_apps_guardada(tmp_path, monkeypatch):
+    monkeypatch.setattr(menu, "LISTA", tmp_path / "apps-lista.json")
+    assert menu.guardada() == []
+    menu.LISTA.write_text("[{", encoding="utf-8")
+    assert menu.guardada() == []
+    menu.LISTA.write_text(json.dumps([{"id": "a", "nome": "Ação"}]), encoding="utf-8")
+    assert menu.guardada() == [{"id": "a", "nome": "Ação"}]

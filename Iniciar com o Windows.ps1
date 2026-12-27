@@ -17,8 +17,9 @@ $eu = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $acao = New-ScheduledTaskAction -Execute (Join-Path $dir '.venv\Scripts\pythonw.exe') `
     -Argument ('"' + (Join-Path $dir 'server\app.py') + '"') -WorkingDirectory $dir
 $gatilho = New-ScheduledTaskTrigger -AtLogOn -User $eu
-$gatilho.Delay = 'PT10S'  # deixa a rede e o áudio subirem antes
+# prioridade 4 = normal; o padrão das tarefas (7) deixa disco e processador por último, bem na hora do login
 $ajustes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -Priority 4 `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
 $quem = New-ScheduledTaskPrincipal -UserId $eu -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilho -Settings $ajustes -Principal $quem `

@@ -204,3 +204,19 @@ export function h(tag, cls, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+
+/** Ícone que falhou (Mesa reiniciando, Windows acabando de ligar) tenta de novo por uns 15 s, em vez de ficar
+ *  quebrado até recarregar. Enquanto isso fica o que `reserva` devolver, ou nada. */
+export function teima(img, src, reserva) {
+  let vez = 0, posto = img;
+  img.onload = () => {
+    img.style.visibility = "";
+    if (posto !== img) { posto.replaceWith(img); posto = img; }
+  };
+  img.onerror = () => {
+    img.style.visibility = "hidden";
+    if (reserva && posto === img) { posto = reserva(); img.replaceWith(posto); }
+    if (vez < 5) setTimeout(() => { img.src = `${src}${src.includes("?") ? "&" : "?"}vez=${vez}`; }, 500 * 2 ** vez++);
+  };
+  img.src = src;
+}

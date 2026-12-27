@@ -57,17 +57,14 @@ class Media:
         self._cand_at = 0.0
 
     async def run(self):
-        self.manager = await Manager.request_async()
         while True:
             try:
+                self.manager = self.manager or await Manager.request_async()  # no login pode falhar de primeira
                 await self._poll()
             except OSError as e:  # serviço de mídia do Windows reiniciou (RPC): o manager antigo morreu
                 print("[media]", repr(e), "- reconectando")
+                self.manager = None
                 await asyncio.sleep(2)
-                try:
-                    self.manager = await Manager.request_async()
-                except OSError:
-                    pass
             except Exception as e:
                 print("[media]", repr(e))
             await asyncio.sleep(0.5)

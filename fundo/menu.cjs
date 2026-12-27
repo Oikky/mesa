@@ -28,7 +28,7 @@ function criar() {
   win.setAlwaysOnTop(true);
   win.on("blur", () => mostrar(false));
   win.on("closed", () => { win = null; aberto = false; });
-  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
+  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.loadURL(URL);
 }
 

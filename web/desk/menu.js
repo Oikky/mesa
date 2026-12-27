@@ -1,5 +1,5 @@
 // Tela de apps (no lugar do Iniciar). O app fundo/ mostra e esconde a janela; aqui é a lista e a busca.
-import { $, h, icon, botaoJogo, dicas, fechaOpcoes, itensJogo, opcoes as menuDe } from "./ui.js";
+import { $, h, icon, botaoJogo, dicas, fechaOpcoes, itensJogo, opcoes as menuDe, teima } from "./ui.js";
 
 import { manete } from "./manete.js";
 
@@ -12,7 +12,7 @@ const icone = (a) => {
   const img = h("img");
   img.alt = "";
   img.loading = "lazy";
-  img.src = `/menu-icon?v=2&id=${encodeURIComponent(a.id)}`;
+  teima(img, `/menu-icon?v=2&id=${encodeURIComponent(a.id)}`);
   return img;
 };
 

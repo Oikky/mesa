@@ -13,10 +13,10 @@ com o vídeo do YouTube ao vivo, pads estilo Stream Deck e um painel por app (fi
 call do Discord, volume/saída de jogos).
 
 - Endereço do tablet e detalhes da rede de cada PC: `CLAUDE.local.md` (fora do git).
-- Liga sozinho no login: tarefa agendada `Mesa (servidor)` (no logon + 10 s, pythonw, sem janela).
+- Liga sozinho no login: tarefa agendada `Mesa (servidor)` (no logon, sem espera e em prioridade normal: a padrão das tarefas deixava tudo lento no login; pythonw, sem janela).
   `Parar Mesa.bat` / `Iniciar Mesa (sem janela).bat` / `Iniciar Mesa.bat` (com console).
   Log: `logs/mesa.log`. Recriar/remover a tarefa: `Iniciar com o Windows.ps1 [-Remover]`.
-  Sem janela, `app.py` vira **vigia**: roda o servidor num processo filho (`MESA_CHILD=1`) e religa em
+  Sem janela, `app.py` vira **vigia** (`server/vigia.py`, só biblioteca padrão pra subir na hora): abre as telas (`fundo/`) e roda o servidor num processo filho (`MESA_CHILD=1`) e religa em
   2 s se ele cair (30 s se cair logo ao ligar); `faulthandler` grava no log a pilha de crash nativo.
   São 4 processos `pythonw` (o venv põe um intermediário em cada); `Parar Mesa.bat` mata todos.
 - App Android (`android-widget/`, sem Gradle: `sh build.sh`): mudou → somar 1 em `VERSION` antes de
@@ -92,7 +92,9 @@ sozinho: **o principal do Windows é o `meio`**, o do notebook (`display.interna
 As janelas ficam em posição relativa à camada (Progman), e o Explorer muda a origem dela depois dos avisos de
 tela (ex.: plugar monitores depois do boot): sem corrigir, tudo fica deslocado com faixas pretas. Por isso o app
 confere a camada a cada 2 s e refaz se ela mudou (20/12/2026). Também liga direto no login pela chave Run
-`Mesa Fundo` (antes só subia ~1 min depois, junto com a Mesa); a página tenta de novo até a Mesa responder.
+`Mesa Fundo`, e o vigia abre junto com o servidor; a página tenta de novo a cada 0,5 s até a Mesa responder. No login
+nada pode vir antes do Explorer: as telas esperam a camada dos ícones e a bandeja espera a barra do Windows existir.
+Ícone que falha tenta de novo sozinho (`teima()` em `ui.js`); a lista de apps fica guardada em `config/apps-lista.json`.
 A Mesa liga o app se existir `config/fundo.on` e religa se ele fechar (confere a cada 30 s; um só: trava de
 instância única); log em `logs/fundo.log`. Armadilhas (Windows 11): mostrar a janela pelo Electron (`showInactive`),
 nunca só pelo Windows (senão ele não desenha: tela preta); deixar placa + DirectComposition (padrão), porque

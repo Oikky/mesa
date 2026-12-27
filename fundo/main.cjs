@@ -33,7 +33,7 @@ function desktopLayer() {
     if (FindWindowExW(h, 0, "SHELLDLL_DefView", null)) { found = h; return false; }
     return true;
   }, 0);
-  return found || progman;
+  return found;  // 0: o Explorer ainda está subindo (login)
 }
 
 /** Tela de cada monitor: o principal é o meio, o do notebook é o note, o resto é a direita. */
@@ -85,7 +85,7 @@ function open(d, tela) {
     if (wins.get(d.id) === w) { wins.delete(d.id); setTimeout(sync, 2000); }  // o Explorer reiniciou: volta
   });
   // Mesa ainda subindo: tenta de novo
-  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => !win.isDestroyed() && win.loadURL(w.url), 3000); });
+  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => !win.isDestroyed() && win.loadURL(w.url), 500); });
   place(w, d, tela);
 }
 
@@ -99,20 +99,21 @@ function place(w, d, tela) {
 }
 
 function sync() {
+  if (!desktopLayer()) return later(500);
   const now = roles();
   for (const [id, w] of wins) if (!now.some((r) => r.d.id === id)) { wins.delete(id); w.win.destroy(); }
   for (const { d, tela } of now) wins.has(d.id) ? place(wins.get(d.id), d, tela) : open(d, tela);
 }
 
 let timer = 0;
-const later = () => { clearTimeout(timer); timer = setTimeout(sync, 1500); };  // o Windows manda vários avisos seguidos
+const later = (ms = 1500) => { clearTimeout(timer); timer = setTimeout(sync, ms); };  // o Windows manda vários avisos seguidos
 
 app.whenReady().then(() => {
   sync();
   barra();
   menu();
   palco();
-  for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, later);
+  for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => later());
   setInterval(() => { if (layerMoved()) sync(); }, 2000);
 });
 app.on("window-all-closed", () => {});  // sem telas (tampa fechada, por um instante): continua esperando

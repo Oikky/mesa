@@ -50,6 +50,7 @@ let dentro = false, aberta = false, ate = 0;  // mouse em cima; barra à mostra;
 let escondeu = false;
 function esconderDoWindows() {
   const dele = tray();
+  if (!dele) return;  // no login ela ainda não nasceu
   // só quando ela reaparece: este pedido segura o mouse uns 70 ms, e de segundo em segundo travava o arrastar
   if (escondeu && !IsWindowVisible(dele)) return;
   escondeu = true;
@@ -93,7 +94,7 @@ function abrir() {
     const m = screen.getCursorScreenPoint(), r = win.getBounds();
     win.webContents.sendInputEvent({ type: "mouseDown", x: m.x - r.x, y: m.y - r.y, button, clickCount: 1 });
   });
-  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 3000); });
+  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.loadURL(URL);
   dentro = aberta = false;
   win.webContents.on("did-finish-load", () => win.webContents.send("barra-ver", aberta));

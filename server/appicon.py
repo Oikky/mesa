@@ -39,13 +39,23 @@ def aparar(img):
     return img.crop((x, y, x + lado, y + lado))
 
 
-@lru_cache(maxsize=512)
 def png(target):
     """PNG com o ícone do caminho/atalho/`shell:AppsFolder\\...`; None se não for um app."""
+    try:
+        return _png(target)
+    except LookupError:  # não guarda a falha: logo depois do login o Windows ainda não tem os ícones
+        return None
+
+
+@lru_cache(maxsize=512)
+def _png(target):
     name = ALIASES.get(target, target)
     if not (name.startswith("shell:") or name[1:3] == ":\\"):
-        return None
-    return _STA.submit(_extrair, name).result()
+        raise LookupError(target)
+    data = _STA.submit(_extrair, name).result()
+    if not data:
+        raise LookupError(target)
+    return data
 
 
 def _extrair(name):
