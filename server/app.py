@@ -702,7 +702,7 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "upd", "d": upd}))
         await ws.send_text(json.dumps({"t": "spnow", "d": spnow}))
         await ws.send_text(json.dumps({"t": "eq", "d": equalizer.state()}))
-        await ws.send_text(json.dumps({"t": "desk", "d": desk.load()}))
+        await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI}}))
         await ws.send_text(json.dumps({"t": "bat", "d": battery_state()}))
         while True:
             msg = json.loads(await ws.receive_text())

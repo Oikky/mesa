@@ -35,7 +35,8 @@ def fixos():
         lista = json.loads(CONFIG.read_text(encoding="utf-8"))
         return [{"exes": [], **f} for f in lista if f["id"] and f["nome"] and f["alvo"]]
     except (OSError, ValueError, KeyError, TypeError):
-        return FIXOS
+        # de fábrica, só o que este PC tem (Steam em outra pasta: fixar pela tela de apps)
+        return [f for f in FIXOS if f["alvo"].startswith("shell:") or os.path.exists(f["alvo"])]
 
 
 def _salva(lista):

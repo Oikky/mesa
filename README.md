@@ -11,7 +11,7 @@ Precisa de **Windows 10/11**, **[Python 3.11+](https://www.python.org/downloads/
 marcar **“Add python.exe to PATH”**) e **[Git](https://git-scm.com/download/win)**.
 
 ```powershell
-git clone <endereço do repositório> Mesa
+git clone https://github.com/Oikky/mesa Mesa
 cd Mesa
 .\Instalar.bat
 ```
@@ -19,6 +19,12 @@ cd Mesa
 O instalador faz tudo no terminal: cria o ambiente, instala as dependências, pergunta as chaves do
 Spotify e do Discord (as duas são opcionais, Enter pula), pergunta se a Mesa liga junto com o Windows
 e já deixa ela rodando. No fim ele mostra o endereço pra abrir no tablet.
+
+### Telas do PC (opcional)
+
+A Mesa também pode virar o fundo dos monitores, a barra, a tela de apps da tecla Windows e o Win+Tab.
+Com o Claude Code: abrir ele no PC e pedir **“siga o `docs/instalar-com-claude.md`”**. Na mão: o mesmo
+[passo a passo](docs/instalar-com-claude.md).
 
 ### No tablet
 

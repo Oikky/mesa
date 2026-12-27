@@ -13,9 +13,13 @@ function Stop-Fundo {
 }
 
 if ($Remover) {
+    # a barra sai antes, com o app ainda vivo: e ele quem devolve a barra do Windows
+    Remove-Item "$PSScriptRoot\config\barra.on" -ErrorAction SilentlyContinue
+    Start-Sleep 3
     Remove-Item "$PSScriptRoot\config\fundo.on" -ErrorAction SilentlyContinue
     Stop-Fundo
     $projeto = "$we\projects\myprojects\meu-fundo\project.json"
+    if (-not (Test-Path $projeto)) { return }   # so o PC do dono tem esse fundo
     $i = 0
     foreach ($tela in 'meio', 'note', 'direita') {
         Start-Process "$we\wallpaper64.exe" -ArgumentList "-control openWallpaper -file `"$projeto`" -monitor $i" -Wait
@@ -26,11 +30,15 @@ if ($Remover) {
     return
 }
 
-if (-not (Test-Path $exe)) {
+$feito = Get-Item -Force "$fundo\node_modules\.package-lock.json" -ErrorAction SilentlyContinue
+if (-not (Test-Path $exe) -or -not $feito -or (Get-Item "$fundo\package-lock.json").LastWriteTime -gt $feito.LastWriteTime) {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw 'Falta o Node: winget install -e --id OpenJS.NodeJS.LTS (e abrir outro terminal)' }
+    Stop-Fundo   # aberto, ele trava os arquivos
     Push-Location $fundo
     npm install --no-fund --no-audit
     node node_modules\electron\install.js   # o npm novo nao roda o script que baixa o Electron
     Pop-Location
+    if (-not (Test-Path $exe)) { throw 'O Electron nao baixou (veja o erro acima).' }
 }
 New-Item -ItemType File -Force "$PSScriptRoot\config\fundo.on" | Out-Null
 # o Wallpaper Engine para de desenhar (fica aberto, sem wallpaper: nao gasta placa)

@@ -1,7 +1,9 @@
 """Quarto da Noru: o que o app 3D dela lê em GET /noru/estado (onde ficar e de que cor)."""
 
 import re
+from pathlib import Path
 
+AQUI = Path("C:/Noru").exists()  # sem a Noru neste PC (amigos), as telas nem mostram o que é dela
 COR = re.compile(r"#[0-9a-f]{6}")
 estado = {"rect": None, "cores": ["#c4532f", "#893a21"]}  # cor padrão do fundo (fundo.js) até a tela mandar
 

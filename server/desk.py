@@ -17,7 +17,7 @@ DEFAULT = {
                     ("cartao", 27, 3, 6, 9), ("baterias", 27, 12, 6, 3)]),
     "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
                     ("energia", 8, 6, 8, 2)]),
-    "direita": _items([("mixer", 2, 0, 14, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 14, 3),
+    "direita": _items([("mixer", 2, 0, 15, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 15, 3),
                        ("eq", 17, 8, 10, 3), ("pads", 2, 11, 6, 4), ("fila", 8, 11, 9, 4), ("call", 17, 11, 10, 4)]),
 }
 

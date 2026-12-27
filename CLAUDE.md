@@ -1,5 +1,8 @@
 # Mesa — controle de som do notebook pelo tablet
 
+**Este PC não é o do dono (não existe `C:\Noru`)?** Seguir só `docs/instalar-com-claude.md`: instalar e usar, sem
+editar, commitar ou dar push; o resto deste arquivo é sobre o PC do dono.
+
 **Ao começar qualquer chat neste projeto: ler `PRA-FAZER.md`** (lista viva do que falta). Se eu
 disser "continua", é dali que sai a próxima tarefa. Ao terminar algo, atualizar a lista.
 

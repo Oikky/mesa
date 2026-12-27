@@ -28,6 +28,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Correção de segurança: **aprovado o código de pareamento** (27/10/2026). Fazer agora (ver "Próximo").
 
 ## Amigo (Luiz) usando a Mesa — 22/10/2026
+- [ ] 27/12: layout do Windows no PC dele (telas, barra, tela de apps; sem a Noru): o Claude dele segue
+      `docs/instalar-com-claude.md`. Falta ele rodar e contar o que quebrou.
 - Tablet dele (06/12): **Redmi Pad SE** 11", 8 GB, 256 GB (Snapdragon 680, GPU fraca, tela 1920×1200
   90 Hz). Gaveta de apps travava (vídeo no WhatsApp); correção no app v6 (já no GitHub, app v7).
 - [ ] Ele atualizar: tecla de atualizar da Mesa no tablet (PC dá git pull) → "Atualização do app" na

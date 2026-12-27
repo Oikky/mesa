@@ -44,6 +44,7 @@ def test_site_instalado_nao_vira_o_edge_e_jogo_acha_a_janela_pelo_nome():
 def test_fixar_tirar_e_ordenar(tmp_path, monkeypatch):
     monkeypatch.setattr(janelas, "CONFIG", tmp_path / "barra.json")
     monkeypatch.setattr(janelas, "FIXOS", FIXOS)
+    monkeypatch.setattr(janelas.os.path, "exists", lambda p: True)
     monkeypatch.setattr(janelas, "itens", {"x-notepad": {"id": "x-notepad", "nome": "notepad", "alvo": r"C:\n\notepad.exe", "exes": ["notepad.exe"], "app": "", "hwnds": [1]},
                                            "x-sem": {"id": "x-sem", "nome": "sem", "alvo": "", "exes": [], "app": "", "hwnds": [2]}})
     ids = lambda: [f["id"] for f in janelas.fixos()]  # noqa: E731
@@ -75,3 +76,9 @@ def test_palco_mantem_a_ordem_e_da_nome():
                {"h": 3, "exe": r"C:\w\ApplicationFrameHost.exe", "titulo": "Calculadora"}]
     saida = janelas.nomeia(janelas.FIXOS, abertas)
     assert [(j["h"], j["nome"]) for j in saida] == [(2, "Edge"), (1, "Code"), (3, "Calculadora")]
+
+
+def test_de_fabrica_so_o_que_existe_no_pc(tmp_path, monkeypatch):
+    monkeypatch.setattr(janelas, "CONFIG", tmp_path / "barra.json")
+    monkeypatch.setattr(janelas.os.path, "exists", lambda p: p.endswith("explorer.exe"))
+    assert [f["id"] for f in janelas.fixos()] == ["pasta", "loja", "claude"]

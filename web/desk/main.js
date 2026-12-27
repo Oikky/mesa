@@ -225,7 +225,10 @@ function onMessage(msg) {
     return;
   }
   if (msg.t === "manete") return controle(msg.d);
-  if (msg.t === "desk") return layout(msg.d.telas[tela]);
+  if (msg.t === "desk") {
+    ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
+    return layout(msg.d.telas[tela]);
+  }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (msg.t === "media") bg.media(msg.d);
@@ -256,7 +259,7 @@ grade.append(ghost);
 dicas();
 editar({
   catalog: () => [
-    ...Object.entries(WIDGETS).filter(([id]) => !live.has(id)).map(([id, d]) => ({ id, nome: d.nome, desc: DESC[id] })),
+    ...Object.entries(WIDGETS).filter(([id]) => !live.has(id) && (id !== "noru" || ctx.noru)).map(([id, d]) => ({ id, nome: d.nome, desc: DESC[id] })),
     ...openPads().filter((p) => !live.has(`app:${p.id}`)).map((p) => ({ id: `app:${p.id}`, nome: p.label || "App", app: true })),
   ],
   put,

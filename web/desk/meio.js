@@ -47,7 +47,7 @@ const cartao = {
       <div class="still"><div class="dim src2">PC · NADA TOCANDO</div><div class="big-time"><b class="hh"></b><i>:</i><b class="mm"></b></div><div class="dim date"></div></div>
       <div class="rings"></div>`;
     // microfone da Noru: só na tela deste PC (o cérebro dela só aceita daqui); vale também sem música
-    if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+    if (ctx.noru && ["127.0.0.1", "localhost"].includes(location.hostname)) {
       el.style.position = "relative";
       el.insertAdjacentHTML("beforeend", `<button class="kb" data-mic aria-label="Microfone da Noru" style="left:auto;top:auto;right:2cqh;bottom:2cqh">${icon("mic")}</button>`);
       el.mic = meq(ctx);
