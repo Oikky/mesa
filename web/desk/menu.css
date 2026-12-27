@@ -61,7 +61,8 @@ li img.capa { aspect-ratio: 1; object-fit: cover; }
 .grade button > span { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; white-space: nowrap; }
 .grade button > span > span { overflow: hidden; text-overflow: ellipsis; }
 .grade button:is(:hover, :focus-visible, .mira) img { filter: brightness(1.2); }
-.grade button:is(:hover, .mira) :is(img, i) { outline: 2px solid #fff; outline-offset: -2px; }
+.grade button:is(.mira, :focus-visible) { outline: 0; border-radius: 0; }  /* o anel vai só na capa; canto redondo aqui cortaria o nome */
+.grade button:is(:hover, .mira, :focus-visible) :is(img, i) { outline: 3px solid #fff; outline-offset: -3px; }
 li { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 14px; cursor: pointer; }
 li img { width: 28px; height: 28px; border-radius: 23%; }
 li span { flex: 1; }
