@@ -174,26 +174,64 @@ window.menu?.ver((aberto) => {
 if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no navegador, pra olhar
 
 const controle = manete({
-  inicio: ".soltos .app",
-  alvos: ".busca, .escolha button, .soltos .app, .ver button, .biblioteca button, ul li, .jogos button, .energia",
+  inicio: ".soltos .app, .biblioteca button",
+  alvos: ".tudo:not(.naestante) :is(.busca, .energia), .escolha button, .soltos .app, .todos, .biblioteca button, ul li, .jogos button",
   camadas: [[".opcoes", () => energia.click()], [".ctx", () => fechaOpcoes()]],
   volta: () => (campo.value || tudo ? zera() : fechar()),
-  sai: (lado) => send({ t: "manete", a: "sai", lado }),
-  botoes: { y() { if (!tudo) $(main, ".todos").click(); else if (tudo === "apps" && biblioteca.length) $(main, ".vejogos").click(); else zera(); } },
-  dica: "A  abrir     B  voltar     X  opções     Y  todos os apps / jogos     LB / RB  janelas abertas",
+  sai(lado) {  // embaixo da prateleira vem a biblioteca; embaixo dela, a barra
+    const foi = lado === "baixo" ? desce() : lado === "cima" && sobe();
+    if (!foi) return send({ t: "manete", a: "sai", lado });
+    controle({ b: "zera" });
+    controle({ b: "entra" });
+  },
+  botoes: { y() { if (tudo) zera(); else $(main, ".todos").click(); } },
+  dica: "A  abrir     B  voltar     X  opções     Y  todos os apps     ↓  biblioteca     LB / RB  janelas abertas",
 });
 
 // com a manete, a busca abre o teclado na tela (clique de verdade é o mouse: já tem teclado)
 $(main, ".busca").addEventListener("click", (e) => { if (!e.isTrusted) send({ t: "manete", a: "teclado", v: true }); });
 
 campo.oninput = () => { sel = 0; acha(); };
-const mostra = (o) => () => { tudo = o; sel = 0; campo.value = ""; acha(); campo.focus(); };
-$(main, ".todos").onclick = mostra("apps");
-$(main, ".vejogos").onclick = mostra("jogos");
+$(main, ".todos").onclick = () => { tudo = "apps"; sel = 0; acha(); campo.focus(); };
+
+// a biblioteca fica embaixo da tela inicial: rolar (ou descer na manete) traz ela, subir no topo volta
+const surge = (el, de) => {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ translate: `0 ${de}`, opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.16, 1, .3, 1)" });
+};
+const semMenu = () => opcoes.hidden && !document.querySelector(".ctx");
+function desce() {
+  if (tudo || campo.value || !biblioteca.length || !semMenu()) return false;
+  tudo = "jogos";
+  acha();
+  estante.scrollTop = 0;
+  surge(estante, "45vh");
+  return true;
+}
+function sobe() {
+  if (tudo !== "jogos" || estante.scrollTop > 0 || !semMenu()) return false;
+  zera();
+  for (const el of [soltos, $(main, ".todos"), jogosEl]) surge(el, "-60px");
+  return true;
+}
+let rolou = 0, pode = true;  // um gesto troca de tela uma vez só: o embalo do touchpad não vai e volta
+addEventListener("wheel", (e) => {
+  if (e.ctrlKey || !e.deltaY) return;
+  if (e.timeStamp - rolou > 180) pode = true;
+  rolou = e.timeStamp;
+  if (tudo === "jogos" && estante.scrollTop > 0) pode = false;
+  const falta = e.target.closest(".soltos") && soltos.scrollTop + soltos.clientHeight < soltos.scrollHeight - 2;  // muitos fixados: primeiro rola eles
+  if (falta && e.deltaY > 0) pode = false;
+  if (pode && (e.deltaY > 0 ? desce() : sobe())) pode = false;
+}, { passive: true });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return campo.value || tudo || !opcoes.hidden ? zera() : fechar();
   if (e.key === "Enter" && e.target === campo && achados[sel]) return ul.children[sel].click();
   if (e.key === "Enter" && e.target === campo && tudo === "jogos" && campo.value) return $(estante, "button")?.click();
+  const baixa = ["ArrowDown", "PageDown"].includes(e.key);
+  if (!achados.length && (baixa || ["ArrowUp", "PageUp"].includes(e.key))) {
+    if (!(baixa ? desce() : sobe()) && tudo === "jogos") estante.scrollBy({ top: (baixa ? 1 : -1) * (e.key.startsWith("Page") ? estante.clientHeight * .8 : 260), behavior: "smooth" });
+    return e.preventDefault();
+  }
   if ((e.key === "ArrowDown" || e.key === "ArrowUp") && achados.length) {
     e.preventDefault();
     sel += e.key === "ArrowDown" ? 1 : -1;
@@ -206,7 +244,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".energia")) {
     opcoes.hidden = !opcoes.hidden;
     energia.setAttribute("aria-expanded", String(!opcoes.hidden));
-  } else if (e.target.matches(".tudo, header, main, .soltos, .jogos, .ver, .biblioteca, .grade")) fechar();
+  } else if (e.target.matches(".tudo, header, main, .soltos, .jogos, .biblioteca, .grade")) fechar();
 });
 
 // energia: bloquear no clique; reiniciar e desligar só segurando, como no tablet
@@ -229,8 +267,6 @@ function conecta() {
     if (m.t === "apps") { dados = m.d; desenha(); }
     else if (m.t === "biblioteca") {
       biblioteca = m.d;
-      $(main, ".vejogos").hidden = !biblioteca.length;
-      $(main, ".vejogos small").textContent = biblioteca.length;
       if (tudo || campo.value) acha();
     } else if (m.t === "manete") { if (m.d.b === "fecha") fechar(); else controle(m.d); }
     else if (m.t === "menu") {

@@ -1,6 +1,6 @@
 /* Tela de apps: tela cheia da principal, no lugar do Iniciar. O pé fica livre pra barra. */
 * { margin: 0; box-sizing: border-box; }
-html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+html, body { height: 100%; overflow: clip; background: transparent; user-select: none; }
 body { color: #fff; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; --t: .3s; --e: cubic-bezier(.16, 1, .3, 1); }
 body.fecha { --t: .16s; --e: cubic-bezier(.4, 0, 1, 1); }
 [hidden] { display: none !important; }
@@ -17,7 +17,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .quem i { width: 32px; height: 32px; border-radius: 16px; background: #e0714a; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; }
 .quem i img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .energia { width: 38px; height: 38px; border-radius: 19px; font-size: 20px; margin-left: 6px; }
-.energia:hover, .opcoes button:hover, .ver button:hover { background: #ffffff1c; }
+.energia:hover, .opcoes button:hover, .todos:hover { background: #ffffff1c; }
 .opcoes { position: absolute; z-index: 3; right: 0; top: 46px; display: grid; padding: 6px; width: 220px; border-radius: 16px; background: #15161bfa; border: 1px solid #ffffff1f; }
 .opcoes button { text-align: left; padding: 10px 12px; border-radius: 10px; }
 .opcoes [data-segura] { background: linear-gradient(#e0714a80, #e0714a80) no-repeat left / 0 100%; }
@@ -37,19 +37,18 @@ main { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: c
 .escolhendo .nabarra { position: relative; background-color: #ffffff1c; }
 .escolhendo .nabarra::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 5px; background: #e0714a; box-shadow: 0 0 0 2px #fff; }
 .escolhendo li.nabarra::after { top: calc(50% - 5px); }
-.ver { display: flex; justify-content: center; gap: 10px; flex: none; }
-.ver button { padding: 8px 18px; border-radius: 18px; background: #ffffff12; font-size: 13px; }
-.ver small { color: #ffffff73; margin-left: 6px; }
+.todos { align-self: center; flex: none; padding: 8px 18px; border-radius: 18px; background: #ffffff12; font-size: 13px; }
+.todos small { color: #ffffff73; margin-left: 6px; }
 ul { display: none; list-style: none; padding: 0; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff2a transparent; }
 .achando ul { display: block; }
-.achando :is(.soltos, .ver) { display: none; }
+.achando :is(.soltos, .todos) { display: none; }
 li img.capa { aspect-ratio: 1; object-fit: cover; }
 /* a biblioteca de jogos: toma a tela, no lugar da prateleira; o pé livre é da barra */
 .biblioteca { display: none; overflow: auto; min-height: 0; padding: 0 6px 96px; scrollbar-width: thin; scrollbar-color: #ffffff2a transparent; }
 .naestante main { width: min(1500px, 100%); }
 .naestante .busca { width: min(760px, 100%); align-self: center; }
 .naestante .biblioteca { display: block; }
-.naestante :is(.soltos, .ver, .jogos) { display: none; }
+.naestante :is(.soltos, .todos, .jogos) { display: none; }
 .biblioteca h2 { font-size: 15px; font-weight: 600; margin: 6px 0 12px; }
 .biblioteca .grade + h2 { margin-top: 30px; }
 .biblioteca small { color: #ffffff8c; font-weight: 400; }
@@ -84,13 +83,13 @@ kbd { font: 11px "Segoe UI"; color: #ffffffa0; }
 .jogos small { color: #ffffff73; }
 
 /* abrir e fechar: o fundo acende, a busca cresce do centro, ícones em cascata e jogos subindo */
-header, .busca, .soltos .app, .ver, .jogos button { transition: opacity var(--t) var(--e) var(--d, 0s), transform var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s); }
+header, .busca, .soltos .app, .todos, .jogos button { transition: opacity var(--t) var(--e) var(--d, 0s), transform var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s); }
 .fecha .tudo { opacity: 0; }
 .fecha header { opacity: 0; translate: 0 -20px; }
 .fecha .busca { opacity: 0; transform: scale(.7); }
-.fecha .soltos .app, .fecha .ver { opacity: 0; translate: 0 14px; transform: scale(.9); }
+.fecha .soltos .app, .fecha .todos { opacity: 0; translate: 0 14px; transform: scale(.9); }
 .fecha .jogos button { opacity: 0; translate: 0 70px; }
 .abre .soltos .app { --d: calc(var(--i) * 14ms + 50ms); }
 .abre .jogos button { --d: calc(var(--i) * 24ms + 90ms); }
-.abre .ver { --d: 220ms; }
-@media (prefers-reduced-motion: reduce) { header, .busca, .soltos .app, .ver, .jogos button { transition-property: opacity; transition-delay: 0s; translate: 0 0 !important; transform: none !important; } .jogos button > * { translate: 0 0 !important; } }
+.abre .todos { --d: 220ms; }
+@media (prefers-reduced-motion: reduce) { header, .busca, .soltos .app, .todos, .jogos button { transition-property: opacity; transition-delay: 0s; translate: 0 0 !important; transform: none !important; } .jogos button > * { translate: 0 0 !important; } }
