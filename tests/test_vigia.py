@@ -1,5 +1,7 @@
 import json
 import socket
+import sys
+from pathlib import Path
 
 import appicon
 import menu
@@ -30,3 +32,10 @@ def test_lista_de_apps_guardada(tmp_path, monkeypatch):
     assert menu.guardada() == []
     menu.LISTA.write_text(json.dumps([{"id": "a", "nome": "Ação"}]), encoding="utf-8")
     assert menu.guardada() == [{"id": "a", "nome": "Ação"}]
+
+
+def test_exe_ganha_o_nome_mesa():
+    original = (Path(sys.base_prefix) / "pythonw.exe").read_bytes()
+    novo = vigia.batiza(original)
+    assert len(novo) == len(original)
+    assert "FileDescription\0\0Mesa\0".encode("utf-16-le") in novo

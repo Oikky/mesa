@@ -3,6 +3,7 @@
 Só biblioteca padrão: carregar o servidor inteiro aqui também dobrava a espera no login.
 """
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -29,6 +30,51 @@ def abre_fundo():
         with open(ROOT / "logs" / "fundo.log", "ab") as log:
             subprocess.Popen([str(exe), str(ROOT / "fundo")], stdout=log, stderr=log, cwd=ROOT / "fundo",
                              creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
+def batiza(exe):
+    """Troca a descrição "Python" do .exe por "Mesa": é o nome que o Gerenciador de Tarefas mostra."""
+    chave = "FileDescription\0".encode("utf-16-le")
+    ini = exe.find(chave)
+    pos = exe.find("Python\0".encode("utf-16-le"), ini, ini + 60)
+    if ini < 0 or pos < 0:
+        raise ValueError("descrição não encontrada no pythonw.exe")
+    return exe[:pos] + "Mesa\0\0".encode("utf-16-le") + exe[pos + 12:]
+
+
+def prepara_exe():
+    """O Mesa.exe do .venv: cópia do pythonw.exe do Python com as DLLs ao lado; refaz se o Python mudou."""
+    base, pasta = Path(sys.base_prefix), ROOT / ".venv" / "Scripts"
+    exe, original = pasta / "Mesa.exe", base / "pythonw.exe"
+    if exe.exists() and exe.stat().st_mtime == original.stat().st_mtime:
+        return exe
+    exe.unlink(missing_ok=True)
+    for dll in [*base.glob("python3*.dll"), *base.glob("vcruntime*.dll")]:
+        shutil.copy2(dll, pasta)
+    exe.write_bytes(batiza(original.read_bytes()))
+    try:
+        subprocess.run([str(exe), "-c", "import uvicorn"], env=_ambiente(), check=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        exe.unlink(missing_ok=True)  # não abre neste PC: segue como pythonw
+        raise
+    shutil.copystat(original, exe)  # só depois do teste: a data igual é o "está pronto"
+    return exe
+
+
+def _ambiente():
+    # o pythonw do venv deixa esta variável, e com ela o Mesa.exe acharia que é o pythonw
+    return {k: v for k, v in os.environ.items() if k != "__PYVENV_LAUNCHER__"}
+
+
+def abre_com_nome(programa):
+    """Reabre como Mesa.exe, pra aparecer com nome no Gerenciador de Tarefas. False = não deu, seguir assim mesmo."""
+    try:
+        subprocess.Popen([str(prepara_exe()), programa], env=_ambiente(), cwd=ROOT,
+                         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        print(f"[mesa] sem nome próprio, segue como pythonw: {e!r}")
+        return False
+    return True
 
 
 def supervise(programa, porta):

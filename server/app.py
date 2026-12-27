@@ -35,8 +35,10 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 import vigia  # noqa: E402
 
-if __name__ == "__main__" and sys.executable.lower().endswith("pythonw.exe") and not os.environ.get("MESA_CHILD"):
-    vigia.supervise(__file__, HTTPS_PORT)  # antes de carregar o resto: este processo só vigia
+exe = Path(sys.executable).name.lower()
+if __name__ == "__main__" and exe in ("pythonw.exe", "mesa.exe") and not os.environ.get("MESA_CHILD"):
+    if exe == "mesa.exe" or not vigia.abre_com_nome(__file__):
+        vigia.supervise(__file__, HTTPS_PORT)  # antes de carregar o resto: este processo só vigia
     sys.exit()
 
 import uvicorn  # noqa: E402
