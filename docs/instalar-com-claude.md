@@ -59,8 +59,8 @@ New-Item -ItemType File -Force config\barra.on
 - **Cidade do clima:** perguntar. Vai na chave `"cidade"` do `config\desk.json`, em UTF-8 **sem BOM** e sem
   mexer no resto (se o arquivo não existe: `{"cidade": "Nome da cidade"}`). Usar a ferramenta de edição, não o
   `Set-Content`.
-- **Jogos:** vêm sozinhos da Steam (os que já foram abertos na conta usada por último). Na primeira vez levam
-  uns segundos (o nome vem da loja). Mais de uma conta no PC e veio a errada: abrir a Steam na certa e fechar.
+- **Jogos:** vêm sozinhos da conta da Steam usada por último e da Epic; "Todos os jogos", na tela de apps, mostra a
+  biblioteca inteira. Mais de uma conta no PC e veio a errada: abrir a Steam na certa e fechar.
 - **Barra:** já vem com o que existir no PC (Edge, Explorador, Loja, Claude, Steam). O resto, como o Opera, a
   pessoa fixa com o botão direito no programa, na barra ou na tela de apps.
 - **Widgets:** segurar ou botão direito no fundo abre "Adicionar nesta tela"; arrastar move, o canto estica.

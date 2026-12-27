@@ -17,7 +17,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .quem i { width: 32px; height: 32px; border-radius: 16px; background: #e0714a; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; }
 .quem i img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .energia { width: 38px; height: 38px; border-radius: 19px; font-size: 20px; margin-left: 6px; }
-.energia:hover, .opcoes button:hover, .todos:hover { background: #ffffff1c; }
+.energia:hover, .opcoes button:hover, .ver button:hover { background: #ffffff1c; }
 .opcoes { position: absolute; z-index: 3; right: 0; top: 46px; display: grid; padding: 6px; width: 220px; border-radius: 16px; background: #15161bfa; border: 1px solid #ffffff1f; }
 .opcoes button { text-align: left; padding: 10px 12px; border-radius: 10px; }
 .opcoes [data-segura] { background: linear-gradient(#e0714a80, #e0714a80) no-repeat left / 0 100%; }
@@ -37,11 +37,32 @@ main { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: c
 .escolhendo .nabarra { position: relative; background-color: #ffffff1c; }
 .escolhendo .nabarra::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 5px; background: #e0714a; box-shadow: 0 0 0 2px #fff; }
 .escolhendo li.nabarra::after { top: calc(50% - 5px); }
-.todos { align-self: center; flex: none; padding: 8px 18px; border-radius: 18px; background: #ffffff12; font-size: 13px; }
-.todos small { color: #ffffff73; margin-left: 6px; }
+.ver { display: flex; justify-content: center; gap: 10px; flex: none; }
+.ver button { padding: 8px 18px; border-radius: 18px; background: #ffffff12; font-size: 13px; }
+.ver small { color: #ffffff73; margin-left: 6px; }
 ul { display: none; list-style: none; padding: 0; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff2a transparent; }
 .achando ul { display: block; }
-.achando .soltos, .achando .todos { display: none; }
+.achando :is(.soltos, .ver) { display: none; }
+li img.capa { aspect-ratio: 1; object-fit: cover; }
+/* a biblioteca de jogos: toma a tela, no lugar da prateleira; o pé livre é da barra */
+.biblioteca { display: none; overflow: auto; min-height: 0; padding: 0 6px 96px; scrollbar-width: thin; scrollbar-color: #ffffff2a transparent; }
+.naestante main { width: min(1500px, 100%); }
+.naestante .busca { width: min(760px, 100%); align-self: center; }
+.naestante .biblioteca { display: block; }
+.naestante :is(.soltos, .ver, .jogos) { display: none; }
+.biblioteca h2 { font-size: 15px; font-weight: 600; margin: 6px 0 12px; }
+.biblioteca .grade + h2 { margin-top: 30px; }
+.biblioteca small { color: #ffffff8c; font-weight: 400; }
+.biblioteca h2 small { margin-left: 8px; }
+.biblioteca p { text-align: center; color: #ffffff8c; padding: 40px; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 20px 14px; }
+.grade button { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0; text-align: left; content-visibility: auto; contain-intrinsic-size: 132px 226px; }
+.grade :is(img, i) { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: #ffffff12; transition: filter .2s ease; }
+.grade i { display: grid; place-items: center; padding: 10px; font-style: normal; font-size: 13px; text-align: center; }
+.grade button > span { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; white-space: nowrap; }
+.grade button > span > span { overflow: hidden; text-overflow: ellipsis; }
+.grade button:is(:hover, :focus-visible, .mira) img { filter: brightness(1.2); }
+.grade button:is(:hover, .mira) :is(img, i) { outline: 2px solid #fff; outline-offset: -2px; }
 li { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 14px; cursor: pointer; }
 li img { width: 28px; height: 28px; border-radius: 23%; }
 li span { flex: 1; }
@@ -63,13 +84,13 @@ kbd { font: 11px "Segoe UI"; color: #ffffffa0; }
 .jogos small { color: #ffffff73; }
 
 /* abrir e fechar: o fundo acende, a busca cresce do centro, ícones em cascata e jogos subindo */
-header, .busca, .soltos .app, .todos, .jogos button { transition: opacity var(--t) var(--e) var(--d, 0s), transform var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s); }
+header, .busca, .soltos .app, .ver, .jogos button { transition: opacity var(--t) var(--e) var(--d, 0s), transform var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s); }
 .fecha .tudo { opacity: 0; }
 .fecha header { opacity: 0; translate: 0 -20px; }
 .fecha .busca { opacity: 0; transform: scale(.7); }
-.fecha .soltos .app, .fecha .todos { opacity: 0; translate: 0 14px; transform: scale(.9); }
+.fecha .soltos .app, .fecha .ver { opacity: 0; translate: 0 14px; transform: scale(.9); }
 .fecha .jogos button { opacity: 0; translate: 0 70px; }
 .abre .soltos .app { --d: calc(var(--i) * 14ms + 50ms); }
 .abre .jogos button { --d: calc(var(--i) * 24ms + 90ms); }
-.abre .todos { --d: 220ms; }
-@media (prefers-reduced-motion: reduce) { header, .busca, .soltos .app, .todos, .jogos button { transition-property: opacity; transition-delay: 0s; translate: 0 0 !important; transform: none !important; } .jogos button > * { translate: 0 0 !important; } }
+.abre .ver { --d: 220ms; }
+@media (prefers-reduced-motion: reduce) { header, .busca, .soltos .app, .ver, .jogos button { transition-property: opacity; transition-delay: 0s; translate: 0 0 !important; transform: none !important; } .jogos button > * { translate: 0 0 !important; } }

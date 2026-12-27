@@ -486,6 +486,7 @@ async def manda_apps():
     msg = await asyncio.to_thread(dados_menu)
     await manda_menu(msg)
     await to_desk("jogos", msg["d"]["jogos"])
+    await manda_menu({"t": "biblioteca", "d": await asyncio.to_thread(jogos.toda)})
 
 
 def dados_menu():
@@ -1371,6 +1372,12 @@ async def jogo_capa(req: Request, name: str):
     if not from_this_pc(req) or not f.is_file():
         return Response(status_code=404)
     return FileResponse(f)
+
+
+@setup.get("/jogo-capa/{ident}")
+def capa_da_biblioteca(req: Request, ident: str):
+    f = from_this_pc(req) and jogos.capa_da_steam(ident)
+    return FileResponse(f) if f else Response(status_code=404)
 
 
 @setup.get("/menu-foto")

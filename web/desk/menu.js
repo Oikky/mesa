@@ -3,16 +3,18 @@ import { $, h, icon, botaoJogo, dicas, fechaOpcoes, itensJogo, opcoes as menuDe,
 
 import { manete } from "./manete.js";
 
-const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos");
+const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos"), estante = $(main, ".biblioteca");
 const jogosEl = $(document, ".jogos"), energia = $(document, ".energia"), opcoes = $(document, ".opcoes");
-let ws = null, dados = { apps: [], fixos: [], jogos: [], barra: [] }, achados = [], sel = 0, tudo = false, ver = null, desenhado = "";
+// tudo: "" (tela inicial), "apps" (a lista toda) ou "jogos" (a biblioteca)
+let ws = null, dados = { apps: [], fixos: [], jogos: [], barra: [] }, achados = [], sel = 0, tudo = "", biblioteca = [], ver = null, desenhado = "";
 const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
 const fechar = () => window.menu?.fechar();
 const icone = (a) => {
   const img = h("img");
   img.alt = "";
   img.loading = "lazy";
-  teima(img, `/menu-icon?v=2&id=${encodeURIComponent(a.id)}`);
+  if (a.jogo) { img.className = "capa"; if (a.capa) teima(img, a.capa); }
+  else teima(img, `/menu-icon?v=2&id=${encodeURIComponent(a.id)}`);
   return img;
 };
 
@@ -31,7 +33,7 @@ $(main, ".escolha button").onclick = () => fechar();
 
 /** Clique abre; botão direito mostra o que dá pra fazer. `a.jogo` = número do jogo na Steam. */
 function liga(el, a) {
-  const naBarra = dados.barra.includes(a.id), jogo = a.jogo || a.id.match(/^steam:\/\/rungameid\/(\d+)$/)?.[1];
+  const naBarra = dados.barra.includes(a.id), tem = a.tem !== false, jogo = a.jogo || a.id.match(/^steam:\/\/rungameid\/(\d+)$/)?.[1];
   const manda = (acao, sai) => () => { send({ t: "apps", a: acao, id: a.id }); if (sai) fechar(); };
   const abre = () => { if (a.jogo) { send({ t: "jogo", id: a.jogo }); fechar(); } else abrir(a); };
   const fixa = { nome: dados.fixos.includes(a.id) ? "Tirar desta tela" : "Fixar nesta tela", icone: "star", faz: manda("fixar") };
@@ -41,7 +43,7 @@ function liga(el, a) {
   el.oncontextmenu = (e) => {
     e.preventDefault();
     const programa = !a.id.includes("://") && !a.id.includes("!");  // da Loja não tem .exe pra mostrar
-    menuDe(e.clientX, e.clientY, jogo ? [...itensJogo(jogo, naBarra, send, fechar), ...(a.jogo ? [] : [null, fixa])] : [
+    menuDe(e.clientX, e.clientY, jogo ? [...itensJogo(jogo, naBarra, send, fechar, tem), ...(a.jogo ? [] : [null, fixa])] : [
       { nome: "Abrir", icone: "external-link", faz: abre },
       ...(programa ? [{ nome: "Abrir como administrador", icone: "lock", faz: manda("admin", true) }] : []),
       null,
@@ -54,16 +56,52 @@ function liga(el, a) {
   };
 }
 
+/** Pra procurar: sem acento, maiúscula nem pontuação ("spider man" acha "Marvel’s Spider-Man"). */
+const liso = (t) => t.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N} -]|[\u0300-\u036f]/gu, "").replaceAll("-", " ");
+
+const doBotao = (j) => ({ id: /^\d+$/.test(j.id) ? doJogo(j.id) : j.id, nome: j.nome, jogo: j.id, capa: j.capa, tem: j.tem });
+let feita = "";  // o que está desenhado na estante: não refaz 150 capas à toa
+/** A biblioteca: instalados em cima, o resto embaixo (o clique oferece instalar). */
+function desenhaEstante(q) {
+  const chave = JSON.stringify([q, dados.barra, biblioteca]);
+  if (chave === feita) return;
+  feita = chave;
+  const acha = biblioteca.filter((j) => liso(j.nome).includes(q));
+  const grupo = (nome, lista) => {
+    if (!lista.length) return [];
+    const grade = h("div", "grade");
+    grade.append(...lista.map((j) => {
+      const b = h("button"), foto = j.capa ? h("img") : h("i", "", j.nome), nomeEl = h("span");
+      if (j.capa) { foto.alt = ""; foto.loading = "lazy"; foto.draggable = false; teima(foto, j.capa, () => h("i", "", j.nome)); }
+      nomeEl.append(h("span", "", j.nome), h("small", "", j.horas ? `${j.horas} h` : j.id.startsWith("epic:") ? "Epic" : ""));
+      b.append(foto, nomeEl);
+      liga(b, doBotao(j));
+      return b;
+    }));
+    const titulo = h("h2", "", nome);
+    titulo.append(h("small", "", lista.length));
+    return [titulo, grade];
+  };
+  const partes = [...grupo("Instalados", acha.filter((j) => j.tem)), ...grupo("Pra instalar", acha.filter((j) => !j.tem))];
+  estante.replaceChildren(...(partes.length ? partes : [h("p", "", "Nenhum jogo com esse nome.")]));
+  estante.scrollTop = 0;
+}
+
 function acha() {
-  const q = campo.value.trim().toLocaleLowerCase("pt-BR");
-  main.classList.toggle("achando", tudo || Boolean(q));
+  const q = liso(campo.value.trim());
+  $(document, ".tudo").classList.toggle("naestante", tudo === "jogos");
+  campo.placeholder = tudo === "jogos" ? "Digite o nome do jogo" : "Digite o nome do app ou jogo";
+  main.classList.toggle("achando", tudo === "apps" || (!tudo && Boolean(q)));
+  if (tudo === "jogos") { achados = []; ul.replaceChildren(); return desenhaEstante(q); }
   if (!tudo && !q) { achados = []; return ul.replaceChildren(); }
-  const comeca = (a) => a.nome.toLocaleLowerCase("pt-BR").startsWith(q);
-  achados = dados.apps.filter((a) => a.nome.toLocaleLowerCase("pt-BR").includes(q)).sort((a, b) => comeca(b) - comeca(a));
+  const comeca = (a) => liso(a.nome).startsWith(q), temApp = new Set(dados.apps.map((a) => a.id));
+  // procurando, os jogos da biblioteca que não têm atalho no Iniciar entram também, depois dos apps
+  const jogos = q ? biblioteca.map(doBotao).filter((j) => !temApp.has(j.id)) : [];
+  achados = [...dados.apps, ...jogos].filter((a) => liso(a.nome).includes(q)).sort((a, b) => comeca(b) - comeca(a));
   sel = Math.max(0, Math.min(sel, achados.length - 1));
   ul.replaceChildren(...achados.map((a, i) => {
     const li = h("li", i === sel ? "sel" : "");
-    li.append(icone(a), h("span", "", a.nome), h("kbd", "", i === sel ? "Enter" : ""));
+    li.append(icone(a), h("span", "", a.nome), h("kbd", "", [i === sel && "Enter", a.tem === false && "Instalar"].filter(Boolean).join(" · ")));
     liga(li, a);
     return li;
   }));
@@ -106,7 +144,7 @@ function desenha() {
 
 function zera() {
   campo.value = "";
-  tudo = false;
+  tudo = "";
   sel = 0;
   opcoes.hidden = true;
   energia.setAttribute("aria-expanded", "false");
@@ -137,22 +175,25 @@ if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no na
 
 const controle = manete({
   inicio: ".soltos .app",
-  alvos: ".busca, .escolha button, .soltos .app, .todos, ul li, .jogos button, .energia",
+  alvos: ".busca, .escolha button, .soltos .app, .ver button, .biblioteca button, ul li, .jogos button, .energia",
   camadas: [[".opcoes", () => energia.click()], [".ctx", () => fechaOpcoes()]],
   volta: () => (campo.value || tudo ? zera() : fechar()),
   sai: (lado) => send({ t: "manete", a: "sai", lado }),
-  botoes: { y() { if (tudo) zera(); else $(main, ".todos").click(); } },
-  dica: "A  abrir     B  voltar     X  opções     Y  todos os apps     LB / RB  janelas abertas",
+  botoes: { y() { if (!tudo) $(main, ".todos").click(); else if (tudo === "apps" && biblioteca.length) $(main, ".vejogos").click(); else zera(); } },
+  dica: "A  abrir     B  voltar     X  opções     Y  todos os apps / jogos     LB / RB  janelas abertas",
 });
 
 // com a manete, a busca abre o teclado na tela (clique de verdade é o mouse: já tem teclado)
 $(main, ".busca").addEventListener("click", (e) => { if (!e.isTrusted) send({ t: "manete", a: "teclado", v: true }); });
 
 campo.oninput = () => { sel = 0; acha(); };
-$(main, ".todos").onclick = () => { tudo = true; sel = 0; acha(); campo.focus(); };
+const mostra = (o) => () => { tudo = o; sel = 0; campo.value = ""; acha(); campo.focus(); };
+$(main, ".todos").onclick = mostra("apps");
+$(main, ".vejogos").onclick = mostra("jogos");
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return campo.value || tudo || !opcoes.hidden ? zera() : fechar();
   if (e.key === "Enter" && e.target === campo && achados[sel]) return ul.children[sel].click();
+  if (e.key === "Enter" && e.target === campo && tudo === "jogos" && campo.value) return $(estante, "button")?.click();
   if ((e.key === "ArrowDown" || e.key === "ArrowUp") && achados.length) {
     e.preventDefault();
     sel += e.key === "ArrowDown" ? 1 : -1;
@@ -165,7 +206,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".energia")) {
     opcoes.hidden = !opcoes.hidden;
     energia.setAttribute("aria-expanded", String(!opcoes.hidden));
-  } else if (e.target.matches(".tudo, header, main, .soltos, .jogos")) fechar();
+  } else if (e.target.matches(".tudo, header, main, .soltos, .jogos, .ver, .biblioteca, .grade")) fechar();
 });
 
 // energia: bloquear no clique; reiniciar e desligar só segurando, como no tablet
@@ -186,7 +227,12 @@ function conecta() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === "apps") { dados = m.d; desenha(); }
-    else if (m.t === "manete") { if (m.d.b === "fecha") fechar(); else controle(m.d); }
+    else if (m.t === "biblioteca") {
+      biblioteca = m.d;
+      $(main, ".vejogos").hidden = !biblioteca.length;
+      $(main, ".vejogos small").textContent = biblioteca.length;
+      if (tudo || campo.value) acha();
+    } else if (m.t === "manete") { if (m.d.b === "fecha") fechar(); else controle(m.d); }
     else if (m.t === "menu") {
       const ja = document.body.className === "abre";
       if (m.modo) modo(true);

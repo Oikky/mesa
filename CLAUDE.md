@@ -151,6 +151,10 @@ Só troca se a tela está conectada (senão abre o Iniciar normal). Fixados em `
 jogos = 3 mais jogados + últimos jogados na Steam + os de fora dela (`jogos.recentes()`; nomes pela loja,
 guardados em `config/jogos/nomes.json`); reiniciar/desligar só segurando.
 
+"Todos os jogos" mostra a biblioteca inteira (instalados, depois "Pra instalar": o clique abre a loja, que oferece
+instalar): Steam e Epic, lidas dos arquivos que elas guardam no PC (`server/biblioteca.py`, sem internet nem senha);
+a busca da tela também acha esses jogos. Xbox e outras lojas não entram (instalados, aparecem na lista de apps).
+
 **Palco** (`fundo/palco.cjs` + `web/desk/palco.*`), no lugar da Visão de Tarefas: Win+Tab (engolido por `server/tecla.py`)
 abre a lista de janelas com a escolhida grande, ao vivo (miniatura do DWM, desenhada pelo Windows por cima da
 página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra.

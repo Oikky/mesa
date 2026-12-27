@@ -159,17 +159,17 @@ export function dicas() {
 }
 
 /** O que dá pra fazer com um jogo: na tela de apps e na prateleira. `depois`: escolheu algo que sai da tela. */
-export function itensJogo(id, naBarra, send, depois = () => {}) {
+export function itensJogo(id, naBarra, send, depois = () => {}, tem = true) {
   const steam = (a) => () => { send({ t: "jogo", a, id }); depois(); };
   return [
-    { nome: "Jogar", icone: "gamepad-2", faz: steam(undefined) },
-    null,
-    { nome: naBarra ? "Tirar da barra" : "Fixar na barra", icone: "pin", faz: () => send({ t: "apps", a: "barra", id: `steam://rungameid/${id}` }) },
+    tem ? { nome: "Jogar", icone: "gamepad-2", faz: steam(undefined) } : { nome: "Instalar…", icone: "download", faz: steam(undefined) },
+    // da Epic não vai pra barra por aqui: instalado, tem atalho na lista de apps
+    ...(String(id).startsWith("epic:") ? [] : [null, { nome: naBarra ? "Tirar da barra" : "Fixar na barra", icone: "pin", faz: () => send({ t: "apps", a: "barra", id: `steam://rungameid/${id}` }) }]),
     // jogo de fora da Steam (atalho) tem número enorme e não tem loja
     ...(Number(id) < 2 ** 32 ? [null,
       { nome: "Ver na biblioteca", icone: "list-music", faz: steam("biblioteca") },
       { nome: "Página da loja", icone: "globe", faz: steam("loja") },
-      { nome: "Desinstalar…", icone: "trash-2", faz: steam("desinstalar") }] : []),
+      ...(tem ? [{ nome: "Desinstalar…", icone: "trash-2", faz: steam("desinstalar") }] : [])] : []),
   ];
 }
 
