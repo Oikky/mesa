@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import time
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
@@ -50,8 +51,8 @@ def ficha(ident):
         url = f"https://store.steampowered.com/api/appdetails?appids={int(ident)}&l=brazilian"
         try:
             with urllib.request.urlopen(url, timeout=6) as r:
-                d = json.load(r)[ident]
-        except (OSError, ValueError, KeyError) as e:
+                d = json.load(r)[ident]  # perguntou demais: a loja responde null (TypeError)
+        except (OSError, ValueError, KeyError, TypeError) as e:
             print(f"[jogos] {ident}: {e!r}")
             return None
         dados = d.get("data") or {}
@@ -61,6 +62,13 @@ def ficha(ident):
         CAPAS.mkdir(parents=True, exist_ok=True)
         NOMES.write_text(json.dumps(salvos, ensure_ascii=False, indent=1), encoding="utf-8")
     return salvos[ident]
+
+
+class SemLoja(Exception):
+    """A loja não respondeu tudo; leva o que deu pra montar."""
+
+
+_parcial = (0.0, [])  # (até quando não perguntar de novo, o que deu pra montar)
 
 
 @lru_cache(maxsize=1)
@@ -73,37 +81,59 @@ def _steam(raiz, conta, _versao):
         if ultimo:
             minutos = re.search(r'"Playtime"\s+"(\d+)"', m[2])
             vistos[m[1]] = (int(ultimo[1]), int(minutos[1]) // 60 if minutos else 0)
-    saida = []
-    for ident, (ultimo, horas) in sorted(vistos.items(), key=lambda v: -v[1][0]):
+    saida, falhas = {}, 0
+
+    def tenta(ident):
+        """Põe o jogo na saída; quem não é jogo ou não tem capa fica de fora."""
+        nonlocal falhas
+        ultimo, horas = vistos[ident]
         capa = CAPAS / f"{ident}.jpg"
         if not capa.is_file():
             pasta = raiz / "appcache" / "librarycache" / ident
             achou = next(pasta.rglob("library_600x900.jpg"), None) or next(pasta.rglob("library_capsule.jpg"), None)
             if not achou:
-                continue
+                return
             CAPAS.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(achou, capa)
         f = ficha(ident)
+        falhas += f is None
         if f and f["jogo"]:
-            saida.append({"id": ident, "nome": f["nome"], "ultimo": ultimo, "horas": horas, "capa": capa.name})
-        if len(saida) == 12:  # sobra pros 3 mais jogados saírem daqui também
-            break
+            saida[ident] = {"id": ident, "nome": f["nome"], "ultimo": ultimo, "horas": horas, "capa": capa.name}
+
+    # os 3 mais jogados, mesmo parados há tempo, e os 12 últimos (sobra pros 3 saírem daqui também)
+    for ordem, quantos in ((1, 3), (0, 12)):
+        achados = 0
+        for ident in sorted(vistos, key=lambda v: -vistos[v][ordem]):
+            if achados == quantos or falhas == 3:  # loja fora do ar: não insiste jogo por jogo
+                break
+            if ident not in saida:
+                tenta(ident)
+            achados += ident in saida
     # os anotados em jogos.json contam pros mais jogados mesmo sem ter sido abertos há tempo
     for j in load():
         ident = str(j["id"])
-        if ident in vistos and not any(s["id"] == ident for s in saida):
-            saida.append({"id": ident, "nome": j["nome"], "ultimo": vistos[ident][0], "horas": vistos[ident][1], "capa": j["capa"]})
-    return saida
+        if ident in vistos and ident not in saida:
+            saida[ident] = {"id": ident, "nome": j["nome"], "ultimo": vistos[ident][0], "horas": vistos[ident][1], "capa": j["capa"]}
+    lista = list(saida.values())
+    if falhas:
+        raise SemLoja(lista)  # exceção não fica guardada no lru_cache: tenta de novo depois
+    return lista
 
 
 def steam():
     """O histórico da conta usada por último neste PC; sem Steam, nada."""
+    global _parcial
+    if time.monotonic() < _parcial[0]:
+        return _parcial[1]
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
             raiz = Path(winreg.QueryValueEx(k, "SteamPath")[0])
         conta = max(raiz.glob("userdata/*/config/localconfig.vdf"), key=lambda p: p.stat().st_mtime)
         return _steam(raiz, conta, conta.stat().st_mtime)
+    except SemLoja as e:
+        _parcial = (time.monotonic() + 60, e.args[0])
+        return _parcial[1]
     except (ImportError, OSError, ValueError, IndexError, KeyError) as e:
         print(f"[jogos] {e!r}")
         return []
