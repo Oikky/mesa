@@ -200,7 +200,8 @@ public class Mesa extends AppWidgetProvider {
     static void headsets(Context c, List<Ring> out) {
         try {
             BluetoothManager bm = c.getSystemService(BluetoothManager.class);
-            if (bm == null || bm.getAdapter() == null || !bm.getAdapter().isEnabled()) return;
+            if (bm == null || bm.getAdapter() == null || !bm.getAdapter().isEnabled()) { Fone.fecha(); return; }
+            boolean temFone = false;
             for (BluetoothDevice d : bm.getAdapter().getBondedDevices()) {
                 BluetoothClass k = d.getBluetoothClass();
                 int major = k == null ? -1 : k.getMajorDeviceClass();
@@ -213,6 +214,7 @@ public class Mesa extends AppWidgetProvider {
                 if (pen && lvl < 0) continue;  // teclado/mouse sem bateria informada: não ocupa anel
                 String nm = d.getName() == null ? (pen ? "Caneta" : "Fone") : d.getName();
                 if (pen && nm.toLowerCase(java.util.Locale.ROOT).contains("pen")) nm = "Caneta";
+                temFone |= !pen;
                 int[] l = pen ? null : Fone.lados(c, d);
                 int e = l == null ? -1 : l[0], dir = l == null ? -1 : l[1];
                 // quem informa os lados é fone sem fio: ganha o símbolo dos dois foninhos
@@ -221,6 +223,7 @@ public class Mesa extends AppWidgetProvider {
                 else if (e >= 0 || dir >= 0) r.lado = e >= 0 ? "E" : "D";
                 out.add(r);
             }
+            if (!temFone) Fone.fecha();
         } catch (Exception ignored) { /* sem permissão de Bluetooth: sem anel do fone */ }
     }
 
