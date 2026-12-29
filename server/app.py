@@ -35,6 +35,7 @@ if sys.stdout is None or sys.stderr is None:
     sys.stdout = sys.stderr = open(log, "a", encoding="utf-8", buffering=1)
 import vigia  # noqa: E402
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # antes do numpy: ele reservava 400 MB pra 16 threads de uma conta que a Mesa não faz
 exe = Path(sys.executable).name.lower()
 if __name__ == "__main__" and exe in ("pythonw.exe", "mesa.exe") and not os.environ.get("MESA_CHILD"):
     if exe == "mesa.exe" or not vigia.abre_com_nome(__file__):
@@ -124,9 +125,14 @@ def from_thread(kind):
 lvl_tablet, sinal_antes, pico_geral = from_thread("lvl"), [0.0], [0.0]
 
 
+def a_vista(ws):
+    """A tela do PC está aparecendo (nenhuma janela por cima)? A que não disse qual é o monitor dela conta como sim."""
+    return not luz_clients.get(ws, (0, False))[1]
+
+
 async def manda_sinal(d):
     msg = json.dumps({"t": "sinal", "d": d}, separators=(",", ":"))
-    for ws in list(sinal_clients):
+    for ws in filter(a_vista, list(sinal_clients)):
         try:
             await ws.send_text(msg)
         except Exception:
@@ -145,7 +151,7 @@ def medidores(picos):
 
 
 mixer = Mixer(on_state=from_thread("mix"), on_meters=medidores,
-              medindo=lambda: bool(clients - desk_clients or sinal_clients or luz_clients))
+              medindo=lambda: 1 if clients - desk_clients else 2 if any(map(a_vista, [*sinal_clients, *luz_clients])) else 0)
 equalizer = Equalizer()
 rta = Rta(on_levels=from_thread("rta"))  # grave/médio/agudo pro Clock
 viu_espectro = lambda barras: loop and asyncio.run_coroutine_threadsafe(to_teq(barras), loop)
@@ -246,9 +252,13 @@ def system_action(action):
 
 def fundo_rodando():
     pasta = str(ROOT / "fundo").lower()
-    for p in psutil.process_iter(["name", "cmdline"]):
-        if (p.info["name"] or "").lower() == "electron.exe" and pasta in " ".join(p.info["cmdline"] or []).lower():
-            return True
+    for p in psutil.process_iter(["name"]):
+        if (p.info["name"] or "").lower() == "electron.exe":  # a linha de comando só dos que interessam: a de todos levava 2 s
+            try:
+                if pasta in " ".join(p.cmdline()).lower():
+                    return True
+            except psutil.Error:  # fechou no meio, ou é de outro usuário
+                pass
     return False
 
 
@@ -270,6 +280,7 @@ async def lifespan(_):
     global loop
     loop = asyncio.get_running_loop()
     mixer.start()
+    janelas.vigia_monitores()
     if (ROOT / "config" / "teclado.on").exists():
         teclado.start()
     tasks = [asyncio.create_task(media.run()), asyncio.create_task(watch_pads()),
@@ -608,12 +619,13 @@ async def acende_luzes():
         agora = time.monotonic()
         dt, antes = min(agora - antes, 2), agora
         luz.anda(dt, pico_geral[0], teclado.pulso_agora())
-        if ouvindo != any(not t for _, t in luz_clients.values()):  # o grave só é escutado com alguma tela à vista
+        if ouvindo != any(map(a_vista, list(luz_clients))):  # o grave só é escutado com alguma tela à vista
             ouvindo = not ouvindo
             teclado.seguir("luz", ouvindo)
         if not luz_clients:
             continue
-        if agora - olhou > 1:
+        # coberta ela para inteira: olha mais vezes, pra já estar andando quando a janela terminar de sair da frente
+        if agora - olhou > (1 if all(map(a_vista, luz_clients)) else .15):
             olhou, telas = agora, list(luz_clients)
             try:
                 novos = await asyncio.to_thread(janelas.tapados, [luz_clients[w][0] for w in telas])
@@ -1246,7 +1258,10 @@ async def sw():
 
 def web_version():
     """Muda sempre que algum arquivo do app (web/) muda."""
-    return format(int(max(f.stat().st_mtime for f in WEB.rglob("*") if f.is_file()) * 1000) % 0xFFFFFFF, "x")
+    def datas(pasta):
+        for f in os.scandir(pasta):  # aqui a data já vem na listagem, sem abrir arquivo por arquivo
+            yield from datas(f) if f.is_dir() else [f.stat().st_mtime]
+    return format(int(max(datas(WEB)) * 1000) % 0xFFFFFFF, "x")
 
 
 @app.get("/")
@@ -1597,7 +1612,8 @@ async def main():
     https = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=HTTPS_PORT,
                                           ssl_certfile=crt, ssl_keyfile=key,
                                           log_level="warning", ws_ping_interval=10))
-    http = uvicorn.Server(uvicorn.Config(setup, host="0.0.0.0", port=HTTP_PORT, log_level="warning"))
+    # sem compactar: as telas são deste PC, e são dezenas de mensagens pequenas por segundo
+    http = uvicorn.Server(uvicorn.Config(setup, host="0.0.0.0", port=HTTP_PORT, log_level="warning", ws_per_message_deflate=False))
     http.install_signal_handlers = lambda: None
     print(f"\n  Mesa rodando em {socket.gethostname()} ({time.strftime('%d/%m %H:%M:%S')})")
     for ip in lan_ips():

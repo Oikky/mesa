@@ -82,3 +82,15 @@ def test_de_fabrica_so_o_que_existe_no_pc(tmp_path, monkeypatch):
     monkeypatch.setattr(janelas, "CONFIG", tmp_path / "barra.json")
     monkeypatch.setattr(janelas.os.path, "exists", lambda p: p.endswith("explorer.exe"))
     assert [f["id"] for f in janelas.fixos()] == ["pasta", "loja", "claude"]
+
+
+def test_tela_coberta_por_uma_ou_varias_janelas():
+    tela = (0, 0, 1920, 1080)
+    assert janelas.coberto(tela, [(-8, -8, 1928, 1040)])  # maximizada, com a barra do Windows embaixo
+    assert janelas.coberto(tela, [(-7, 0, 967, 1040), (953, 0, 1927, 1040)])  # duas lado a lado
+    assert janelas.coberto(tela, [(-7, 0, 967, 1040), (953, 0, 1927, 520), (953, 513, 1927, 1040)])
+    assert not janelas.coberto(tela, [(-7, 0, 967, 1040)])
+    assert not janelas.coberto(tela, [(-7, 0, 940, 1040), (980, 0, 1927, 1040)])  # uma fresta de fundo no meio
+    assert not janelas.coberto(tela, [(300, 200, 1500, 900)])
+    assert not janelas.coberto(tela, [])
+    assert not janelas.coberto((1920, 0, 1920, 1080), [(-8, -8, 1928, 1040)])  # essa janela é do outro monitor

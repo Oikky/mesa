@@ -60,7 +60,7 @@ export function tonsDaCor(cor) {
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 export function fundo(canvas, tela, onCor) {
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", { alpha: false });  // opaco: a placa não mistura com o que tem atrás
   let ppc = 1, src = null, cur = { cor: read(), art: null }, prev = null, at = 0, timer = 0;
 
   function read() {

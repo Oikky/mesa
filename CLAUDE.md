@@ -130,8 +130,13 @@ Número que muda nas telas anda até o valor novo, nunca pula (`anda()` em `note
 **Luzes do fundo** (29/12/2026, `web/desk/luz.js` + `server/luz.py`): 4 luzes desfocadas na cor da capa atravessam as três telas como um
 desenho só (posição contada no servidor, mensagem `luz` 10x/s); lentas (320 s a 110 s pra atravessar), sentem o clima da música
 (cada trecho contra o resto dela) e pulsam no grave; cores: por padrão claros e escuros da cor da capa (`tonsDaCor`, pra
-não mudar o tema), ou os tons vivos dela (`paletaDaCapa`); troca no botão direito do fundo, vale nas três (`luzes` no `desk.json`). Tela coberta por uma janela
-(`janelas.tapados`) para. Por cima do fundo tem um grão fixo (`grao()`): sem ele o degradê vira faixas nas minhas telas de 8 bits.
+não mudar o tema), ou os tons vivos dela (`paletaDaCapa`); troca no botão direito do fundo, vale nas três (`luzes` no `desk.json`). Por cima do fundo tem um
+grão fixo (`grao()`, o fundo da própria `#grade`): sem ele o degradê vira faixas nas minhas telas de 8 bits.
+**Tela que ninguém vê para inteira** (29/12/2026): coberta por uma janela ou várias lado a lado, PC bloqueado ou monitor apagado
+(`janelas.tapados`, mensagem `luz` com `para`, `cobre()` no `relogio.js`). Um quadro custa ~4 ms de processador, visto ou não: relógio
+novo usa `cada()`, nunca `setInterval`. As telas dividem um processo do Chromium (`process-per-site`); barra, apps e Palco ficam em
+outro (`partition: "sobre"`). Com monitores em duas placas de vídeo são **duas cópias do app** (a segunda com `--sobre`, `main.cjs`), cada janela
+na placa do monitor dela: desenhada numa e mostrada na outra, o Windows copia a cada quadro (15% de um núcleo no `dwm`, e a tecla Windows perdia quadros).
 O fundo em si não redesenha sem parar (só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
@@ -236,6 +241,13 @@ do CLAUDE.md global (impeccable etc.).
   usar a ferramenta de edição.
 - Sombra do vidro dos widgets cortada (aparece um quadrado): o pai precisa de `setClipChildren(false)`
   (a `layer` e a `Cell` em `Home.java`).
+- Consulta repetida ao Windows sai cara, e às vezes quem paga é outro processo (medir o `Audiosrv` e o `dwm` junto): o `soundcard`
+  perguntava o período da placa ~1000x por segundo (`calmo()` em `rta.py`); o pycaw lê todas as propriedades de cada aparelho (varrer
+  só os ids); `process_iter` com `cmdline` leva 2 s (pedir o nome, e a linha de comando só de quem interessa); PowerShell ou
+  `nvidia-smi` a cada tanto viraram `cfgmgr32` e `nvml.dll`.
+- Edge que não deixa arrastar a janela e prende o mouse até o Alt+Tab (29/12/2026): não era a Mesa. O `msedge.exe` principal ficava em 100% de um
+  núcleo num experimento da Microsoft (`PinpointMediaControlsStableAB`, com YouTube/Spotify aberto). Desligado neste PC pela política
+  `ExperimentationAndConfigurationServiceControl` = 1 (`HKLM\SOFTWARE\Policies\Microsoft\Edge`).
 - .bat que roda `git pull` é reescrito no meio da execução (o cmd lê aos pedaços → "-only não é
   reconhecido"): `Atualizar.bat` e `Atualizar tudo.bat` se copiam pro `%TEMP%` e rodam de lá
   (guarda `MESA_COPIA`, pasta em `MESA_DIR`), chamando os outros .bat com caminho completo.

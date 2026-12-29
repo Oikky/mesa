@@ -1,6 +1,6 @@
 """Tela do PC e do dia: uso da máquina, clima (Open-Meteo) e tarefas."""
+import ctypes
 import json
-import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -11,15 +11,6 @@ import psutil
 TAREFAS = Path(__file__).resolve().parent.parent / "config" / "tarefas.json"
 EXEMPLOS = ["Beber um copo d'água", "Arrumar a mesa por 5 minutos", "Separar as tarefas da escola",
             "Escrever aqui as suas"]
-NVIDIA = ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"]
-
-
-def parse_gpu(out):
-    try:
-        uso, temp = (round(float(v)) for v in (out or "").strip().splitlines()[0].split(","))
-    except (IndexError, ValueError):
-        return None
-    return {"uso": uso, "temp": temp}
 
 
 _gpu = (0.0, None)
@@ -34,11 +25,19 @@ def gpu():
 
 
 def _read_gpu():
+    """O mesmo que o nvidia-smi pergunta, sem abrir um programa a cada vez. Abre e fecha como ele, pra não segurar a placa acordada."""
     try:
-        r = subprocess.run(NVIDIA, capture_output=True, text=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
-    except (OSError, subprocess.TimeoutExpired):
+        nv = ctypes.WinDLL("nvml.dll")
+    except OSError:  # sem placa NVIDIA
         return None
-    return parse_gpu(r.stdout)
+    placa, uso, temp = ctypes.c_void_p(), (ctypes.c_uint * 2)(), ctypes.c_uint()  # uso: da placa e da memória dela, em %
+    try:
+        if (nv.nvmlInit_v2() or nv.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(placa)) or
+                nv.nvmlDeviceGetUtilizationRates(placa, uso) or nv.nvmlDeviceGetTemperature(placa, 0, ctypes.byref(temp))):
+            return None
+    finally:
+        nv.nvmlShutdown()
+    return {"uso": uso[0], "temp": temp.value}
 
 
 def disks():

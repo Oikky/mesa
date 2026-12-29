@@ -50,6 +50,9 @@
   // captureStream() dá uma cópia do som do elemento (antes do volume) sem mexer no que toca;
   // ela vai pra um AudioContext só nosso, que não sai no alto-falante.
   const meters = new Set();
+  let medindo = 0;
+  // o relógio do medidor só existe em página que tocou algo (isto roda em toda aba e todo quadro de todo site)
+  const addMeter = (m) => { meters.add(m); medindo ||= setInterval(measure, 100); };
   const tapped = new WeakMap(); // elemento -> religa o medidor na trilha de áudio atual
   let meterCtx = null;
   function meterContext() {
@@ -80,7 +83,7 @@
             an, buf: new Float32Array(an.fftSize),
             scale: () => (el.paused || el.muted ? 0 : (siteVol.has(el) ? siteVol.get(el) : 1) * gain),
           };
-          meters.add(meter);
+          addMeter(meter);
         }
         try { src?.disconnect(); } catch { /* já desligado */ }
         src = ctx.createMediaStreamSource(new MediaStream([track]));
@@ -95,8 +98,7 @@
   document.addEventListener("playing", (e) => { if (e.target instanceof HTMLMediaElement) tap(e.target); }, true);
 
   let lastSent = 0;
-  setInterval(() => {
-    if (!meters.size) return;
+  function measure() {
     let peak = 0;
     for (const m of meters) {
       const k = m.scale();
@@ -110,7 +112,7 @@
     if (peak < 0.002 && lastSent < 0.002) return; // silêncio: não manda nada
     lastSent = peak;
     document.dispatchEvent(new CustomEvent("__mesa_lvl", { detail: peak }));
-  }, 100);
+  }
 
   // ---------- WebAudio
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -142,7 +144,7 @@
         const an = ctx.createAnalyser();
         an.fftSize = 512;
         connect.call(g, an);
-        meters.add({ an, buf: new Float32Array(an.fftSize), scale: () => 1 });
+        addMeter({ an, buf: new Float32Array(an.fftSize), scale: () => 1 });
       } catch { /* sem medidor */ }
       contexts.add(new WeakRef(ctx));
       sinkTo(ctx);

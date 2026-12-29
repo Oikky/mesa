@@ -23,7 +23,8 @@ function criar() {
   win = new BrowserWindow({
     show: false, frame: false, transparent: true, skipTaskbar: true, resizable: false, hasShadow: false, type: "toolbar",
     ...screen.getPrimaryDisplay().bounds,
-    webPreferences: { spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, `${nome}-preload.cjs`) },
+    // "sobre": a barra, os apps e o Palco num processo só deles, longe do das telas (main.cjs), pra um não engasgar o outro
+    webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, `${nome}-preload.cjs`) },
   });
   win.setAlwaysOnTop(true);
   win.on("blur", () => mostrar(false));

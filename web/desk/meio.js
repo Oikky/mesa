@@ -1,6 +1,6 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
 import { meq } from "./meq.js";
-import { vive } from "./relogio.js";
+import { cada, vive } from "./relogio.js";
 import { teq } from "./teq.js";
 import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
 
@@ -107,8 +107,7 @@ const cartao = {
       $(el, ".nums").lastChild.textContent = dur ? clock(dur) : "";
     };
     el.set(null);
-    tick();
-    setInterval(tick, 500);
+    cada(500, tick);
   },
   on: {
     media: (d, el) => el.set(d),
@@ -131,8 +130,7 @@ const relogiao = {
       hora.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
       dia.textContent = `${DAYS[d.getDay()]}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
     };
-    tick();
-    setInterval(tick, 1000);
+    cada(1000, tick);
   },
 };
 
@@ -154,8 +152,7 @@ const calendario = {
       }
       el.append(week);
     };
-    draw();
-    setInterval(draw, 30000);
+    cada(30000, draw);
   },
 };
 
@@ -167,14 +164,14 @@ const relogio = {
     el.innerHTML = `<svg viewBox="-140 -140 280 280">${ticks}<text y="62"></text>
       <line class="h" y2="-66"/><line class="m" y2="-104"/><line class="s" y1="22" y2="-116"/><circle r="7"/></svg>`;
     const [hh, mm, ss] = ["h", "m", "s"].map((c) => $(el, `line.${c}`));
-    setInterval(() => {
+    cada(1000, () => {
       const d = new Date();
       const s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60;
       hh.setAttribute("transform", `rotate(${((d.getHours() % 12) + m / 60) * 30})`);
       mm.setAttribute("transform", `rotate(${m * 6})`);
       ss.setAttribute("transform", `rotate(${s * 6})`);
       $(el, "text").textContent = `${DAYS[d.getDay()].slice(0, 3).toUpperCase()} ${d.getDate()}`;
-    }, 1000);
+    });
   },
 };
 

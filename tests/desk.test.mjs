@@ -119,3 +119,27 @@ test("luzes em tons: a cor da capa mais clara e mais escura, sem trocar de cor",
   assert.ok(soma(tons[0]) > soma(tons[3]) && soma(tons[3]) > soma(cor) && soma(cor) > soma(tons[2]));
   for (const [r, g, b] of tons) assert.ok(b > g && g > r);
 });
+
+import { cada, cobre, vive } from "../web/desk/relogio.js";
+
+test("tela coberta: nada anda, e na volta acerta na hora e segue", async () => {
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  let passos = 0, vezes = 0;
+  vive(() => ++passos < 40);  // para sozinho: relógio solto não deixaria o teste acabar
+  const { setInterval } = globalThis;
+  globalThis.setInterval = () => 0;
+  cada(1000, () => { vezes++; });
+  globalThis.setInterval = setInterval;
+  assert.equal(vezes, 1);
+  await espera(200);
+  assert.ok(passos >= 3);
+  cobre(true);
+  const parou = passos;
+  vive(() => false);  // chegou coisa nova com a tela coberta: também espera
+  await espera(150);
+  assert.equal(passos, parou);
+  cobre(false);
+  assert.equal(vezes, 2);
+  await espera(150);
+  assert.ok(passos > parou);
+});

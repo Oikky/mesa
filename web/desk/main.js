@@ -10,6 +10,7 @@ import { jogos } from "./jogos.js";
 import { fila } from "./fila.js";
 import { editar } from "./editar.js";
 import { manete } from "./manete.js";
+import { cobre } from "./relogio.js";
 import { desliza, dicas, fechaOpcoes } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
@@ -237,7 +238,7 @@ function onMessage(msg) {
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (msg.t === "luzes") return luz.modo(msg.d);
-  if (msg.t === "luz") return luz.chegou(msg.d);
+  if (msg.t === "luz") { cobre(Boolean(msg.d.para)); return luz.chegou(msg.d); }
   if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);
@@ -250,7 +251,7 @@ function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); if (mon.length === 4) ctx.send({ t: "luz", mon }); noruCores(bg.cor()); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-  ws.onclose = () => { document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
+  ws.onclose = () => { cobre(false); document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
 }
 
 // manete, quando a área de trabalho está na frente (nenhuma janela por cima)

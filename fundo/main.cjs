@@ -2,17 +2,30 @@
 // presa na camada da área de trabalho (filha da janela dos ícones). Assim o Win+D não esconde, o mouse
 // funciona de verdade e cada monitor sabe qual tela é sem ninguém configurar.
 const { app, BrowserWindow, screen } = require("electron");
+const { spawn } = require("node:child_process");
 const koffi = require("koffi");
 const barra = require("./barra.cjs");  // a barra por cima das janelas (config/barra.on)
 const menu = require("./menu.cjs");  // a tela de apps da tecla Windows (idem)
 const palco = require("./palco.cjs");  // o Palco do Win+Tab (idem)
 
 const BASE = "http://127.0.0.1:8070/desk/index.html";
+// com monitor em duas placas de vídeo são duas cópias do app, cada uma na placa dos monitores dela: esta fica com as telas do
+// lado, na econômica, e a `--sobre` com tudo do monitor principal (tela do meio, barra, apps e Palco). Janela desenhada numa
+// placa e mostrada na outra é copiada pelo Windows a cada quadro: 15% de um núcleo, e a tecla Windows engasgava
+const SOBRE = process.argv.includes("--sobre");
+if (SOBRE) app.setPath("userData", `${app.getPath("userData")}-sobre`);
 if (!app.requestSingleInstanceLock()) app.exit(0);  // a Mesa chama de novo a cada vez que liga
 // a janela fica dentro da área de trabalho: o Chromium acharia que está coberta e pararia de desenhar
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
-
+// as telas dividem um processo (são a mesma página): menos troca de contexto e uns 50 MB a menos
+app.commandLine.appendSwitch("process-per-site");
 const u = koffi.load("user32.dll");
+const texto = (n) => koffi.array("char16", n, "String");
+const DISPLAY = koffi.struct("DISPLAY_DEVICEW", { cb: "uint32", nome: texto(32), placa: texto(128), marcas: "uint32", id: texto(128), chave: texto(128) });
+const EnumDisplayDevicesW = u.func("bool EnumDisplayDevicesW(str16, uint32, _Inout_ DISPLAY_DEVICEW *, uint32)");
+const duas = !SOBRE && placas().size > 1;
+if (duas) app.commandLine.appendSwitch("force_low_power_gpu");
+
 const RECT = koffi.struct("RECT", { l: "int", t: "int", r: "int", b: "int" });
 const FindWindowW = u.func("intptr_t FindWindowW(str16, str16)");
 const FindWindowExW = u.func("intptr_t FindWindowExW(intptr_t, intptr_t, str16, str16)");
@@ -40,7 +53,18 @@ function desktopLayer() {
 function roles() {
   return screen.getAllDisplays().map((d) => ({
     d, tela: d.id === screen.getPrimaryDisplay().id ? "meio" : d.internal ? "note" : "direita",
-  }));
+  })).filter((r) => !(duas || SOBRE) || (r.tela === "meio") === SOBRE);
+}
+
+/** As placas de vídeo com monitor ligado (num notebook com monitores são duas). */
+function placas() {
+  const ligadas = new Set(), d = { cb: koffi.sizeof(DISPLAY), nome: "", placa: "", marcas: 0, id: "", chave: "" };
+  for (let i = 0; EnumDisplayDevicesW(null, i, d, 0); i++) if (d.marcas & 1) ligadas.add(d.placa);
+  return ligadas;
+}
+
+function abreSobre() {
+  spawn(process.execPath, [app.getAppPath(), "--sobre"], { stdio: "inherit" }).on("exit", () => setTimeout(abreSobre, 2000));
 }
 
 const wins = new Map();  // display.id -> { win, url }
@@ -84,6 +108,7 @@ function open(d, tela) {
   win.on("closed", () => {
     if (wins.get(d.id) === w) { wins.delete(d.id); setTimeout(sync, 2000); }  // o Explorer reiniciou: volta
   });
+  win.webContents.on("render-process-gone", () => setTimeout(() => !win.isDestroyed() && win.loadURL(w.url), 500));
   // Mesa ainda subindo: tenta de novo
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => !win.isDestroyed() && win.loadURL(w.url), 500); });
   place(w, d, tela);
@@ -100,6 +125,7 @@ function place(w, d, tela) {
 
 function sync() {
   if (!desktopLayer()) return later(500);
+  if (!SOBRE && !duas && placas().size > 1) { app.relaunch(); return app.exit(0); }  // plugou monitor da outra placa depois
   const now = roles();
   for (const [id, w] of wins) if (!now.some((r) => r.d.id === id)) { wins.delete(id); w.win.destroy(); }
   for (const { d, tela } of now) wins.has(d.id) ? place(wins.get(d.id), d, tela) : open(d, tela);
@@ -109,10 +135,11 @@ let timer = 0;
 const later = (ms = 1500) => { clearTimeout(timer); timer = setTimeout(sync, ms); };  // o Windows manda vários avisos seguidos
 
 app.whenReady().then(() => {
+  if (duas) abreSobre();
+  else for (const liga of [barra, menu, palco]) liga();
+  const pai = process.ppid;
+  if (SOBRE) setInterval(() => { try { process.kill(pai, 0); } catch { app.exit(0); } }, 2000);  // a outra fechou: sai junto
   sync();
-  barra();
-  menu();
-  palco();
   for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => later());
   setInterval(() => { if (layerMoved()) sync(); }, 2000);
 });

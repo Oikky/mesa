@@ -1,12 +1,11 @@
 import pcstats
 
 
-def test_parse_gpu():
-    assert pcstats.parse_gpu("12, 57\n") == {"uso": 12, "temp": 57}
-    assert pcstats.parse_gpu("38, 58.64\n") == {"uso": 38, "temp": 59}
-    assert pcstats.parse_gpu("") is None
-    assert pcstats.parse_gpu("[N/A], 57") is None
-    assert pcstats.parse_gpu(None) is None
+def test_sem_placa_nvidia(monkeypatch):
+    def sem_dll(_):
+        raise OSError
+    monkeypatch.setattr(pcstats.ctypes, "WinDLL", sem_dll)
+    assert pcstats._read_gpu() is None
 
 
 def test_tarefas_cria_exemplos_e_marca(tmp_path, monkeypatch):

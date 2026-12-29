@@ -208,6 +208,7 @@ function updateStrip(s, data) {
   if (s.kind === "dc") {
     s.user = data.user;
     s.speaking = data.speaking;
+    wake();
     s.el.classList.toggle("is-speaking", data.speaking);
     s.name.textContent = nm(data.id, data.name);
     s.chip.textContent = "Call";
@@ -938,11 +939,19 @@ function setLevels(levels) {
     const s = strips.get(id);
     if (s) { s.target = toMeter(p); s.lvlAt = performance.now(); }
   }
+  wake();
 }
 
-let lastFrame = performance.now();
+let lastFrame = 0, frameId = 0;
+// em silêncio e sem música andando o laço para (antes desenhava a cada quadro da tela, à toa); chegou som, volta
+function wake() {
+  if (frameId) return;
+  lastFrame = performance.now();
+  frameId = requestAnimationFrame(frame);
+}
 function frame(now) {
-  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
+  let moving = !!media.playing;
   lastFrame = now;
   for (const s of strips.values()) {
     // aba: a extensão só manda enquanto tem som; sem notícia, o medidor cai
@@ -956,6 +965,7 @@ function frame(now) {
     if (s.level > 0.05) s.liveAt = now;
     const live = now - (s.liveAt || -1e9) < 1200;
     if (live !== s.live) { s.live = live; s.el.classList.toggle("is-live", live); }
+    if (live || s.target || s.level || s.peak) moving = true;
     const lit = Math.ceil(s.level * SEGS) / SEGS;
     if (lit !== s.litShown) { s.meter.style.setProperty("--l", lit); s.litShown = lit; }
     const hold = s.peak > 0.02 ? Math.ceil(s.peak * SEGS) / SEGS : 0;
@@ -966,9 +976,8 @@ function frame(now) {
     }
   }
   tickTimeline();
-  requestAnimationFrame(frame);
+  frameId = moving ? requestAnimationFrame(frame) : 0;
 }
-requestAnimationFrame(frame);
 
 // ------------------------------------------------------------ tela (mídia)
 const lcd = $("lcd");
@@ -987,6 +996,7 @@ function renderMedia(d) {
   const prevTitle = media.title;
   media = d;
   mediaAt = performance.now();
+  wake();
   lcd.dataset.state = d.active ? (d.playing ? "playing" : "paused") : "idle";
 
   $("title").textContent = d.active ? (d.title || "Sem título") : "Nada tocando";
@@ -1047,7 +1057,8 @@ function currentPos() {
 function tickTimeline() {
   if (!media.active || !media.duration || seeking) return;
   const pos = currentPos();
-  $("bar").style.setProperty("--p", pos / media.duration);
+  // em passos de meio ponto da tela: a cada quadro ela andava 0,01 e a tela era refeita por isso
+  $("bar").style.setProperty("--p", Math.round((pos / media.duration) * 2000) / 2000);
   const t = fmt(pos);
   // só quando muda: trocar o texto a cada quadro refazia o layout da página toda
   if ($("pos").textContent !== t) $("pos").textContent = t;

@@ -287,15 +287,45 @@ def frente():
     return "jogo" if _do_jogo(_exe(pid.value), cobre) else ""
 
 
-def tapa(janela, monitor):
-    """A janela (esq, cima, dir, baixo) cobre o monitor (x, y, larg, alt)? Uma folga pra borda e pra barra do Windows."""
+def coberto(monitor, janelas):
+    """As janelas (esq, cima, dir, baixo), uma só ou várias lado a lado, escondem o monitor (x, y, larg, alt) inteiro?
+    Uma folga pra borda e pra barra do Windows."""
     x, y, w, h = monitor
-    return janela[0] <= x + 8 and janela[1] <= y + 8 and janela[2] >= x + w - 8 and janela[3] >= y + h - 64
+    livres = [(x + 8, y + 8, x + w - 8, y + h - 64)]
+    for a, b, c, d in janelas:  # o que sobra de cada pedaço: em cima, embaixo e dos lados da janela
+        livres = [p for e, t, r, q in livres for p in (
+            [(e, t, r, min(q, b)), (e, max(t, d), r, q), (e, max(t, b), min(r, a), min(q, d)), (max(e, c), max(t, b), r, min(q, d))]
+            if a < r and c > e and b < q and d > t else [(e, t, r, q)]) if p[0] < p[2] and p[1] < p[3]]
+    return not livres
+
+
+apagadas = [False]  # os monitores estão dormindo
+
+
+class _Aviso(ctypes.Structure):
+    _fields_ = [("chama", ctypes.c_void_p), ("dado", ctypes.c_void_p)]
+
+
+@ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p)
+def _monitor_mudou(_, _tipo, dado):
+    apagadas[0] = ctypes.string_at(dado, 21)[20] == 0  # 16 bytes dizendo do que é o aviso, 4 do tamanho e o valor: 0 = apagado
+    return 0
+
+
+def vigia_monitores():
+    """O Windows avisa (na hora em que registra, também) quando os monitores apagam e acendem."""
+    aviso, alca = _Aviso(ctypes.cast(_monitor_mudou, ctypes.c_void_p), None), ctypes.c_void_p()
+    qual = GUID("{6FE69556-704A-47A0-8F24-C28D936FDA47}")  # GUID_CONSOLE_DISPLAY_STATE
+    ctypes.WinDLL("powrprof").PowerSettingRegisterNotification(ctypes.byref(qual), 2, ctypes.byref(aviso), ctypes.byref(alca))
 
 
 def tapados(monitores):
-    """Quais desses monitores estão atrás de uma janela só (maximizada, vídeo ou jogo em tela cheia)."""
+    """Quais desses monitores ninguém vê: atrás de janelas, apagados ou com o PC bloqueado."""
     u, dwm, rects = ctypes.windll.user32, ctypes.windll.dwmapi, []
+    mesa = u.OpenInputDesktop(0, False, 0x100)
+    if not mesa or apagadas[0]:  # bloqueado: a área de trabalho da frente é a do Windows, que não deixa abrir
+        return [True] * len(monitores)
+    u.CloseDesktop(mesa)
     antes = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # px de verdade, como o app das telas manda
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -313,7 +343,7 @@ def tapados(monitores):
 
     u.EnumWindows(cada, 0)
     u.SetThreadDpiAwarenessContext(ctypes.c_void_p(antes))
-    return [any(tapa(r, m) for r in rects) for m in monitores]
+    return [coberto(m, rects) for m in monitores]
 
 
 class _Tecla(ctypes.Structure):

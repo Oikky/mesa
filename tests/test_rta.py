@@ -9,6 +9,20 @@ def tone(freq, amp=0.5):
     return np.stack([amp * np.sin(2 * np.pi * freq * t)] * 2, axis=1)
 
 
+def test_periodo_da_placa_e_perguntado_uma_vez():
+    class Gravador:
+        vezes = 0
+
+        @property
+        def deviceperiod(self):
+            Gravador.vezes += 1
+            return .01, .003
+
+    rec = rta.calmo(Gravador())
+    assert [rec.deviceperiod for _ in range(50)][-1] == (.01, .02)
+    assert Gravador.vezes == 1
+
+
 def test_silencio_zera():
     assert rta.levels(np.zeros((rta.BLOCK, 2))) == [0, 0, 0]
 

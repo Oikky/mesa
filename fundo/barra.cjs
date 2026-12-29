@@ -81,11 +81,11 @@ function abrir() {
     show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false,
     width: LARGURA, height: ALTURA,
     // sem isso a subida da barra pode parar no meio quando o Chromium acha que ela está em segundo plano
-    webPreferences: { spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, "barra-preload.cjs") },
+    webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, "barra-preload.cjs") },
   });
   hwnd = Number(win.getNativeWindowHandle().readBigInt64LE());
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setIgnoreMouseEvents(true);
   // janela que não ativa: o Electron come o apertar do mouse (só o soltar chega na página) e nenhum clique
   // funciona. Devolve o apertar pra página
   win.hookWindowMessage(0x0021, (_w, l) => {  // WM_MOUSEACTIVATE
@@ -142,7 +142,9 @@ function noIniciar() {
 function mostrar(sim) {
   if (sim === aberta) return;
   aberta = sim;
-  if (!sim) { dentro = false; win.setIgnoreMouseEvents(true, { forward: true }); }
+  if (!sim) dentro = false;
+  // `forward` faz todo movimento do mouse no PC passar por aqui antes: só com a barra à mostra
+  win.setIgnoreMouseEvents(true, { forward: sim });
   win.webContents.send("barra-ver", sim);
   clearTimeout(confere);
   if (sim) confere = setTimeout(acorda, 700, false);
@@ -195,7 +197,11 @@ function tick() {
 }
 
 module.exports = function barra() {
-  ipcMain.on("barra-mouse", (_e, sim) => { dentro = sim; win?.setIgnoreMouseEvents(!sim, { forward: true }); });
+  ipcMain.on("barra-mouse", (_e, sim) => {
+    if (!aberta) return;  // aviso atrasado, depois que ela sumiu: ligaria a escuta do mouse (ou seguraria os cliques) com ela escondida
+    dentro = sim;
+    win?.setIgnoreMouseEvents(!sim, { forward: true });
+  });
   ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
   ipcMain.on("barra-subi", () => clearTimeout(confere));
   ipcMain.on("barra-manete", (_e, sim) => { naManete = sim; });

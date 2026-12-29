@@ -14,9 +14,10 @@ export function lugar(i, f) {
   return [ALL.x0 + ALL.w * (volta * (1 + 2 * VAO) - VAO), ALL.y0 + ALL.h * (y + balanca * Math.sin(2 * Math.PI * (f * 1.7 + sai)))];
 }
 
-/** Grão parado por cima do fundo: nas telas de 8 bits o degradê escuro virava faixas, e uns 2 tons de ruído somem com elas. */
-function grao() {
-  const n = 256, c = document.createElement("canvas"), el = document.createElement("div");
+/** Grão parado por cima do fundo: nas telas de 8 bits o degradê escuro virava faixas, e uns 2 tons de ruído somem com elas.
+ *  É o fundo da própria grade: numa camada só dele, do tamanho da tela, pesava na placa e na memória. */
+function grao(el) {
+  const n = 256, c = document.createElement("canvas");
   c.width = c.height = n;
   const g = c.getContext("2d"), img = g.createImageData(n, n);
   for (let i = 0; i < img.data.length; i += 4) {
@@ -25,18 +26,17 @@ function grao() {
     img.data[i + 3] = Math.round(Math.abs(r) * (r > 0 ? 3.4 : 9) + Math.random() * .5);
   }
   g.putImageData(img, 0, 0);
-  el.className = "grao";
   el.style.backgroundImage = `url(${c.toDataURL()})`;
   // um grão por ponto de verdade da tela, com qualquer escala do Windows
   el.style.backgroundSize = `${n / devicePixelRatio}px`;
-  return el;
 }
 
 export function luzes(tela) {
   const caixa = document.createElement("div");
   caixa.className = "luzes";
   const els = LUZES.map(() => { const c = document.createElement("canvas"); c.width = c.height = 128; caixa.append(c); return c; });
-  document.getElementById("fundo").after(caixa, grao());
+  document.getElementById("fundo").after(caixa);
+  grao(document.getElementById("grade"));
   let f = 0, v = 0, alvo = 0, pulso = 0, veio = 0, parada = true, pinta = null, ppc = 1, troca = 0;
 
   // uma cor por luz: no modo "tons", claros e escuros da cor da capa (a do resto das telas); no "cores", os tons vivos dela

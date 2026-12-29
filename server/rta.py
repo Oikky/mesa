@@ -29,6 +29,14 @@ def levels(block):
     return out
 
 
+def calmo(rec):
+    """O soundcard pergunta o período da placa ao serviço de áudio do Windows a cada espera: ~1000 vezes por segundo, que
+    lá gastavam mais processador do que a Mesa inteira. Ele não muda: fica o lido agora. E a espera (um quarto do segundo
+    número) vai de 0,75 a 5 ms: o som só chega de 10 em 10."""
+    rec.__class__ = type("Calmo", (type(rec),), {"deviceperiod": (rec.deviceperiod[0], .02)})
+    return rec
+
+
 class Rta:
     def __init__(self, on_levels, calc=levels, zero=(0, 0, 0), bloco=BLOCK):
         self.bloco = bloco  # amostras por leitura: menor = menos atraso
@@ -58,6 +66,7 @@ class Rta:
                 spk = sc.default_speaker()
                 mic = sc.get_microphone(id=str(spk.id), include_loopback=True)
                 with mic.recorder(samplerate=RATE, channels=2, blocksize=self.bloco // 2) as rec:
+                    calmo(rec)
                     checked = time.monotonic()
                     while self.wanted:
                         self.on_levels(self.calc(rec.record(numframes=self.bloco)))

@@ -11,7 +11,7 @@ import time
 import comtypes
 import psutil
 from comtypes import CLSCTX_ALL
-from pycaw.constants import DEVICE_STATE, EDataFlow
+from pycaw.constants import DEVICE_STATE, EDataFlow, ERole
 from pycaw.api.audioclient import IChannelAudioVolume
 from pycaw.pycaw import (AudioUtilities, IAudioMeterInformation, IAudioSessionControl2,
                          IAudioSessionManager2, ISimpleAudioVolume)
@@ -85,7 +85,7 @@ class Channel:
 
 class Mixer:
     def __init__(self, on_state, on_meters, medindo):
-        self.medindo = medindo  # tem alguém vendo os medidores?
+        self.medindo = medindo  # medidores: 0 = ninguém vendo, 1 = ler em toda volta, 2 = volta sim, volta não
         self.on_state = on_state
         self.on_meters = on_meters
         self.cmds = queue.Queue()
@@ -99,6 +99,7 @@ class Mixer:
         self.order = []
         self._last_state = None
         self._peaks = {}
+        self._nomes = {}        # pid -> .exe, dos que estão com som aberto
         self._tocou = {}        # chave do canal -> quando saiu som dele pela última vez
         self.exes = {}          # chave do canal -> caminho do .exe (fica mesmo depois que o app fecha)
 
@@ -146,7 +147,9 @@ class Mixer:
         comtypes.CoInitialize()
         self.routing = Routing()
         last_scan = last_state = 0.0
+        volta = 0
         while True:
+            volta += 1
             now = time.monotonic()
             try:
                 if now - last_scan > SCAN_EVERY:
@@ -157,7 +160,8 @@ class Mixer:
                 if mexeu or now - last_state > STATE_EVERY:
                     self._publish_state()
                     last_state = now
-                if self.medindo():
+                cada = self.medindo()
+                if cada and volta % cada == 0:
                     self._read_meters()
             except Exception as e:  # dispositivo trocou, app fechou etc.
                 print("[mixer]", repr(e))
@@ -166,34 +170,36 @@ class Mixer:
             time.sleep(1 / METER_HZ)
 
     def _scan(self):
-        default = AudioUtilities.GetSpeakers()
-        self.default_id = default.id if default else None
-        found = AudioUtilities.GetAllDevices(data_flow=EDataFlow.eRender.value,
-                                             device_state=DEVICE_STATE.ACTIVE.value)
-        devices = {}
-        for d in found:
-            devices[d.id] = self.devices.get(d.id) or Device(d)
-        self.devices = devices
-        self.dev_order = [d.id for d in found]
+        # só os ids: ler o nome e as outras propriedades de todo aparelho a cada varredura gastava 140 ms. Lê as do que chegou
+        aparelhos = AudioUtilities.GetDeviceEnumerator()
 
-        mic = AudioUtilities.GetMicrophone()
+        def ligados(fluxo):
+            lista = aparelhos.EnumAudioEndpoints(fluxo.value, DEVICE_STATE.ACTIVE.value)
+            return {d.GetId(): d for d in (lista.Item(i) for i in range(lista.GetCount()))}
+
+        def padrao(fluxo):
+            return aparelhos.GetDefaultAudioEndpoint(fluxo.value, ERole.eMultimedia.value).GetId()
+
+        self.default_id = padrao(EDataFlow.eRender)
+        self.devices = {i: self.devices.get(i) or Device(AudioUtilities.CreateDevice(d))
+                        for i, d in ligados(EDataFlow.eRender).items()}
+        self.dev_order = list(self.devices)
+
         try:
-            self.default_mic = mic.GetId() if mic else None
-        except Exception:
+            self.default_mic = padrao(EDataFlow.eCapture)
+        except comtypes.COMError:  # PC sem microfone
             self.default_mic = None
-        found = AudioUtilities.GetAllDevices(data_flow=EDataFlow.eCapture.value,
-                                             device_state=DEVICE_STATE.ACTIVE.value)
         mics = {}
-        for d in found:
+        for i, d in ligados(EDataFlow.eCapture).items():
             try:
-                mics[d.id] = self.mics.get(d.id) or Device(d, sessions=False)
+                mics[i] = self.mics.get(i) or Device(AudioUtilities.CreateDevice(d), sessions=False)
             except Exception:
                 continue
         self.mics = mics
-        self.mic_order = [i for i in (d.id for d in found) if i in mics]
+        self.mic_order = list(mics)
 
-        channels = {}
-        for dev in devices.values():
+        channels, nomes = {}, {}
+        for dev in self.devices.values():
             enum = dev.sessions.GetSessionEnumerator()
             for i in range(enum.GetCount()):
                 ctl = enum.GetSession(i)
@@ -205,14 +211,13 @@ class Mixer:
                     key, name = "system", "Sistema"
                 else:
                     try:
-                        proc = psutil.Process(pid)
-                        exe = proc.name()
+                        exe = nomes[pid] = self._nomes.get(pid) or psutil.Process(pid).name()
                     except psutil.Error:
                         continue
                     key, name = exe.lower(), nice_name(exe)
                     if key not in self.exes:
                         try:
-                            self.exes[key] = proc.exe()
+                            self.exes[key] = psutil.Process(pid).exe()
                         except psutil.Error:
                             self.exes[key] = None
                 ch = channels.setdefault(key, Channel(key, name))
@@ -224,6 +229,7 @@ class Mixer:
                     chan = None
                 ch.sessions.append((pid, vol, meter, chan))
                 ch.pids.add(pid)
+        self._nomes = nomes
         for k, ch in channels.items():
             if k != "system":
                 ch.output = next((o for o in map(self.routing.get, ch.pids) if o), None)
