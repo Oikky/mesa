@@ -10,7 +10,7 @@ $(pilula, '[data-a="min"]').innerHTML = icon("chevron-down");
 $(pilula, '[data-a="max"]').innerHTML = icon("app-window");
 $(pilula, '[data-a="fecha"]').innerHTML = icon("x");
 
-window.capsula?.cabe((px) => { pilula.style.maxWidth = `${px - 12}px`; });
+window.capsula?.cabe((px) => { pilula.style.width = `${px - 12}px`; });
 window.capsula?.ver(({ h, titulo }) => {
   nome.textContent = titulo;
   mede();

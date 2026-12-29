@@ -1,5 +1,5 @@
 // O Palco (web/desk/palco.html), no lugar da Visão de Tarefas no Win+Tab. A janela é a mesma da tela de apps
-// (menu.cjs); aqui fica o que é só dele: as miniaturas ao vivo (o próprio Windows desenha, por cima da página),
+// (menu.cjs); aqui fica o que é só dele: a miniatura ao vivo (o próprio Windows desenha, por cima da página),
 // ir pra janela escolhida e fechar uma janela.
 const { ipcMain } = require("electron");
 const koffi = require("koffi");
@@ -19,41 +19,42 @@ const Tamanho = dwm.func("int DwmQueryThumbnailSourceSize(intptr_t, _Out_ PalcoS
 const Atualizar = dwm.func("int DwmUpdateThumbnailProperties(intptr_t, DWM_THUMBNAIL_PROPERTIES *)");
 const zero = { l: 0, t: 0, r: 0, b: 0 };
 
-const minis = new Map();  // janela -> { id, cx, cy, desde }
+let mini = 0, clarear = 0;
 function soltar() {
-  for (const m of minis.values()) if (m.id) Soltar(m.id);
-  minis.clear();
+  clearInterval(clarear);
+  if (mini) Soltar(mini);
+  mini = 0;
 }
 
-/** Uma miniatura ao vivo por janela, cada uma dentro da `area` dela (px de verdade, relativos à nossa janela), sem
- *  distorcer e surgindo de leve. A página manda de novo a cada quadro enquanto elas andam. */
-function miniaturas(lista) {
+/** A janela `h` dentro de `area` (px de verdade, relativos à nossa janela), sem distorcer, surgindo de leve. */
+function miniatura(h, area) {
+  soltar();
   const dona = t.janela();
-  if (!dona || !t.aberto()) return;
-  for (const [h, m] of minis) if (!lista.some((j) => j.h === h)) { if (m.id) Soltar(m.id); minis.delete(h); }
-  for (const { h, x, y, w, a } of lista) {
-    let m = minis.get(h);
-    if (!m) {
-      const alca = [0], s = {};
-      m = { id: 0, desde: Date.now() };
-      minis.set(h, m);
-      if (Registrar(dona, h, alca) !== 0) continue;  // janela que sumiu: fica o ícone da página
-      Tamanho(alca[0], s);
-      if (s.cx && s.cy) Object.assign(m, { id: alca[0], cx: s.cx, cy: s.cy }); else Soltar(alca[0]);
-    }
-    if (!m.id) continue;
-    const escala = Math.min(w / m.cx, a / m.cy), lw = Math.round(m.cx * escala), la = Math.round(m.cy * escala);
-    const l = Math.round(x + (w - lw) / 2), topo = Math.round(y + (a - la) / 2);
-    const opacity = Math.min(255, Math.round((Date.now() - m.desde) * 1.6));
-    Atualizar(m.id, { dwFlags: 0x0d, rcDestination: { l, t: topo, r: l + lw, b: topo + la }, rcSource: zero, opacity, fVisible: 1, fSourceClientAreaOnly: 0 });
-  }
+  if (!dona || !t.aberto() || !h) return;
+  const alca = [0];
+  if (Registrar(dona, h, alca) !== 0) return;  // janela que sumiu: fica o ícone da página
+  mini = alca[0];
+  const s = {};
+  Tamanho(mini, s);
+  if (!s.cx || !s.cy) return soltar();
+  const escala = Math.min(area.w / s.cx, area.h / s.cy, 1.25);
+  const w = Math.round(s.cx * escala), a = Math.round(s.cy * escala);
+  const l = Math.round(area.x + (area.w - w) / 2), topo = Math.round(area.y + (area.h - a) / 2);
+  let opacidade = 0;
+  const pinta = () => {
+    opacidade = Math.min(255, opacidade + 51);
+    Atualizar(mini, { dwFlags: 0x0d, rcDestination: { l, t: topo, r: l + w, b: topo + a }, rcSource: zero, opacity: opacidade, fVisible: 1, fSourceClientAreaOnly: 0 });
+    if (opacidade === 255) clearInterval(clarear);
+  };
+  clarear = setInterval(pinta, 16);
+  pinta();
 }
 
 const t = tela("palco", soltar);
 
 module.exports = function palco() {
   t.ligar();
-  ipcMain.on("palco-miniaturas", (_e, lista) => miniaturas(lista));
+  ipcMain.on("palco-miniatura", (_e, h, area) => miniatura(h, area));
   ipcMain.on("palco-ir", (_e, h) => {
     if (IsIconic(h)) { t.fechar(); return require("./capsula.cjs").volta(h); }  // minimizada: volta animada (sem a foto dela, é o jeito comum)
     SetForegroundWindow(h);  // o Palco perde o foco e fecha sozinho

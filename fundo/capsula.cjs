@@ -39,6 +39,9 @@ const GetWindowThreadProcessId = u.func("uint32 GetWindowThreadProcessId(intptr_
 const GetClassNameW = u.func("int GetClassNameW(intptr_t, _Out_ uint8_t *, int)");
 const GetWindowTextW = u.func("int GetWindowTextW(intptr_t, _Out_ uint8_t *, int)");
 
+const gdi = koffi.load("gdi32.dll");
+const CreateRoundRectRgn = gdi.func("intptr_t CreateRoundRectRgn(int, int, int, int, int, int)");
+const SetWindowRgn = u.func("int SetWindowRgn(intptr_t, intptr_t, bool)");
 const DwmFlush = koffi.load("dwmapi.dll").func("int DwmFlush()");
 const Pinta = koffi.load("dwmapi.dll").func("int DwmSetWindowAttribute(intptr_t, uint32, _In_ uint32 *, uint32)");
 
@@ -97,11 +100,12 @@ function conhece(h, escala) {
   return c;
 }
 
-let win = null, nossa = 0, largura = 300, alvo = 0, visto = "", lugar = "", corte = "", sobre = false, pega = null, vez = 0, nada = 0;
+let win = null, nossa = 0, largura = 300, alvo = 0, visto = "", lugar = "", corte = "", cabe = 0, sobre = false, pega = null, vez = 0, nada = 0;
 
 function abrir() {
   win = new BrowserWindow({
-    show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, backgroundColor: "#00000000", width: LARGA, height: ALTURA,
+    // nada de `transparent`: o fundo da página às vezes ficava branco (29/12/2026). É escura inteira, e o recorte dá a forma
+    show: false, frame: false, thickFrame: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, backgroundColor: "#0b0a0b", width: LARGA, height: ALTURA,
     webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, "capsula-preload.cjs") },
   });
   nossa = Number(win.getNativeWindowHandle().readBigInt64LE());
@@ -117,18 +121,24 @@ function abrir() {
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.webContents.on("did-finish-load", () => { visto = ""; });
   win.loadURL(URL);
-  lugar = "";
-  some();
+  recorta(0, 0, 0, 0);
   win.showInactive();
 }
 
-/** Sai de cena indo pra fora das telas. Escondendo de verdade, ao voltar o Chromium mostrava a janela toda branca, e
- *  parada (sem nada novo pra desenhar) ela ficava assim. */
+/** Só este pedaço da janela existe na tela (em px dela); vazio, ela some sem sair do lugar. */
+function recorta(x, y, x2, y2) {
+  const novo = [x, y, x2, y2].join();
+  if (novo === corte) return;
+  corte = novo;
+  SetWindowRgn(nossa, CreateRoundRectRgn(x, y, x2, y2, y2 - y, y2 - y), true);  // o Windows fica dono do recorte
+}
+
+/** Sai de cena sem sair do lugar: longe das telas ela pegava a escala de outro monitor e voltava com o tamanho errado. */
 function some() {
   alvo = 0;
-  if (!win || win.isDestroyed() || lugar.startsWith("-32000")) return;
+  if (!win || win.isDestroyed()) return;
   if (sobre) { sobre = false; win.setIgnoreMouseEvents(true); }
-  poe(-32000, -32000, LARGA, ALTURA);
+  recorta(0, 0, 0, 0);
 }
 
 /** Onde a janela está e se cabe a pílula em cima dela. */
@@ -165,11 +175,9 @@ function segue() {
   // o tamanho dela nunca muda (mudando, o Chromium mostrava um retângulo branco por um instante): quem muda é a pílula, dentro dela
   const lw = Math.round(LARGA * k), x = Math.round((r.l + r.r - lw) / 2), y = Math.round(r.t - alta - VAO * k);
   poe(x, y, lw, alta);
-  const p = Math.round(Math.min(largura, LARGA, (r.r - r.l) / k * .94) * k), novo = [p, lw, alta].join();
-  if (novo !== corte) {
-    corte = novo;
-    win.webContents.send("capsula-cabe", p / k);
-  }
+  const p = Math.round(Math.min(largura, LARGA, (r.r - r.l) / k * .94) * k), folga = Math.round(6 * k), l = ((lw - p) >> 1) + folga, t = Math.round((alta - 44 * k) / 2);
+  if (p / k !== cabe) win.webContents.send("capsula-cabe", cabe = p / k);
+  recorta(l, t, lw - l + 1, alta - t + 1);
   // só a pílula pega o mouse; o que está em volta dela é da janela de trás
   const m = {}, meia = p / 2 - 6 * k;
   GetCursorPos(m);
@@ -184,9 +192,11 @@ function segue() {
 }
 
 function poe(x, y, lw, la) {
-  const novo = [x, y, lw, la].join();
-  if (novo === lugar) return;
-  lugar = novo;
+  // confere com a janela, não com o último pedido: o Electron refaz o tamanho sozinho quando a escala do monitor muda
+  const r = {};
+  GetWindowRect(nossa, r);
+  lugar = [x, y, lw, la].join();
+  if ([r.l, r.t, r.r - r.l, r.b - r.t].join() === lugar) return;
   SetWindowPos(nossa, -1, x, y, lw, la, 0x0010);
 }
 
@@ -253,6 +263,8 @@ function tick() {
   if (ligada && (!win || win.isDestroyed())) { anota(); abrir(); anima.abrir(); }
   else if (!ligada && win) { devolveTodas(); servem.clear(); for (const h of tampa.todas()) tampa.solta(h); some(); win.destroy(); win = null; anima.fechar(); }
   if (ligada) for (const h of vistas) if (!IsWindow(h)) vistas.delete(h);
+  // o Chromium liga sozinho o material do Windows 11 (Mica) na nossa, e ele pinta um retângulo em volta do recorte
+  if (ligada) Pinta(nossa, 38, [1], 4);
   // as que fecharam saem da lista
   const foram = Object.keys(semBarra).filter((h) => !IsWindow(Number(h)));
   if (foram.length) { for (const h of foram) { delete semBarra[h]; servem.delete(Number(h)); } guarda(); }

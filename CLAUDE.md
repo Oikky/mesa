@@ -159,7 +159,7 @@ com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Win
 (ou `config/barra.json`, que nasce quando eu fixo/tiro/arrasto algo: botão direito na barra ou na tela de apps;
 jogo da Steam também). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
 aparecer. Armadilha: janela `focusable: false` do Electron come o apertar do mouse (nenhum clique chega): `barra.cjs`
-devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem prévia de janelas.
+devolve ele no `WM_MOUSEACTIVATE`.
 Bateria do notebook sempre na barra; o clique abre o painel rápido (`.painel`, `server/controles.py`): Wi-Fi e Bluetooth (rádios do Windows,
 por um PowerShell de 1 s: o pacote winrt deles puxaria versão nova dos outros), modo avião (interface não documentada do Windows) e brilho
 (WMI, só a tela do notebook). A setinha de cada um abre a lista ali mesmo: redes (`server/wifi.py`; conecta só nas salvas, senha nova é na
@@ -187,19 +187,25 @@ instalar): Steam e Epic, lidas dos arquivos que elas guardam no PC (`server/bibl
 a busca da tela também acha esses jogos. Xbox e outras lojas não entram (instalados, aparecem na lista de apps).
 
 **Palco** (`fundo/palco.cjs` + `web/desk/palco.*`), no lugar da Visão de Tarefas: Win+Tab (engolido por `server/tecla.py`)
-abre as janelas numa fila, a escolhida maior, todas ao vivo (miniaturas do DWM, desenhadas pelo Windows por cima da
-página: `palco.js` manda o lugar de cada uma a cada quadro). Quem toca música (só app de música, YouTube conta: `janelas.quem_toca`) tem o disco saindo de trás. Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra.
+abre a lista de janelas com a escolhida grande, ao vivo (miniatura do DWM, desenhada pelo Windows por cima da
+página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra. Fica assim: não trocar o visual dele (pedido meu, 29/12/2026).
+
+**Alt+Tab** (`fundo/troca.cjs` + `web/desk/troca.*`, 29/12/2026), engolido por `server/tecla.py` (classe `AltTab`): as janelas numa fila, a escolhida maior, todas ao vivo
+(`fundo/miniaturas.cjs`: a página manda o lugar de cada uma a cada quadro). Quem toca música (só app de música, YouTube conta: `janelas.quem_toca`) tem o disco saindo de trás.
+Soltar o Alt vai pra janela, Esc desiste; toque rápido troca sem mostrar a tela. Num jogo, com programa de administrador na frente, ou com a Mesa fora, é o do Windows.
+**Prévias na barra**: mouse parado num programa aberto mostra as janelas dele ao vivo (clique vai, × fecha), com as mesmas miniaturas.
 
 **Cápsula** (`fundo/capsula.cjs` + `web/desk/capsula.*`, 29/12/2026): o nome e os botões da janela da frente numa pílula solta em cima dela; arrastar a pílula move a janela.
 Só com a janela solta e com espaço em cima; maximizada ou no topo fica como o Windows fez. Quem usa a barra de título comum do Windows perde ela (tira o `WS_CAPTION`; o jeito de antes
 fica em `config/capsula-antes.json` e volta ao desligar, fechar ou religar o app); Edge, Discord e VS Code desenham a própria, que fica, sem os botões. Liga com `config/capsula.on` (botão direito no fundo).
 Os botões que a janela solta desenha ficam embaixo de uma tampa lisa da cor da barra (`fundo/tampa.cjs`, janela pura do Windows; acha os botões perguntando `WM_NCHITTEST`).
 Animações (`fundo/anima.cjs` + `web/desk/anima.*`, escolhidas por mim): foto da janela (`PrintWindow`) numa folha transparente por cima, desenhada em WebGL. Valem nos botões da
-pílula, na barra da Mesa e no Win+Tab; falhou ou demorou, vai do jeito comum. Abrir é um recorte (`SetWindowRgn`) descendo. Voltar do maximizado e Alt+Tab são do Windows.
+pílula, na barra da Mesa, no Win+Tab e no Alt+Tab; falhou ou demorou, vai do jeito comum. Abrir é um recorte (`SetWindowRgn`) descendo. Voltar do maximizado é do Windows.
 Pra trazer janela pra frente usar a tecla 0xE8, nunca o Alt: ele abre o menu do programa e trava ele. Teste com janela: só nas que o próprio teste abriu (pelo processo), nunca
 pelo título (29/12/2026: um teste fechou o meu Edge). Electron de teste precisa do `CalculateNativeWinOcclusion` desligado, como no `main.cjs`.
-Armadilha: janela transparente do Electron que se esconde e volta (ou muda de tamanho) aparece branca, e fica assim se nada redesenhar: a cápsula tem tamanho fixo e sai de
-cena indo pra fora das telas. Pra andar colada na janela, o passo é o `DwmFlush` (um por quadro do Windows), e no arrastar as duas vão pela mesma conta.
+Armadilha: a janela da cápsula já foi transparente, e às vezes ficava com um retângulo branco em volta (gatilho nunca achado; 29/12/2026). Agora é escura inteira, com a forma dada por
+um recorte (`SetWindowRgn`), que vazio também a esconde; o Mica do Windows, que o Chromium liga sozinho, é desligado a cada segundo. Nunca escondê-la em -32000: lá ela pega a escala de outro
+monitor e volta com o tamanho errado. Pra andar colada na janela, o passo é o `DwmFlush` (um por quadro do Windows), e no arrastar as duas vão pela mesma conta.
 A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
 
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, `config/bloqueio.on`, 29/12/2026): antes do login o Windows só aceita foto, então `fundo/ceu.cjs` desenha o céu da hora de meia em

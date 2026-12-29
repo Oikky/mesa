@@ -85,6 +85,7 @@ WEB = ROOT / "web"
 clients: set[WebSocket] = set()
 barra_clients: set[WebSocket] = set()  # a barra (web/desk/barra.html), pra lista de janelas
 menu_clients: set[WebSocket] = set()  # a tela de apps (web/desk/menu.html)
+troca_clients: set[WebSocket] = set()  # a fila do Alt+Tab (web/desk/troca.html)
 palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
 luz_clients: dict[WebSocket, list] = {}  # telas do PC com as luzes do fundo -> [monitor, coberta por janela?]
 sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
@@ -300,7 +301,9 @@ async def lifespan(_):
                 lambda: bool(palco_clients),
                 lambda volta: asyncio.run_coroutine_threadsafe(manda_palco(volta), loop_menu),
                 lambda: bool(barra_clients),
-                lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu))
+                lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu),
+                lambda: bool(troca_clients) and janelas.frente() != "jogo",  # num jogo o do Windows é mais seguro
+                lambda a, volta: asyncio.run_coroutine_threadsafe(manda_troca(a, volta), loop_menu))
     manete.ligar(controle.frente, lambda b, d: asyncio.run_coroutine_threadsafe(controle.botao(b, d), loop_menu),
                  lambda: asyncio.run_coroutine_threadsafe(controle.mudou(), loop_menu))
     bandeja.ligar((ROOT / "config" / "barra.on").exists)
@@ -497,6 +500,22 @@ def anima_janela(a, h):
     for ws in list(capsula_clients):
         asyncio.run_coroutine_threadsafe(ws.send_text(msg), loop)
     return True
+
+
+tranca_troca = asyncio.Lock()  # em ordem: o "solta" não pode passar na frente da lista, que demora mais
+
+
+async def manda_troca(a, volta):
+    async with tranca_troca:
+        msg = {"t": a}
+        if a == "tab":
+            msg |= {"volta": volta, "d": await asyncio.to_thread(janelas.palco, media.snapshot(), tabs.list)}
+        texto = json.dumps(msg)
+        for ws in list(troca_clients):
+            try:
+                await ws.send_text(texto)
+            except Exception:
+                troca_clients.discard(ws)
 
 
 async def manda_palco(volta):
@@ -1005,12 +1024,16 @@ async def serve_client(ws: WebSocket):
                 janelas.digita(msg.get("c") or "", msg.get("k"))
             elif t == "manete" and ws in desk_clients:
                 await controle.recebe(ws, msg)
+            elif t == "troca" and ws in desk_clients:
+                troca_clients.add(ws)
             elif t == "palco" and ws in desk_clients:
                 palco_clients.add(ws)
             elif t == "barra" and ws in desk_clients:
                 a = msg.get("a")
                 if a == "entrei":
                     barra_clients.add(ws)
+                elif a == "previa":
+                    await ws.send_text(json.dumps({"t": "previa", "d": await asyncio.to_thread(janelas.previa, str(msg.get("id")), media.snapshot(), tabs.list)}))
                 elif a == "abrir":
                     await abre_barra(str(msg.get("id")))
                 elif a == "nova":
@@ -1509,6 +1532,7 @@ async def desk_ws(ws: WebSocket):
         menu_clients.discard(ws)
         palco_clients.discard(ws)
         capsula_clients.discard(ws)
+        troca_clients.discard(ws)
         controle.saiu(ws)
         teclado.sair(ws)
 

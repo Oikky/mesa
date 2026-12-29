@@ -144,8 +144,8 @@ test("tela coberta: nada anda, e na volta acerta na hora e segue", async () => {
   assert.ok(passos > parou);
 });
 
-import { arruma } from "../web/desk/fila-palco.js";
-test("fila do Win+Tab: cabendo fica centrada, sobrando a escolhida vai pro meio, e o disco tem lugar", () => {
+import { arruma } from "../web/desk/fila-troca.js";
+test("fila do Alt+Tab: cabendo fica centrada, sobrando a escolhida vai pro meio, e o disco tem lugar", () => {
   const j = { w: 1600, a: 900 }, duas = arruma([j, j], 0, 1920, 800);
   assert.ok(Math.abs(duas[0].x - (1920 - duas[1].x - duas[1].w)) < 1e-6);
   assert.ok(duas[0].w > duas[1].w * 2);

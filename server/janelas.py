@@ -162,6 +162,12 @@ def palco(tocando, abas):
     return saida
 
 
+def previa(chave, tocando, abas):
+    """As janelas de um programa da barra, pras miniaturas de quando o mouse para nele."""
+    dele = itens.get(chave, {}).get("hwnds", [])
+    return {"id": chave, "janelas": [j for j in palco(tocando, abas) if j["h"] in dele]}
+
+
 def decide(hwnds, ativa):
     if not hwnds:
         return "abre", None

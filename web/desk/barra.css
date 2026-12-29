@@ -123,3 +123,21 @@ nav { display: flex; gap: 4px; }
 .item[aria-busy="true"] small { animation: pisca .5s ease infinite alternate; }
 .outra { height: 38px; border-radius: 12px; font-size: 13px; background: #ffffff12; }
 @media (prefers-reduced-motion: reduce) { .dock, .app, .app img, .app::after { transition: none; } .app.abrindo img { animation-name: pisca; } }
+
+/* prévias: as janelas do programa onde o mouse parou */
+.previas { position: fixed; bottom: 90px; display: flex; gap: 8px; padding: 10px; border-radius: 20px; background: #0a0c11; border: 1px solid #ffffff24; animation: sobe .2s cubic-bezier(.23, 1, .32, 1); }
+.previas[hidden] { display: none; }
+@keyframes sobe { from { opacity: 0; } }
+.janelinha { position: relative; padding: 6px; box-sizing: content-box; border-radius: 13px; }
+.janelinha:hover { background: rgb(var(--cor) / .3); }
+.janelinha.toca { margin-right: 46px; }
+.nomej { display: flex; align-items: center; gap: 7px; height: 26px; margin-bottom: 5px; font-size: 12.5px; }
+.nomej img { width: 16px; height: 16px; flex: none; }
+.nomej span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.xis { flex: none; width: 24px; height: 24px; border-radius: 12px; font-size: 17px; line-height: 1; opacity: 0; }
+.janelinha:hover .xis, .xis:focus-visible { opacity: 1; }
+.xis:hover { background: #c42b1c; }
+.vista { position: relative; z-index: 1; display: block; width: 100%; border-radius: 6px; background: #15161b; }
+.disquinho { position: absolute; right: -40px; bottom: 10px; height: 122px; aspect-ratio: 1; border-radius: 50%; background: repeating-radial-gradient(circle, #0c0c0e 0 2px, #1d1d21 2px 3px); box-shadow: 0 0 0 1px #ffffff2e; }
+.disquinho i { position: absolute; inset: 30%; border-radius: 50%; background: rgb(var(--cor)) center / cover; }
+@media (prefers-reduced-motion: reduce) { .previas { animation: none; } }

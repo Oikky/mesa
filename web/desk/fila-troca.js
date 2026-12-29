@@ -1,4 +1,4 @@
-// A conta da fila do Palco (Win+Tab), sem DOM: tamanho e lugar de cada janela.
+// A conta da fila do Alt+Tab, sem DOM: tamanho e lugar de cada janela.
 const VAO = 26, DISCO = .46;  // px entre elas; quanto do disco aparece (fração do diâmetro)
 
 /** `js` = [{ w, a, toca }] (medidas da janela). Devolve [{ x, w, a }] em px. Coube tudo (encolhendo até 70%): a fila fica

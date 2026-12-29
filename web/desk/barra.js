@@ -1,7 +1,8 @@
 // A barra (Dock) da tela principal: programas, hora e, na capa, música e baterias. O app fundo/ põe por cima.
-import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, opcoes, teima } from "./ui.js";
+import { $, h, icon, ring, coverKeeper, coverUrls, desliza, dicas, fechaOpcoes as fechaMenu, loadArt, opcoes, teima } from "./ui.js";
 
 import { manete } from "./manete.js";
+import { vitrola } from "./meio.js";
 import { teclado } from "./teclado.js";
 
 const WIN = '<svg class="win" viewBox="0 0 24 24"><path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/></svg>';
@@ -27,7 +28,7 @@ dicas();
 // o resto da janela é vidro: o clique passa pra quem está embaixo
 let dentro = false, arrasto = null, puxando = false, fechaOpcoes = () => {}, some = 0;
 addEventListener("mousemove", (e) => {
-  const agora = Boolean(arrasto || puxando || e.target.closest?.(".dock, .pop, .ctx, .fundos, .painel, .teclado"));
+  const agora = Boolean(arrasto || puxando || e.target.closest?.(".dock, .pop, .ctx, .fundos, .painel, .teclado, .previas"));
   if (agora !== dentro) window.barra?.mouse((dentro = agora));
 });
 document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = false)));
@@ -37,13 +38,14 @@ if (window.barra) document.body.classList.add("fora");
 window.barra?.ver((sim) => {
   document.body.classList.toggle("fora", !sim);
   if (sim) requestAnimationFrame(() => requestAnimationFrame(() => window.barra.subi?.()));  // desenhou mesmo
-  if (!sim) { dentro = false; abre(false); abreFundos(false); abrePainel(false); fechaOpcoes(); }
+  if (!sim) { dentro = false; abre(false); abreFundos(false); abrePainel(false); fechaPrevias(); fechaOpcoes(); }
 });
 
 // botão direito: o que dá pra fazer com o programa; no resto da barra, só adicionar
 dock.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   abre(false);
+  fechaPrevias();
   const b = e.target.closest("[data-id]"), a = b && lista.find((x) => x.id === b.dataset.id);
   const manda = (acao) => () => send({ t: "barra", a: acao, id: a.id });
   const r = (b || dock).getBoundingClientRect();
@@ -310,6 +312,88 @@ function musica() {
   cover(coverUrls(media, video));
 }
 
+// mouse parado num programa aberto: as janelas dele ao vivo (quem desenha é o Windows, por cima das caixas). O clique vai
+// pra janela, o × fecha; com as prévias já abertas, passar pra outro programa troca na hora
+const previas = $(document, ".previas");
+let deQuem = "", espera = 0, tira = 0, girando = null;
+function fechaPrevias() {
+  clearTimeout(espera);
+  clearTimeout(tira);
+  deQuem = "";
+  girando?.(false);
+  girando = null;
+  if (previas.hidden) return;
+  previas.hidden = true;
+  nav.querySelector("[aria-expanded]")?.removeAttribute("aria-expanded");
+  window.barra?.miniaturas([]);
+}
+const saiu = () => { clearTimeout(espera); clearTimeout(tira); tira = setTimeout(fechaPrevias, 260); };
+nav.addEventListener("mouseover", (e) => {
+  const b = e.target.closest("[data-id]");
+  if (!b || arrasto) return;
+  clearTimeout(espera);
+  if (!b.classList.contains("aberto")) return saiu();
+  clearTimeout(tira);
+  if (b.dataset.id === deQuem) return;
+  espera = setTimeout(() => { deQuem = b.dataset.id; send({ t: "barra", a: "previa", id: deQuem }); }, previas.hidden ? 380 : 60);
+});
+nav.addEventListener("mouseleave", saiu);
+previas.addEventListener("mouseenter", () => { clearTimeout(tira); clearTimeout(espera); });
+previas.addEventListener("mouseleave", saiu);
+nav.addEventListener("mousedown", fechaPrevias);  // clicou ou vai arrastar
+function poeMinis() {
+  const e = devicePixelRatio, t0 = performance.now(), de = deQuem;
+  const passo = () => {
+    if (previas.hidden || de !== deQuem) return;
+    window.barra?.miniaturas([...previas.children].map((c) => { const r = $(c, ".vista").getBoundingClientRect(); return { h: Number(c.dataset.h), x: r.x * e, y: r.y * e, w: r.width * e, a: r.height * e }; }));
+    if (performance.now() - t0 < 260) requestAnimationFrame(passo);  // elas surgem em 160 ms
+  };
+  passo();
+}
+function mostraPrevias(d) {
+  const b = [...nav.children].find((x) => x.dataset.id === d.id);
+  if (d.id !== deQuem || !b || arrasto) return;
+  if (!d.janelas.length) return fechaPrevias();
+  abre(false); abreFundos(false); abrePainel(false);
+  girando?.(false);
+  girando = null;
+  nav.querySelector("[aria-expanded]")?.removeAttribute("aria-expanded");
+  b.setAttribute("aria-expanded", "true");  // e a caixinha com o nome não aparece por cima
+  // cabem na largura da barra: muitas janelas, menores
+  const alto = 132, larguras = d.janelas.map((j) => Math.max(110, Math.min(250, alto * j.w / j.a))), cabe = Math.min(1, (innerWidth - 60) / larguras.reduce((x, y) => x + y + 24, 0));
+  previas.replaceChildren(...d.janelas.map((j, i) => {
+    const c = h("div", "janelinha"), topo = h("div", "nomej"), vista = h("button", "vista"), x = h("button", "xis", "×"), img = h("img");
+    c.dataset.h = j.h;
+    c.style.width = `${larguras[i] * cabe}px`;
+    img.alt = "";
+    img.src = `/palco-icon/${j.h}`;
+    vista.style.height = `${alto * cabe}px`;
+    vista.setAttribute("aria-label", `Ir pra ${j.titulo}`);
+    vista.addEventListener("click", () => { fechaPrevias(); window.barra?.ir(j.h); });
+    x.setAttribute("aria-label", `Fechar ${j.titulo}`);
+    x.addEventListener("click", () => { window.barra?.encerrar(j.h); c.remove(); if (previas.children.length) { ajeita(b); poeMinis(); } else fechaPrevias(); });
+    topo.append(img, h("span", "", j.titulo), x);
+    c.append(topo, vista);
+    if (j.toca) {  // o disco de quem toca, como no Alt+Tab
+      const disco = h("div", "disquinho"), selo = h("i");
+      disco.append(selo);
+      c.append(disco);
+      c.classList.add("toca");
+      loadArt(coverUrls(media, video), (url) => { if (url) selo.style.backgroundImage = `url("${url}")`; });
+      girando = vitrola(selo);
+      girando(true);
+    }
+    return c;
+  }));
+  previas.hidden = false;
+  ajeita(b);
+  poeMinis();
+}
+function ajeita(b) {
+  const r = b.getBoundingClientRect();
+  previas.style.left = `${Math.max(8, Math.min(innerWidth - previas.offsetWidth - 8, r.x + r.width / 2 - previas.offsetWidth / 2))}px`;
+}
+
 const inicio = h("button", "app");
 inicio.dataset.k = "inicio";
 inicio.title = "Iniciar";
@@ -381,6 +465,7 @@ const on = {
     });
     if (nova.some((b, i) => nav.children[i + 1] !== b) || nav.children.length !== nova.length + 1) desliza([...nav.children], () => nav.replaceChildren(inicio, ...nova));
   },
+  previa: mostraPrevias,
   bandeja(d) {
     seta.hidden = !d.length;
     if (!d.length) abreFundos(false);

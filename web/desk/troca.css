@@ -1,0 +1,33 @@
+/* Alt+Tab: as janelas numa fila, a escolhida maior no meio; a que toca música tem o disco saindo de trás.
+   O pé fica livre pra barra. */
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
+body { color: #fff; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; --t: .3s; --e: cubic-bezier(.16, 1, .3, 1); }
+body.fecha { --t: .16s; --e: cubic-bezier(.4, 0, 1, 1); }
+[hidden] { display: none !important; }
+button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tudo { height: 100%; padding-bottom: 80px; display: flex; align-items: center; transition: opacity var(--t) var(--e);
+  background: radial-gradient(90% 80% at 22% 100%, rgb(var(--cor, 122 47 28) / .5), transparent 60%), radial-gradient(70% 60% at 85% 0, rgb(var(--cor, 122 47 28) / .22), transparent 70%), #0b0a0bf2; }
+.fecha .tudo { opacity: 0; }
+/* tamanhos e lugar vêm do troca.js: as miniaturas do Windows andam junto, quadro a quadro */
+.fila { position: relative; width: 100%; height: 74vh; }
+.op { position: absolute; left: 0; top: 50%; cursor: pointer; }
+.area { position: relative; z-index: 1; width: 100%; height: 100%; display: grid; place-items: center; border-radius: 8px; background: #15161b; box-shadow: 0 0 0 1px #ffffff1f, 0 14px 40px #0009; }
+.area img { width: 56px; height: 56px; opacity: .5; }
+.sel .area { box-shadow: 0 0 0 3px color-mix(in srgb, rgb(var(--cor, 224 113 74)), #fff 30%), 0 20px 60px #000b; }
+.nome { position: absolute; left: 0; right: 0; top: calc(100% + 12px); display: flex; align-items: center; justify-content: center; gap: 9px; color: #ffffffb0; }
+.nome img { width: 20px; height: 20px; flex: none; }
+.nome span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nome button { display: none; flex: none; width: 28px; height: 28px; border-radius: 14px; font-size: 20px; line-height: 1; }
+.sel .nome { color: #fff; font-size: 18px; font-weight: 600; }
+.sel .nome img { width: 26px; height: 26px; }
+.sel .nome button { display: block; }
+.nome button:hover { background: #c42b1c; }
+.disco { position: absolute; top: 3%; right: 0; height: 94%; aspect-ratio: 1; translate: 46% 0; border-radius: 50%; background: repeating-radial-gradient(circle, #0c0c0e 0 3px, #1b1b1e 3px 4px); box-shadow: 0 0 0 1px #ffffff26, 0 10px 30px #0009; }
+.abre .disco { animation: sai .6s var(--e) .15s backwards; }
+@keyframes sai { from { translate: 0 0; } }
+.disco::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent, #ffffff14 8%, transparent 17% 50%, #ffffff10 58%, transparent 67%); }
+.selo { position: absolute; inset: 31%; border-radius: 50%; will-change: rotate; background: rgb(var(--cor, 224 113 74)) center / cover; }
+p { width: 100%; text-align: center; font-size: 26px; font-weight: 200; }
+@media (prefers-reduced-motion: reduce) { body, body.fecha { --t: .01s; } .abre .disco { animation: none; } }

@@ -28,3 +28,21 @@ def test_lista_sem_desinstaladores_e_fixar_alterna(tmp_path, monkeypatch):
     menu.fixar("z")
     menu.fixar("a")
     assert menu.fixos() == ["z"]
+
+
+def test_alt_tab_segura_escolhe_e_nao_gruda():
+    a, sim, TAB, ESC, LALT = tecla.AltTab(), lambda: True, 0x09, 0x1B, 0xA4
+    assert a.tecla(TAB, True, False, sim) == (None, False)  # Tab comum passa
+    assert a.tecla(TAB, True, True, lambda: False) == (None, False)  # num jogo, é do Windows
+    assert a.tecla(TAB, True, True, sim) == ("tab", True)
+    assert a.tecla(TAB, False, True, sim) == (None, True)
+    assert a.tecla(TAB, True, True, lambda: False) == ("tab", True)  # já aberta, anda
+    assert a.tecla(LALT, False, False, sim) == ("solta", False)
+    assert a.tecla(LALT, False, False, sim) == (None, False)
+    a.tecla(TAB, True, True, sim)
+    assert a.tecla(ESC, True, True, sim) == ("cancela", True)
+    assert a.tecla(ESC, False, True, sim) == (None, True)
+    assert a.tecla(LALT, False, False, sim) == (None, False)  # cancelou: soltar não troca
+    a.tecla(TAB, True, True, sim)  # o soltar do Alt se perdeu (Ctrl+Alt+Del): o Tab volta a ser do programa
+    a.tecla(TAB, False, True, sim)
+    assert a.tecla(TAB, True, False, sim) == (None, False)

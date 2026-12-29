@@ -7,6 +7,7 @@ const path = require("node:path");
 const koffi = require("koffi");
 const apps = require("./menu.cjs");
 const palco = require("./palco.cjs");
+const troca = require("./troca.cjs");
 
 const URL = "http://127.0.0.1:8070/desk/barra.html";
 const CONFIG = path.join(__dirname, "..", "config");
@@ -45,6 +46,7 @@ function tray() {
   return 0;
 }
 let win = null, hwnd = 0;
+const minis = require("./miniaturas.cjs")(() => (aberta ? hwnd : 0));  // as prévias das janelas
 let dentro = false, aberta = false, ate = 0;  // mouse em cima; barra à mostra; até quando fica
 
 let escondeu = false;
@@ -114,7 +116,7 @@ function fechar() {
 function telaCheia() {
   const h = GetForegroundWindow();
   // escondida ou nossa (tela de apps, Palco) não é jogo, mesmo cobrindo tudo
-  if (!h || [hwnd, apps.janela(), palco.janela()].includes(h) || !IsWindowVisible(h) || IsZoomed(h)) return false;
+  if (!h || [hwnd, apps.janela(), palco.janela(), troca.janela()].includes(h) || !IsWindowVisible(h) || IsZoomed(h)) return false;
   const nome = Buffer.alloc(128);
   const n = GetClassNameW(h, nome, 64);
   if (["Progman", "WorkerW"].includes(nome.toString("utf16le", 0, n * 2))) return false;
@@ -142,7 +144,7 @@ function noIniciar() {
 function mostrar(sim) {
   if (sim === aberta) return;
   aberta = sim;
-  if (!sim) dentro = false;
+  if (!sim) { dentro = false; minis.solta(); }
   // `forward` faz todo movimento do mouse no PC passar por aqui antes: só com a barra à mostra
   win.setIgnoreMouseEvents(true, { forward: sim });
   win.webContents.send("barra-ver", sim);
@@ -202,6 +204,7 @@ module.exports = function barra() {
     dentro = sim;
     win?.setIgnoreMouseEvents(!sim, { forward: true });
   });
+  ipcMain.on("barra-miniaturas", (_e, lista) => minis.poe(lista));
   ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
   ipcMain.on("barra-subi", () => clearTimeout(confere));
   ipcMain.on("barra-manete", (_e, sim) => { naManete = sim; });

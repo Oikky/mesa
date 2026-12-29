@@ -1,33 +1,35 @@
-/* Palco (Win+Tab): as janelas numa fila, a escolhida maior no meio; a que toca música tem o disco saindo de trás.
-   O pé fica livre pra barra. */
+/* Palco (Win+Tab): a lista à esquerda, a janela escolhida grande à direita. O pé fica livre pra barra. */
 * { margin: 0; box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; background: transparent; user-select: none; }
 body { color: #fff; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; --t: .3s; --e: cubic-bezier(.16, 1, .3, 1); }
 body.fecha { --t: .16s; --e: cubic-bezier(.4, 0, 1, 1); }
 [hidden] { display: none !important; }
-button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.tudo { height: 100%; padding-bottom: 80px; display: flex; align-items: center; transition: opacity var(--t) var(--e);
-  background: radial-gradient(90% 80% at 22% 100%, rgb(var(--cor, 122 47 28) / .5), transparent 60%), radial-gradient(70% 60% at 85% 0, rgb(var(--cor, 122 47 28) / .22), transparent 70%), #0b0a0bf2; }
+.tudo { height: 100%; display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 36px; padding: 56px 56px 100px;
+  background: radial-gradient(90% 80% at 22% 100%, #7a2f1cf2 0, transparent 60%), radial-gradient(70% 60% at 85% 0, #2c1a16 0, transparent 70%), #0b0a0bf7;
+  transition: opacity var(--t) var(--e); }
 .fecha .tudo { opacity: 0; }
-/* tamanhos e lugar vêm do palco.js: as miniaturas do Windows andam junto, quadro a quadro */
-.fila { position: relative; width: 100%; height: 74vh; }
-.op { position: absolute; left: 0; top: 50%; cursor: pointer; }
-.area { position: relative; z-index: 1; width: 100%; height: 100%; display: grid; place-items: center; border-radius: 8px; background: #15161b; box-shadow: 0 0 0 1px #ffffff1f, 0 14px 40px #0009; }
-.area img { width: 56px; height: 56px; opacity: .5; }
-.sel .area { box-shadow: 0 0 0 3px color-mix(in srgb, rgb(var(--cor, 224 113 74)), #fff 30%), 0 20px 60px #000b; }
-.nome { position: absolute; left: 0; right: 0; top: calc(100% + 12px); display: flex; align-items: center; justify-content: center; gap: 9px; color: #ffffffb0; }
-.nome img { width: 20px; height: 20px; flex: none; }
-.nome span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nome button { display: none; flex: none; width: 28px; height: 28px; border-radius: 14px; font-size: 20px; line-height: 1; }
-.sel .nome { color: #fff; font-size: 18px; font-weight: 600; }
-.sel .nome img { width: 26px; height: 26px; }
-.sel .nome button { display: block; }
-.nome button:hover { background: #c42b1c; }
-.disco { position: absolute; top: 3%; right: 0; height: 94%; aspect-ratio: 1; translate: 46% 0; border-radius: 50%; background: repeating-radial-gradient(circle, #0c0c0e 0 3px, #1b1b1e 3px 4px); box-shadow: 0 0 0 1px #ffffff26, 0 10px 30px #0009; }
-.abre .disco { animation: sai .6s var(--e) .15s backwards; }
-@keyframes sai { from { translate: 0 0; } }
-.disco::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent, #ffffff14 8%, transparent 17% 50%, #ffffff10 58%, transparent 67%); }
-.selo { position: absolute; inset: 31%; border-radius: 50%; will-change: rotate; background: rgb(var(--cor, 224 113 74)) center / cover; }
-p { width: 100%; text-align: center; font-size: 26px; font-weight: 200; }
-@media (prefers-reduced-motion: reduce) { body, body.fecha { --t: .01s; } .abre .disco { animation: none; } }
+nav { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; scrollbar-width: none; }
+nav button { display: flex; flex: none; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 16px;
+  transition: opacity var(--t) var(--e) var(--d, 0s), translate var(--t) var(--e) var(--d, 0s), background-color .12s; }
+nav button.sel { background: #e0714a38; }
+nav img { width: 32px; height: 32px; }
+nav span { display: grid; min-width: 0; }
+nav b { font-weight: 600; }
+nav small { color: #ffffff8c; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abre nav button { --d: calc(min(var(--i), 10) * 22ms); }
+.fecha nav button { opacity: 0; translate: -40px 0; }
+.carta { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; background: #15161b; border: 2px solid #e0714a;
+  transition: opacity var(--t) var(--e), translate var(--t) var(--e); }
+.fecha .carta { opacity: 0; translate: 60px 0; }
+.carta header { display: flex; align-items: center; gap: 10px; padding: 2px 6px; font-size: 16px; white-space: nowrap; }
+.carta header img { width: 20px; height: 20px; }
+.carta header span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.carta header button { width: 30px; height: 30px; border-radius: 15px; text-align: center; font-size: 20px; }
+.carta header button:hover { background: #c42b1c; }
+/* o Windows desenha a janela ao vivo em cima deste espaço; o ícone só aparece se ele não conseguir */
+.area { flex: 1; min-height: 0; display: grid; place-items: center; cursor: pointer; border-radius: 11px; }
+.area img { width: 96px; height: 96px; opacity: .5; }
+p { grid-column: 1 / -1; place-self: center; font-size: 26px; font-weight: 200; }
+@media (prefers-reduced-motion: reduce) { body, body.fecha { --t: .01s; } nav button, .abre nav button { --d: 0s; translate: none; } .carta { translate: none; } }

@@ -7,6 +7,7 @@ const koffi = require("koffi");
 const barra = require("./barra.cjs");  // a barra por cima das janelas (config/barra.on)
 const menu = require("./menu.cjs");  // a tela de apps da tecla Windows (idem)
 const palco = require("./palco.cjs");  // o Palco do Win+Tab (idem)
+const troca = require("./troca.cjs");  // o Alt+Tab (idem)
 const ceu = require("./ceu.cjs");  // a foto de bloqueio do Windows (config/bloqueio.on)
 const capsula = require("./capsula.cjs");  // a pílula em cima da janela da frente (config/capsula.on)
 
@@ -138,7 +139,7 @@ const later = (ms = 1500) => { clearTimeout(timer); timer = setTimeout(sync, ms)
 
 app.whenReady().then(() => {
   if (duas) abreSobre();
-  else for (const liga of [barra, menu, palco, capsula, ceu]) liga();
+  else for (const liga of [barra, menu, palco, troca, capsula, ceu]) liga();
   const pai = process.ppid;
   if (SOBRE) setInterval(() => { try { process.kill(pai, 0); } catch { app.exit(0); } }, 2000);  // a outra fechou: sai junto
   sync();

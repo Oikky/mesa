@@ -43,8 +43,9 @@ function mostrar(sim) {
     if (frente !== alca()) antes = frente;
     win.setBounds(screen.getPrimaryDisplay().bounds);
     win.show();
-    keybd_event(0x12, 0, 0, 0);  // o Windows só deixa vir pra frente quem "acabou de usar o teclado"
-    keybd_event(0x12, 0, 2, 0);
+    // o Windows só deixa vir pra frente quem "acabou de usar o teclado"; o Alt daqui soltaria o do Alt+Tab, que está apertado
+    keybd_event(0xE8, 0, 0, 0);
+    keybd_event(0xE8, 0, 2, 0);
     SetForegroundWindow(alca());
     win.focus();
   } else {

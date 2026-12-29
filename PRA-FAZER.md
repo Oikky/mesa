@@ -8,7 +8,7 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       botões repetidos (`fundo/tampa.cjs`). Conferir no uso: Discord e VS Code (tampa), monitor do lado, janela que pergunta se salva.
 - [ ] Tela de bloqueio (29/12/2026, ligada): conferir o "Bloquear" da Mesa de verdade (abre a tela viva, sai com qualquer tecla e pede o PIN) e a foto ao
       ligar o PC. Nos testes o PC nunca foi bloqueado. Desligar: `Bloqueio da Mesa.ps1 -Remover`.
-- [x] Win+Tab em fila com o disco em quem toca música (29/12/2026). Conferir no uso: tocar no Spotify, e com janela minimizada.
+- [x] Win+Tab de volta ao antigo; a fila com o disco em quem toca música foi pro Alt+Tab, e a barra ganhou prévia das janelas (29/12/2026). Conferir no uso: tocar no Spotify, e com janela minimizada.
 - [x] Widget "Vistos há pouco" e layout "Vinil" na tela do meio (29/12/2026), pelo botão direito.
 - [ ] App v17 (28/12/2026), Mesa por dentro do app: conferir trocar imagem de pad (escolher arquivo) e renomear canal (teclado).
 - [ ] Teclado K617 na cor da música (13/12): cor do fundo pulsando nos graves (botão na capa troca pro desenho); EQ do teclado no botão ao lado: testar o "ouvir"; conferir no teclado (ritmo,

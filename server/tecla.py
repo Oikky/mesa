@@ -2,13 +2,14 @@
 
 Gancho de teclado só de leitura, menos no soltar do Win sozinho: aí entra antes uma tecla que não faz nada
 (0xE8), e o Windows não abre o Iniciar. Win+Tab é engolido e abre o Palco (web/desk/palco.html) no lugar da
-Visão de Tarefas. Win+1 a Win+9 também: abrem os programas na ordem da barra da Mesa.
+Visão de Tarefas. Alt+Tab também é engolido e abre a fila de janelas (web/desk/troca.html); soltar o Alt escolhe. Win+1 a Win+9 também: abrem os programas na ordem da barra da Mesa.
 """
 import ctypes
 import threading
 from ctypes import wintypes
 
 WIN = (0x5B, 0x5C)
+ALT = (0x12, 0xA4, 0xA5)
 
 
 class Win:
@@ -35,12 +36,41 @@ class KBD(ctypes.Structure):
                 ("time", wintypes.DWORD), ("extra", ctypes.c_void_p)]
 
 
+class AltTab:
+    """O Alt+Tab da Mesa: diz o que fazer com cada tecla. `come` = o Windows não vê essa tecla."""
+    def __init__(self):
+        self.aberta, self.engolidas = False, set()
+
+    def tecla(self, vk, desce, alt, pode):
+        """`alt`: o Alt está mesmo apertado agora; `pode()`: vale abrir? Devolve (o que avisar, come)."""
+        if vk in ALT:
+            if desce or not self.aberta:
+                return None, False
+            self.aberta = False
+            return "solta", False  # o soltar do Alt passa: o programa da frente viu ele descer
+        if not desce:
+            comeu = vk in self.engolidas
+            self.engolidas.discard(vk)
+            return None, comeu
+        if self.aberta and not alt:  # um Ctrl+Alt+Del pode comer o soltar
+            self.aberta = False
+        if vk == 0x09 and alt and (self.aberta or pode()):
+            self.aberta = True
+            self.engolidas.add(vk)
+            return "tab", True
+        if vk == 0x1B and self.aberta:  # Alt+Esc do Windows trocaria de janela
+            self.aberta = False
+            self.engolidas.add(vk)
+            return "cancela", True
+        return None, False
+
+
 def numero(vk):
     """1 a 9 da fileira de cima ou do teclado numérico, senão 0."""
     return next((vk - zero for zero in (0x30, 0x60) if zero < vk <= zero + 9), 0)
 
 
-def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num):
+def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num, ativo_alt, alt):
     u = ctypes.WinDLL("user32")
     proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, ctypes.c_void_p)
     u.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, ctypes.c_void_p]
@@ -48,7 +78,7 @@ def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num):
     u.SetWindowsHookExW.argtypes = [ctypes.c_int, proc, ctypes.c_void_p, wintypes.DWORD]
     u.SetWindowsHookExW.restype = ctypes.c_void_p
     u.GetAsyncKeyState.restype = ctypes.c_short
-    estado = Win()
+    estado, alttab = Win(), AltTab()
     engolidas = set()  # o Tab do Win+Tab, o 1 do Win+1: o soltar delas também não passa
 
     def apertada(vk):
@@ -78,6 +108,16 @@ def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num):
                 if not desce and k.vk in engolidas:
                     engolidas.discard(k.vk)
                     return 1
+            if not simulada:
+                # Ctrl+Alt+Tab e Win+Alt+Tab continuam do Windows
+                avisa, come = alttab.tecla(k.vk, desce, apertada(0x12), lambda: not apertada(0x11) and not any(map(apertada, WIN)) and ativo_alt())
+                if avisa:
+                    alt(avisa, apertada(0x10))
+                if come:
+                    if avisa:
+                        u.keybd_event(0xE8, 0, 0, 0)  # senão o soltar do Alt, sozinho, abre o menu do programa
+                        u.keybd_event(0xE8, 0, 2, 0)
+                    return 1
             if soltou and ativo():
                 u.keybd_event(0xE8, 0, 0, 0)
                 u.keybd_event(0xE8, 0, 2, 0)
@@ -94,5 +134,5 @@ def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num):
         pass
 
 
-def ligar(ativo, abrir, ativo_tab, tab, ativo_num, num):
-    threading.Thread(target=_rodar, args=(ativo, abrir, ativo_tab, tab, ativo_num, num), daemon=True, name="tecla-windows").start()
+def ligar(ativo, abrir, ativo_tab, tab, ativo_num, num, ativo_alt, alt):
+    threading.Thread(target=_rodar, args=(ativo, abrir, ativo_tab, tab, ativo_num, num, ativo_alt, alt), daemon=True, name="tecla-windows").start()
