@@ -47,6 +47,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from audio import Mixer  # noqa: E402
 import bandeja  # noqa: E402
+import bluetooth  # noqa: E402
+import controles  # noqa: E402
+import wifi  # noqa: E402
 import battery  # noqa: E402
 import janelas  # noqa: E402
 import manete  # noqa: E402
@@ -483,7 +486,7 @@ async def manda_palco(volta):
 
 
 # o botão direito no fundo das telas do PC
-SISTEMA = {"area": "shell:Desktop", "terminal": "wt.exe", "tela": "ms-settings:display", "som": "ms-settings:sound", "tarefas": "taskmgr.exe"}
+SISTEMA = {"area": "shell:Desktop", "terminal": "wt.exe", "tela": "ms-settings:display", "som": "ms-settings:sound", "wifi": "ms-settings:network-wifi", "bluetooth": "ms-settings:bluetooth", "tarefas": "taskmgr.exe"}
 
 
 def muda_barra(app):
@@ -537,6 +540,64 @@ async def to_desk(kind, data):
             await ws.send_text(msg)
         except Exception:
             desk_clients.discard(ws)
+
+
+tarefa_controles, brilho_pedido = [], [None, False]  # brilho: o último valor pedido, e se já tem alguém pondo
+
+
+async def mexe_controles(msg):
+    k, v = msg.get("k"), msg.get("v")
+    if k == "brilho":
+        if type(v) not in (int, float):
+            return
+        brilho_pedido[0] = v
+        if brilho_pedido[1]:  # arrastando chegam dezenas: quem está pondo pega o mais novo
+            return
+        brilho_pedido[1] = True
+        try:
+            while brilho_pedido[0] is not None:
+                v, brilho_pedido[0] = brilho_pedido[0], None
+                await asyncio.to_thread(controles.brilho, v)
+        finally:
+            brilho_pedido[1] = False
+        return
+    if k in ("redes", "rede", "aparelhos", "aparelho"):
+        return await lista_controles(msg)
+    if k in ("wifi", "bt", "aviao"):
+        d = await asyncio.to_thread(controles.radio, k, v is True)
+    else:
+        d = await asyncio.to_thread(controles.estado)
+    await to_barra("controles", d)
+    await to_barra("bat", battery_state())
+
+
+async def to_barra(tipo, dados):
+    for ws in list(barra_clients):
+        try:
+            await ws.send_text(json.dumps({"t": tipo, "d": dados}))
+        except Exception:
+            barra_clients.discard(ws)
+
+
+async def lista_controles(msg):
+    """As redes ou os aparelhos; com `nome`/`id`, conecta antes e avisa se não deu."""
+    k, falhou = msg["k"], None
+    qual, ler = ("wifi", wifi.listar) if k in ("redes", "rede") else ("bt", bluetooth.pareados)
+    try:
+        if k == "rede":
+            nome = str(msg.get("nome"))
+            falhou = None if await asyncio.to_thread(wifi.conectar, nome) else nome
+        elif k == "aparelho":
+            ident = str(msg.get("id"))
+            falhou = None if await asyncio.to_thread(bluetooth.conectar, ident, msg.get("v") is True) else ident
+        await to_barra("lista", {"k": qual, "l": await asyncio.to_thread(ler), "falhou": falhou})
+        if k == "redes":  # a lista guardada sai na hora; a placa olha em volta e manda a nova
+            await to_barra("lista", {"k": qual, "l": await asyncio.to_thread(ler, True)})
+    except OSError as e:  # rádio desligado no meio
+        print("[controles]", repr(e))
+        await to_barra("lista", {"k": qual, "l": []})
+    if k == "rede":
+        await to_barra("controles", await asyncio.to_thread(controles.estado))
 
 
 async def acende_luzes():
@@ -920,6 +981,9 @@ async def serve_client(ws: WebSocket):
                 elif a == "escolher":  # a tela de apps no modo "o que vai pra barra"
                     await controle.larga_barra()
                     await manda_menu({"t": "menu", "modo": "barra"})
+                elif a == "controles":  # o painel rápido; numa tarefa: os rádios levam 1 s e não seguram os cliques
+                    tarefa_controles.append(asyncio.create_task(mexe_controles(msg)))
+                    tarefa_controles[:] = [x for x in tarefa_controles if not x.done()]
                 elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
                     await manda_menu({"t": "menu"})
                 elif a == "tecla":

@@ -11,6 +11,12 @@
   <div class="ctrl"><button data-m="prev" aria-label="Anterior"></button><button data-m="toggle" aria-label="Tocar ou pausar"></button><button data-m="next" aria-label="Próxima"></button></div>
   <div class="linha"><div class="aneis"></div><span class="clima"></span><button data-k="rede" title="Wi-Fi e volume"></button></div>
 </div>
+<div class="painel" hidden>
+  <div class="escolha" hidden><header><button class="volta" aria-label="Voltar"></button><b></b></header><div class="itens"></div><button class="outra"></button></div>
+  <div class="radios"></div>
+  <div class="brilho"><span></span><div class="trilho" role="slider" tabindex="0" aria-label="Brilho da tela do notebook" aria-valuemin="5" aria-valuemax="100"><i></i></div><b></b></div>
+  <div class="carga"><span></span><button data-k="rede" title="Volume e o resto do Windows"></button></div>
+</div>
 <div class="fundos" hidden></div>
 <div class="dock">
   <button class="hora" data-k="avisos" title="Calendário e notificações"><b></b><span></span></button>
@@ -18,6 +24,7 @@
   <nav></nav>
   <hr>
   <button class="seta" title="Apps em segundo plano" aria-label="Apps em segundo plano" aria-expanded="false" hidden></button>
+  <button class="estado" aria-label="Bateria, Wi-Fi, Bluetooth e brilho" aria-expanded="false" hidden></button>
   <button class="mini" aria-label="Música e baterias" aria-expanded="false"><div class="capa"></div></button>
 </div>
 <script type="module" src="barra.js"></script>

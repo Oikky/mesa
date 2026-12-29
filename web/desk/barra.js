@@ -25,9 +25,9 @@ document.addEventListener("click", (e) => {
 dicas();
 
 // o resto da janela é vidro: o clique passa pra quem está embaixo
-let dentro = false, arrasto = null, fechaOpcoes = () => {}, some = 0;
+let dentro = false, arrasto = null, puxando = false, fechaOpcoes = () => {}, some = 0;
 addEventListener("mousemove", (e) => {
-  const agora = Boolean(arrasto || e.target.closest?.(".dock, .pop, .ctx, .fundos, .teclado"));
+  const agora = Boolean(arrasto || puxando || e.target.closest?.(".dock, .pop, .ctx, .fundos, .painel, .teclado"));
   if (agora !== dentro) window.barra?.mouse((dentro = agora));
 });
 document.addEventListener("mouseleave", () => window.barra?.mouse((dentro = false)));
@@ -37,7 +37,7 @@ if (window.barra) document.body.classList.add("fora");
 window.barra?.ver((sim) => {
   document.body.classList.toggle("fora", !sim);
   if (sim) requestAnimationFrame(() => requestAnimationFrame(() => window.barra.subi?.()));  // desenhou mesmo
-  if (!sim) { dentro = false; abre(false); abreFundos(false); fechaOpcoes(); }
+  if (!sim) { dentro = false; abre(false); abreFundos(false); abrePainel(false); fechaOpcoes(); }
 });
 
 // botão direito: o que dá pra fazer com o programa; no resto da barra, só adicionar
@@ -135,6 +135,141 @@ nav.addEventListener("mousedown", (e) => {
   addEventListener("mouseup", solta);
 });
 
+// painel rápido: Wi-Fi, Bluetooth, modo avião e brilho; o botão dele na barra é a bateria
+const painel = $(document, ".painel"), estado = $(dock, ".estado"), trilho = $(painel, ".trilho");
+const RADIOS = [["wifi", "wifi", "Wi-Fi", "wifi"], ["bt", "bluetooth", "Bluetooth", "bluetooth"], ["aviao", "plane", "Modo avião", ""]];
+let fechaPainel = 0, ctl = {}, bate = null, mandou = -1e4;
+$(painel, ".brilho > span").innerHTML = icon("sun");
+$(painel, '.carga [data-k="rede"]').innerHTML = icon("volume-2");
+const radios = RADIOS.map(([k, ic, nome, ajuste]) => {
+  const caixa = h("div", "radio"), b = h("button", "liga");
+  b.innerHTML = icon(ic);
+  b.append(h("span", "", nome), h("small"));
+  b.addEventListener("click", () => {
+    if (b.getAttribute("aria-busy") === "true") return;
+    const v = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(v));  // responde na hora; o Windows confirma em 1 s
+    b.setAttribute("aria-busy", "true");
+    send({ t: "barra", a: "controles", k, v });
+  });
+  caixa.append(b);
+  if (ajuste) {
+    const a = h("button", "ajuste");
+    a.title = k === "wifi" ? "Escolher a rede" : "Escolher o aparelho";
+    a.innerHTML = icon("chevron-down");
+    a.addEventListener("click", () => vista(k));
+    caixa.append(a);
+  }
+  return { k, caixa, b };
+});
+$(painel, ".radios").append(...radios.map((r) => r.caixa));
+
+// a lista de redes ou de aparelhos, no lugar dos botões
+const escolha = $(painel, ".escolha"), itens = $(escolha, ".itens");
+let vendo = "", ocupado = "", falhou = "";
+$(escolha, ".volta").innerHTML = icon("chevron-down");
+$(escolha, ".volta").addEventListener("click", () => vista(""));
+$(escolha, ".outra").addEventListener("click", () => { send({ t: "sistema", a: vendo === "wifi" ? "wifi" : "bluetooth" }); abrePainel(false); });
+function vista(k) {
+  vendo = k;
+  ocupado = falhou = "";
+  painel.dataset.vista = k;
+  escolha.hidden = !k;
+  if (!k) return;
+  $(escolha, "header b").textContent = k === "wifi" ? "Redes Wi-Fi" : "Aparelhos Bluetooth";
+  $(escolha, ".outra").textContent = k === "wifi" ? "Rede nova, com senha…" : "Parear aparelho novo…";
+  itens.replaceChildren(h("p", "", ctl[k] ? "Procurando…" : k === "wifi" ? "O Wi-Fi está desligado" : "O Bluetooth está desligado"));
+  itens.scrollTop = 0;
+  if (ctl[k]) send({ t: "barra", a: "controles", k: k === "wifi" ? "redes" : "aparelhos" });
+}
+function linha(i) {
+  const wifi = vendo === "wifi", id = wifi ? i.nome : i.id, ligada = wifi ? i.ligada : i.ligado, pode = wifi || i.som;
+  const b = h("button", "item"), diz = h("small");
+  b.innerHTML = icon(wifi ? "wifi" : i.icone);
+  if (wifi) b.firstChild.style.opacity = i.sinal >= 65 ? 1 : i.sinal >= 40 ? .65 : .4;
+  b.append(h("span", "", i.nome), diz);
+  diz.textContent = ocupado === id ? (ligada && !wifi ? "Desconectando…" : "Conectando…") : falhou === id ? "Não conectou" : ligada ? "Conectado" : wifi ? (i.salva ? "Salva" : "") : i.som ? "" : "Liga sozinho";
+  if (wifi && i.senha && !i.salva) diz.innerHTML = icon("lock");
+  b.classList.toggle("ligada", ligada);
+  b.setAttribute("aria-busy", String(ocupado === id));
+  b.disabled = !pode;
+  b.addEventListener("click", () => {
+    if (ocupado || (wifi && ligada)) return;
+    // rede que este PC não conhece: a senha é digitada na tela do Windows, não aqui
+    if (wifi && !i.salva) { send({ t: "sistema", a: "wifi" }); return abrePainel(false); }
+    ocupado = id;
+    falhou = "";
+    send(wifi ? { t: "barra", a: "controles", k: "rede", nome: i.nome } : { t: "barra", a: "controles", k: "aparelho", id: i.id, v: !ligada });
+    b.replaceWith(linha(i));
+  });
+  return b;
+}
+
+function pintaPainel() {
+  for (const { k, caixa, b } of radios) {
+    caixa.hidden = ctl[k] == null;
+    b.setAttribute("aria-pressed", String(Boolean(ctl[k])));
+    b.setAttribute("aria-busy", "false");
+    $(b, "small").textContent = k === "wifi" && ctl.rede ? ctl.rede : ctl[k] ? "Ligado" : "Desligado";
+  }
+  $(painel, ".brilho").hidden = ctl.brilho == null;
+  if (ctl.brilho != null && !puxando && performance.now() - mandou > 1500) claro(ctl.brilho);
+  pintaBateria();
+}
+function claro(v) {
+  trilho.style.setProperty("--v", (v - 5) / 95);
+  trilho.setAttribute("aria-valuenow", v);
+  $(painel, ".brilho b").textContent = `${v}%`;
+}
+const tempo = (s, m = Math.round(s / 60)) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+function pintaBateria() {
+  estado.hidden = !bate;
+  if (!bate) return;
+  const { pct, charging, falta } = bate, w = Math.max(1.5, (pct / 100) * 14).toFixed(1);
+  estado.classList.toggle("fraca", pct <= 20 && !charging);
+  estado.innerHTML = `${ctl.aviao ? icon("plane") : ctl.wifi === false ? "" : icon("wifi")}<svg class="pilha" viewBox="0 0 26 14"><rect x=".75" y=".75" width="20.5" height="12.5" rx="3.6"/><path d="M23.6 4.8v4.4"/><rect class="cheia" x="4" y="4" width="${w}" height="6" rx="1.4"/></svg>${charging ? icon("zap") : ""}`;
+  estado.append(h("b", "", `${pct}%`));
+  estado.title = charging ? "Carregando na tomada" : "Bateria do notebook";
+  $(painel, ".carga span").textContent = `Bateria ${pct}% · ${charging ? (pct >= 100 ? "cheia, na tomada" : "carregando") : falta ? `uns ${tempo(falta)}` : "fora da tomada"}`;
+}
+function abrePainel(sim) {
+  clearTimeout(fechaPainel);
+  vista("");
+  painel.hidden = !sim;
+  estado.setAttribute("aria-expanded", String(sim));
+  if (!sim) return;
+  abre(false);
+  abreFundos(false);
+  send({ t: "barra", a: "controles" });
+  const r = estado.getBoundingClientRect();
+  painel.style.left = `${Math.max(8, Math.min(innerWidth - painel.offsetWidth - 8, r.x + r.width / 2 - painel.offsetWidth / 2))}px`;
+}
+estado.addEventListener("click", () => abrePainel(painel.hidden));
+for (const el of [estado, painel]) {
+  el.addEventListener("mouseenter", () => clearTimeout(fechaPainel));
+  el.addEventListener("mouseleave", () => { if (!puxando) fechaPainel = setTimeout(() => abrePainel(false), 700); });
+}
+const poeBrilho = (v) => {
+  ctl.brilho = Math.max(5, Math.min(100, Math.round(v)));
+  mandou = performance.now();
+  claro(ctl.brilho);
+  send({ t: "barra", a: "controles", k: "brilho", v: ctl.brilho });
+};
+trilho.addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return;
+  puxando = true;
+  const anda = (ev) => { const r = trilho.getBoundingClientRect(); poeBrilho(5 + 95 * Math.max(0, Math.min(1, (ev.clientX - r.x - 11) / (r.width - 22)))); };
+  const solta = () => { puxando = false; removeEventListener("mousemove", anda); removeEventListener("mouseup", solta); };
+  anda(e);
+  addEventListener("mousemove", anda);
+  addEventListener("mouseup", solta);
+});
+$(painel, ".brilho").addEventListener("wheel", (e) => { if (ctl.brilho != null) poeBrilho(ctl.brilho - Math.sign(e.deltaY) * 5); }, { passive: true });
+trilho.addEventListener("keydown", (e) => {
+  const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+  if (d) poeBrilho(ctl.brilho + d);
+});
+
 function abre(sim) {
   clearTimeout(fecha);
   pop.hidden = !sim;
@@ -143,7 +278,7 @@ function abre(sim) {
   const r = mini.getBoundingClientRect();
   pop.style.left = `${Math.min(innerWidth - 348, r.right - 320)}px`;
 }
-mini.addEventListener("mouseenter", () => abre(true));
+mini.addEventListener("mouseenter", () => { abrePainel(false); abre(true); });
 for (const el of [mini, pop]) {
   el.addEventListener("mouseenter", () => clearTimeout(fecha));
   el.addEventListener("mouseleave", () => { fecha = setTimeout(() => abre(false), 350); });
@@ -206,7 +341,7 @@ function pula(id, sim) {
 const controle = manete({
   inicio: ".app",
   alvos: ".dock button",
-  camadas: [[".teclado", () => {}], [".pop", () => abre(false)], [".fundos", () => abreFundos(false)], [".ctx", () => fechaMenu()]],
+  camadas: [[".teclado", () => {}], [".pop", () => abre(false)], [".fundos", () => abreFundos(false)], [".painel", () => abrePainel(false)], [".ctx", () => fechaMenu()]],
   volta: () => send({ t: "manete", a: "sai", lado: "cima" }),
   sai: (lado) => { if (lado === "cima") send({ t: "manete", a: "sai", lado }); },
 });
@@ -221,7 +356,7 @@ const on = {
   },
   manete(d) {
     if (d.b === "entra" || d.b === "some") window.barra?.manete(d.b === "entra");
-    if (d.b === "some") { abre(false); abreFundos(false); fechaMenu(); }
+    if (d.b === "some") { abre(false); abreFundos(false); abrePainel(false); fechaMenu(); }
     if (escrita.aberto() && escrita.botao(d.b, d.d)) return;
     // o menu desses é do próprio programa e abre onde está o mouse: com a manete só o A
     if (d.b === "x" && !fundos.hidden) return;
@@ -262,7 +397,17 @@ const on = {
   media(d) { media = d || {}; musica(); },
   video(d) { video = d; musica(); },
   clima(d) { $(pop, ".clima").textContent = d?.temp != null ? `${Math.round(d.temp)}°` : ""; },
+  controles(d) { ctl = d || {}; pintaPainel(); },
+  lista(d) {
+    if (d.k !== vendo) return;
+    // a que veio da procura não mexe no que está conectando
+    if ("falhou" in d) { if (ocupado) falhou = d.falhou || ""; ocupado = ""; }
+    itens.replaceChildren(...d.l.map(linha));
+    if (!d.l.length) itens.append(h("p", "", vendo === "wifi" ? "Nenhuma rede por perto" : "Nenhum aparelho pareado"));
+  },
   bat(d) {
+    bate = d.laptop || null;
+    pintaBateria();
     const lista = [...(d.laptop ? [{ icon: "laptop", ...d.laptop }] : []), ...(d.bt || []).map((b) => ({ icon: "headphones", ...b })), ...(d.tablet || [])];
     $(pop, ".aneis").replaceChildren(...lista.slice(0, 4).map((b) =>
       ring(b.pct, "", b.dir >= 0 ? `${b.pct}·${b.dir}` : b.pct < 0 ? "—" : `${b.pct}%`, b.icon, b.charging, b.dir, b.lado)));
@@ -272,7 +417,7 @@ const on = {
 
 function conecta() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { send({ t: "barra", a: "entrei" }); send({ t: "manete", a: "entrei", p: "barra" }); };
+  ws.onopen = () => { send({ t: "barra", a: "entrei" }); send({ t: "barra", a: "controles" }); send({ t: "manete", a: "entrei", p: "barra" }); };
   ws.onmessage = (e) => { const m = JSON.parse(e.data); on[m.t]?.(m.d); };
   ws.onclose = () => setTimeout(conecta, 2000);
 }

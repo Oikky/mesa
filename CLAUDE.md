@@ -150,6 +150,10 @@ com `config/barra.on`; `Barra do Windows.bat` apaga o arquivo e devolve a do Win
 jogo da Steam também). Win+1 a 9 abre na ordem da barra (`server/tecla.py`); programa fechado pula até a janela
 aparecer. Armadilha: janela `focusable: false` do Electron come o apertar do mouse (nenhum clique chega): `barra.cjs`
 devolve ele no `WM_MOUSEACTIVATE`. Ainda não tem prévia de janelas.
+Bateria do notebook sempre na barra; o clique abre o painel rápido (`.painel`, `server/controles.py`): Wi-Fi e Bluetooth (rádios do Windows,
+por um PowerShell de 1 s: o pacote winrt deles puxaria versão nova dos outros), modo avião (interface não documentada do Windows) e brilho
+(WMI, só a tela do notebook). A setinha de cada um abre a lista ali mesmo: redes (`server/wifi.py`; conecta só nas salvas, senha nova é na
+tela do Windows) e aparelhos (`server/bluetooth.py`; conecta os de som, os outros ligam sozinhos). Nunca testar desligando de verdade: derruba a internet, o tablet e o fone.
 **Manete** (Xbox/XInput; `server/manete.py` lê, a classe `Manete` do `app.py` escolhe a página, `web/desk/manete.js` anda com o
 destaque `.mira`): botão Xbox (ou ☰ + ⧉ juntos) abre a tela de apps, em jogo de tela cheia só segurando; direcional/analógico anda, A abre,
 B volta, X opções, Y todos os apps, LB/RB troca apps ↔ janelas (na área de trabalho, entre as telas), ☰ abre o menu do fundo; descer da

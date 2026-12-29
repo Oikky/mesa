@@ -73,5 +73,8 @@ def bluetooth(outputs):
 
 def laptop():
     b = psutil.sensors_battery()
-    return {"pct": round(b.percent), "charging": bool(b.power_plugged)} if b else None
+    if not b:
+        return None
+    falta = b.secsleft if 0 < b.secsleft < 86400 and not b.power_plugged else None  # s até acabar, no palpite do Windows
+    return {"pct": round(b.percent), "charging": bool(b.power_plugged), "falta": falta}
 
