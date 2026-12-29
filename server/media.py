@@ -81,7 +81,8 @@ class Media:
             return {}
         out = {}
         for s in self.manager.get_sessions():
-            out.setdefault(s.source_app_user_model_id, s)
+            if s is not None:  # app fechando: às vezes o Windows deixa o lugar dele vazio na lista
+                out.setdefault(s.source_app_user_model_id, s)
         return out
 
     def _session(self):
