@@ -6,7 +6,7 @@ import { dragScroll } from "./som.js";
 const HOLD = 550;
 
 /**
- * api: catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
+ * api: luzes() -> "tons" | "cores", trocaLuzes(), catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
  *      idOf(widgetEl) -> id
  */
 export function editar(api) {
@@ -35,6 +35,7 @@ export function editar(api) {
       adiciona,
     ] : [
       adiciona,
+      { nome: api.luzes() === "tons" ? "Luzes: usar várias cores da capa" : "Luzes: usar só a cor da capa", icone: "sun", faz: api.trocaLuzes },
       null,
       { nome: "Arquivos da área de trabalho", icone: "folder", faz: sis("area") },
       { nome: "Terminal", icone: "terminal", faz: sis("terminal") },

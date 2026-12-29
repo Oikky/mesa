@@ -20,9 +20,9 @@ def test_padrao_cabe_e_nao_sobrepoe():
 def test_json_quebrado_volta_ao_padrao(tmp_path, monkeypatch):
     monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
     desk.PATH.write_text("{quebrado", encoding="utf-8")
-    assert desk.load() == {"telas": desk.DEFAULT, "cidade": ""}
+    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons"}
     desk.PATH.write_text('{"telas": {"note": [{"id": "nada"}], "meio": 3}, "cidade": 5}', encoding="utf-8")
-    assert desk.load() == {"telas": desk.DEFAULT, "cidade": ""}
+    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons"}
 
 
 def test_save_recusa(tmp_path, monkeypatch):
@@ -68,3 +68,12 @@ def test_padrao_velho_das_laterais_vira_o_novo_e_arranjo_proprio_fica(tmp_path, 
     meu = [{**velha[0], "w": 10}, *velha[1:]]
     desk.PATH.write_text(json.dumps({"telas": {"direita": meu}}), encoding="utf-8")
     assert desk.load()["telas"]["direita"] == meu
+
+
+def test_modo_das_luzes_nao_mexe_no_resto(tmp_path, monkeypatch):
+    monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
+    desk.PATH.write_text('{"cidade": "Aqui"}', encoding="utf-8")
+    assert desk.luzes("cores") and not desk.luzes("pisca")
+    assert desk.save("note", desk.DEFAULT["note"][:1])  # mexer num widget depois não perde o modo
+    d = desk.load()
+    assert (d["luzes"], d["cidade"], len(d["telas"]["note"])) == ("cores", "Aqui", 1)

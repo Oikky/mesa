@@ -129,7 +129,8 @@ relógio próprio pesa na placa).
 Número que muda nas telas anda até o valor novo, nunca pula (`anda()` em `note.js`): quero tudo suave, sempre.
 **Luzes do fundo** (29/12/2026, `web/desk/luz.js` + `server/luz.py`): 4 luzes desfocadas na cor da capa atravessam as três telas como um
 desenho só (posição contada no servidor, mensagem `luz` 10x/s); lentas (320 s a 110 s pra atravessar), sentem o clima da música
-(cada trecho contra o resto dela) e pulsam no grave; cores = os tons vivos da capa, um por luz (`paletaDaCapa`). Tela coberta por uma janela
+(cada trecho contra o resto dela) e pulsam no grave; cores: por padrão claros e escuros da cor da capa (`tonsDaCor`, pra
+não mudar o tema), ou os tons vivos dela (`paletaDaCapa`); troca no botão direito do fundo, vale nas três (`luzes` no `desk.json`). Tela coberta por uma janela
 (`janelas.tapados`) para. Por cima do fundo tem um grão fixo (`grao()`): sem ele o degradê vira faixas nas minhas telas de 8 bits.
 O fundo em si não redesenha sem parar (só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.

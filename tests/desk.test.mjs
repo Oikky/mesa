@@ -90,7 +90,7 @@ test("sinal: calado é zero, no máximo enche, -24 dB fica na metade", () => {
 });
 
 import { lugar } from "../web/desk/luz.js";
-import { ALL, paletaDaCapa } from "../web/desk/fundo.js";
+import { ALL, paletaDaCapa, tonsDaCor } from "../web/desk/fundo.js";
 
 test("luzes: atravessam de ponta a ponta sem pulo e dão a volta fora da vista", () => {
   for (let i = 0; i < 4; i++) {
@@ -112,4 +112,10 @@ test("cores das luzes: sempre quatro e vivas, saídas da capa quando ela tem cor
     assert.equal(p.length, 4);
     assert.ok(p.every((c) => viva(c) > 80));
   }
+});
+test("luzes em tons: a cor da capa mais clara e mais escura, sem trocar de cor", () => {
+  const cor = [40, 110, 200], soma = (c) => c.reduce((a, b) => a + b), tons = tonsDaCor(cor);
+  assert.deepEqual(tons[1], cor);
+  assert.ok(soma(tons[0]) > soma(tons[3]) && soma(tons[3]) > soma(cor) && soma(cor) > soma(tons[2]));
+  for (const [r, g, b] of tons) assert.ok(b > g && g > r);
 });

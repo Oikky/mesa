@@ -60,6 +60,22 @@ def valid(tela, items):
     return True
 
 
+LUZES = ("tons", "cores")  # luzes do fundo: claros e escuros da cor da capa, ou os vários tons vivos dela
+
+
+def luzes(modo):
+    """Guarda o modo das luzes; devolve se valeu."""
+    if modo not in LUZES:
+        return False
+    _grava({**load(), "luzes": modo})
+    return True
+
+
+def _grava(data):
+    PATH.parent.mkdir(exist_ok=True)
+    PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
 def load():
     try:
         data = json.loads(PATH.read_text(encoding="utf-8"))
@@ -77,7 +93,8 @@ def load():
         # tela esvaziada de propósito fica vazia; lixo que sobrou vazio volta ao padrão
         out[t] = items if valid(t, items) and (items or telas.get(t) == []) else default
     city = data.get("cidade")
-    return {"telas": out, "cidade": city if isinstance(city, str) else ""}
+    return {"telas": out, "cidade": city if isinstance(city, str) else "",
+            "luzes": data["luzes"] if data.get("luzes") in LUZES else LUZES[0]}
 
 
 def save(tela, items):
@@ -85,8 +102,7 @@ def save(tela, items):
         return False
     data = load()
     data["telas"][tela] = [{k: i[k] for k in ("id", "x", "y", "w", "h")} for i in items]
-    PATH.parent.mkdir(exist_ok=True)
-    PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    _grava(data)
     return True
 
 

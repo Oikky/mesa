@@ -1,7 +1,7 @@
 // Luzes desfocadas passando por trás de tudo, de uma tela pra outra: as três mostram o mesmo desenho em cm, na
 // posição que o servidor conta (server/luz.py). Só transform e opacity, no relógio dos medidores (um quadro só pros
 // dois), e a tela coberta por uma janela para: mexer o fundo o tempo todo já pesou no mouse.
-import { ALL, SCREENS, paletaDaCapa, toScreen } from "./fundo.js";
+import { ALL, SCREENS, paletaDaCapa, tonsDaCor, toScreen } from "./fundo.js";
 import { vive } from "./relogio.js";
 
 // sentido, de onde sai (volta), altura, tamanho em cm, quanto balança e o brilho
@@ -39,18 +39,24 @@ export function luzes(tela) {
   document.getElementById("fundo").after(caixa, grao());
   let f = 0, v = 0, alvo = 0, pulso = 0, veio = 0, parada = true, pinta = null, ppc = 1, troca = 0;
 
-  // uma cor por luz (paletaDaCapa); sem paleta nova (a música parou) ficam as que estão
-  function cor(paleta) {
-    const novo = paleta?.join(";");
-    if (!novo || pinta === novo) return;
+  // uma cor por luz: no modo "tons", claros e escuros da cor da capa (a do resto das telas); no "cores", os tons vivos dela
+  let modo = "tons", daCapa = null, vivas = null;
+  const cor = (c, paleta) => {
+    daCapa = c;
+    if (paleta) localStorage.setItem("luzes", JSON.stringify(vivas = paleta));  // a música parou: ficam as que estão
+    mostra();
+  };
+  function mostra() {
+    if (!daCapa) return;
+    const paleta = modo === "tons" ? tonsDaCor(daCapa) : vivas || paletaDaCapa([...daCapa, 255]), novo = paleta.join(";");
+    if (pinta === novo) return;
     const desenha = () => {
       pinta = novo;
-      localStorage.setItem("luzes", JSON.stringify(paleta));
       els.forEach((el, n) => {
         const c = paleta[n % paleta.length], g = el.getContext("2d"), d = g.createRadialGradient(64, 64, 0, 64, 64, 64);
         // miolo mais claro que a beirada, como luz de verdade; e cai como um desfoque, sem borda
         for (let i = 0; i <= 16; i++) {
-          const q = i / 16, claro = .22 * (1 - q) ** 3;
+          const q = i / 16, claro = (Math.max(...c) > 130 ? .22 : 0) * (1 - q) ** 3;  // luz escura não ganha miolo
           d.addColorStop(q, `rgba(${c.map((x) => Math.round(x + (255 - x) * claro)).join()},${((Math.cos(q * Math.PI) + 1) / 2) ** 1.7})`);
         }
         g.clearRect(0, 0, 128, 128);
@@ -89,11 +95,12 @@ export function luzes(tela) {
     return true;
   };
 
-  try { cor(JSON.parse(localStorage.getItem("luzes"))); } catch { /* primeira vez */ }
-  if (!pinta) cor(paletaDaCapa([196, 83, 47, 255]));
+  try { vivas = JSON.parse(localStorage.getItem("luzes")); } catch { /* primeira vez */ }
 
   return {
     cor,
+    modo(m) { modo = m; mostra(); },
+    qual: () => modo,
     resize() { ppc = innerWidth / SCREENS[tela].w; poe(); },
     /** `d`: { f, v, p } do servidor, ou { para: 1 } quando uma janela cobre a tela. */
     chegou(d) {

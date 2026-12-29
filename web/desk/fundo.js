@@ -51,6 +51,12 @@ export function paletaDaCapa(data) {
   return tons.slice(0, 4).map((h) => deHsl(h, .86, .55));
 }
 
+/** A mesma cor em quatro alturas, uma por luz: clara, a própria, escura e um pouco clara. */
+export function tonsDaCor(cor) {
+  const claro = (q) => cor.map((v) => Math.round(v + (255 - v) * q));
+  return [claro(.32), cor, cor.map((v) => Math.round(v * .42)), claro(.12)];
+}
+
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 export function fundo(canvas, tela, onCor) {

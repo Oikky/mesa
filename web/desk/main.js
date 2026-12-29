@@ -26,7 +26,8 @@ const grade = document.getElementById("grade");
 const live = new Map();  // id -> { def, el, body, item }
 const last = {};         // última mensagem de cada tipo, pra widget que monta depois
 const luz = luzes(tela);
-const bg = fundo(document.getElementById("fundo"), tela, (cor, paleta) => { luz.cor(paleta); noruCores(cor); });
+const bg = fundo(document.getElementById("fundo"), tela, (cor, paleta) => { luz.cor(cor, paleta); noruCores(cor); });
+luz.cor(bg.cor());
 
 const ghost = document.createElement("div");  // prévia tracejada de onde o item vai cair
 ghost.className = "ghost";
@@ -230,10 +231,12 @@ function onMessage(msg) {
   }
   if (msg.t === "manete") return controle(msg.d);
   if (msg.t === "desk") {
+    luz.modo(msg.d.luzes);
     ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
     return layout(msg.d.telas[tela]);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
+  if (msg.t === "luzes") return luz.modo(msg.d);
   if (msg.t === "luz") return luz.chegou(msg.d);
   if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (tela === "direita") fila(msg, ctx);
@@ -274,6 +277,8 @@ editar({
   semPrevia() { vendo = false; },
   tapar: (v) => ctx.tapar(v),
   sistema: (a) => ctx.send({ t: "sistema", a }),
+  luzes: () => luz.qual(),
+  trocaLuzes: () => ctx.send({ t: "luzes", modo: luz.qual() === "tons" ? "cores" : "tons" }),
   abre: (id) => ctx.send({ t: "pad", id: id.slice(4), force: true }),
   drop(id) { live.get(id)?.el.remove(); live.delete(id); save(); },
   cellAt: (x, y) => [Math.floor((x - off[0]) / cell), Math.floor((y - off[1]) / cell)],

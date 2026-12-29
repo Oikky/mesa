@@ -924,6 +924,9 @@ async def serve_client(ws: WebSocket):
                     await asyncio.to_thread(system_action, a)
             elif t == "deskSave":
                 desk.save(msg.get("tela"), msg.get("items"))
+            elif t == "luzes" and ws in desk_clients:
+                if desk.luzes(msg.get("modo")):
+                    await to_desk("luzes", msg["modo"])
             elif t == "noru-rect" and ws in desk_clients:
                 noru.rect(msg)
             elif t == "noru-cores" and ws in desk_clients:
