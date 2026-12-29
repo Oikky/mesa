@@ -9,6 +9,7 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Tela da direita "Mesa de som" (28/12/2026): volume solto, cartões pretos, dB no EQ (dois cliques = zero), call em avatares, fila na gaveta.
 - [ ] Tela da direita: conferir numa call de verdade do Discord (só testado com gente de mentira).
 - [x] Tela do notebook no mesmo visual: "Painel do PC" (29/12/2026).
+- [ ] Luzes do fundo (29/12): sentir se o mouse e os jogos seguem lisos; brilho e velocidade no gosto.
 - [ ] Tarefas da tela do notebook: ainda são os exemplos (`config/tarefas.json`).
 - [x] Cidade do clima: Montes Claros (29/12). (Branch `tela-pc` juntado no `main` em 28/12, pro amigo receber.)
 - [ ] Fundo próprio (`fundo/`, 18/12, sem o Wallpaper Engine): testar com as 3 telas ligadas (só deu pra

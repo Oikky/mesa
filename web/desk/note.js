@@ -1,19 +1,19 @@
 // Tela do PC e do dia.
+import { larga, vive } from "./relogio.js";
 import { $, h, icon, ring } from "./ui.js";
 
-// os números andam até o valor novo, em uns 22 passos por segundo (com o quadro do monitor pesava à toa)
+// os números andam até o valor novo, nunca pulam
 const calmo = matchMedia("(prefers-reduced-motion: reduce)");
 function anda(o, alvo, pinta) {
   const de = o.v ?? alvo, t0 = performance.now();
-  clearInterval(o.relogio);
-  const passo = () => {
-    const p = calmo.matches || Math.abs(alvo - de) < 1 ? 1 : Math.min(1, (performance.now() - t0) / 1300);
+  if (o.passo) larga(o.passo);
+  o.passo = (_, agora = performance.now()) => {
+    const p = calmo.matches || Math.abs(alvo - de) < 1 ? 1 : Math.min(1, Math.max(0, agora - t0) / 1300);
     o.v = de + (alvo - de) * (p * p * (3 - 2 * p));
     pinta(o.v);
-    if (p === 1) clearInterval(o.relogio);
+    return p < 1;
   };
-  o.relogio = setInterval(passo, 45);
-  passo();
+  if (o.passo()) vive(o.passo);
 }
 
 const gira = (r, v) => anda(r, v, (x) => {
@@ -31,7 +31,7 @@ const pc = {
       // as argolas ficam: só refaz se a placa de vídeo apareceu ou sumiu
       const quais = rows.map(([, , ic]) => ic).join();
       if (el.quais !== quais) {
-        el.argolas?.forEach((r) => clearInterval(r.relogio));
+        el.argolas?.forEach((r) => larga(r.passo));
         el.quais = quais;
         el.argolas = rows.map(([name, v, ic]) => {
           const r = ring(v, name, v, ic);

@@ -80,8 +80,36 @@ test("fila: a do YouTube ganha; a do Spotify pula contando a partir de 1", () =>
   proximas({ items: [{ id: "x", title: "Y" }] }, sp, (m) => saiu.push(m))[0].play();
   assert.deepEqual(saiu, [{ t: "spskip", n: 2 }, { t: "ytplay", id: "x" }]);
   assert.deepEqual(proximas(null, null, null), []);
+  // com a aba do YouTube ainda aberta, a fila é de quem toca
+  const yt = { items: [{ id: "x", title: "Y" }] }, quem = (m) => proximas(yt, sp, null, m)[0].title;
+  assert.deepEqual([{ source: "Spotify", title: "A" }, { source: "Edge", title: "Y" }, null].map(quem), ["A", "Y", "Y"]);
 });
 test("sinal: calado é zero, no máximo enche, -24 dB fica na metade", () => {
   assert.deepEqual([0, .001, 1, 2].map(barraDb), [0, 0, 1, 1]);
   assert.ok(Math.abs(barraDb(10 ** (-24 / 20)) - .5) < 1e-9);
+});
+
+import { lugar } from "../web/desk/luz.js";
+import { ALL, paletaDaCapa } from "../web/desk/fundo.js";
+
+test("luzes: atravessam de ponta a ponta sem pulo e dão a volta fora da vista", () => {
+  for (let i = 0; i < 4; i++) {
+    let fora = 0;
+    for (let f = 0; f < 1; f += .001) {
+      const a = lugar(i, f)[0], b = lugar(i, f + .001)[0];
+      if (Math.abs(a - b) > 1) { fora++; for (const x of [a, b]) assert.ok(x < ALL.x0 - 32 || x > ALL.x0 + ALL.w + 32); }
+    }
+    assert.equal(fora, 1);
+  }
+});
+test("cores das luzes: sempre quatro e vivas, saídas da capa quando ela tem cor", () => {
+  const viva = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b);
+  const px = (n, ...c) => Array(n).fill([...c, 255]).flat();
+  const duas = paletaDaCapa([...px(300, 20, 20, 22), ...px(60, 60, 110, 160), ...px(20, 150, 40, 40)]);
+  assert.equal(duas.length, 4);
+  assert.ok(duas[0][2] > duas[0][0] && duas[1][0] > duas[1][2]);  // o azul e depois o vermelho dela
+  for (const p of [duas, paletaDaCapa(px(576, 90, 90, 90)), paletaDaCapa([196, 83, 47, 255])]) {
+    assert.equal(p.length, 4);
+    assert.ok(p.every((c) => viva(c) > 80));
+  }
 });

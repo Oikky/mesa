@@ -1,0 +1,109 @@
+// Luzes desfocadas passando por trás de tudo, de uma tela pra outra: as três mostram o mesmo desenho em cm, na
+// posição que o servidor conta (server/luz.py). Só transform e opacity, no relógio dos medidores (um quadro só pros
+// dois), e a tela coberta por uma janela para: mexer o fundo o tempo todo já pesou no mouse.
+import { ALL, SCREENS, paletaDaCapa, toScreen } from "./fundo.js";
+import { vive } from "./relogio.js";
+
+// sentido, de onde sai (volta), altura, tamanho em cm, quanto balança e o brilho
+const LUZES = [[1, 0, .24, 27, .16, .8], [-1, .3, .62, 33, .12, .68], [1, .52, .74, 23, .14, .66], [-1, .82, .12, 25, .1, .72]];
+const VAO = .2;  // some e aparece fora da vista, além das pontas
+
+/** Centro da luz `i` em cm, no desenho das três telas, com `f` voltas dadas. */
+export function lugar(i, f) {
+  const [lado, sai, y, , balanca] = LUZES[i], volta = (((lado * f + sai) % 1) + 1) % 1;
+  return [ALL.x0 + ALL.w * (volta * (1 + 2 * VAO) - VAO), ALL.y0 + ALL.h * (y + balanca * Math.sin(2 * Math.PI * (f * 1.7 + sai)))];
+}
+
+/** Grão parado por cima do fundo: nas telas de 8 bits o degradê escuro virava faixas, e uns 2 tons de ruído somem com elas. */
+function grao() {
+  const n = 256, c = document.createElement("canvas"), el = document.createElement("div");
+  c.width = c.height = n;
+  const g = c.getContext("2d"), img = g.createImageData(n, n);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const r = Math.random() + Math.random() - 1;  // triangular: some sem parecer chuvisco
+    img.data.fill(r > 0 ? 255 : 0, i, i + 3);
+    img.data[i + 3] = Math.round(Math.abs(r) * (r > 0 ? 3.4 : 9) + Math.random() * .5);
+  }
+  g.putImageData(img, 0, 0);
+  el.className = "grao";
+  el.style.backgroundImage = `url(${c.toDataURL()})`;
+  // um grão por ponto de verdade da tela, com qualquer escala do Windows
+  el.style.backgroundSize = `${n / devicePixelRatio}px`;
+  return el;
+}
+
+export function luzes(tela) {
+  const caixa = document.createElement("div");
+  caixa.className = "luzes";
+  const els = LUZES.map(() => { const c = document.createElement("canvas"); c.width = c.height = 128; caixa.append(c); return c; });
+  document.getElementById("fundo").after(caixa, grao());
+  let f = 0, v = 0, alvo = 0, pulso = 0, veio = 0, parada = true, pinta = null, ppc = 1, troca = 0;
+
+  // uma cor por luz (paletaDaCapa); sem paleta nova (a música parou) ficam as que estão
+  function cor(paleta) {
+    const novo = paleta?.join(";");
+    if (!novo || pinta === novo) return;
+    const desenha = () => {
+      pinta = novo;
+      localStorage.setItem("luzes", JSON.stringify(paleta));
+      els.forEach((el, n) => {
+        const c = paleta[n % paleta.length], g = el.getContext("2d"), d = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+        // miolo mais claro que a beirada, como luz de verdade; e cai como um desfoque, sem borda
+        for (let i = 0; i <= 16; i++) {
+          const q = i / 16, claro = .22 * (1 - q) ** 3;
+          d.addColorStop(q, `rgba(${c.map((x) => Math.round(x + (255 - x) * claro)).join()},${((Math.cos(q * Math.PI) + 1) / 2) ** 1.7})`);
+        }
+        g.clearRect(0, 0, 128, 128);
+        g.fillStyle = d;
+        g.fillRect(0, 0, 128, 128);
+      });
+      caixa.style.opacity = 1;
+    };
+    clearTimeout(troca);
+    if (!pinta) return desenha();
+    caixa.style.opacity = 0;  // música nova: apaga, troca a cor e acende
+    troca = setTimeout(desenha, 700);
+  }
+
+  function poe() {
+    els.forEach((el, i) => {
+      const [, sai, , r, , a] = LUZES[i], [x, y] = toScreen(tela, ...lugar(i, f), ppc);
+      // respira e muda de forma devagar, cada uma no seu tempo; no grave incha e acende
+      const t = 2 * Math.PI * (Date.now() / 1000 / (11 + 3 * i) + sai), forma = .2 * Math.sin(t), ar = .5 + .5 * Math.sin(t * 1.6 + i);
+      const k = r * ppc * (.92 + .1 * ar + .2 * pulso), kx = k * (1 + forma), ky = k * (1 - forma);
+      const fora = x + kx < 0 || x - kx > innerWidth || y + ky < 0 || y - ky > innerHeight;
+      if (el.fora !== fora) el.style.visibility = fora ? "hidden" : "";
+      el.fora = fora;
+      if (fora) return;
+      el.style.transform = `translate3d(${(x - kx).toFixed(1)}px, ${(y - ky).toFixed(1)}px, 0) scale(${(kx / 64).toFixed(3)}, ${(ky / 64).toFixed(3)})`;
+      el.style.opacity = Math.min(1, a * (.62 + .2 * ar + .45 * pulso)).toFixed(3);
+    });
+  }
+
+  const passo = (dt, agora) => {
+    if (parada) return false;
+    f += (v * dt) / 1000;
+    if (agora - veio > 1500) alvo = 0;
+    pulso += (alvo - pulso) * (1 - Math.exp(-dt / (alvo > pulso ? 70 : 380)));
+    poe();
+    return true;
+  };
+
+  try { cor(JSON.parse(localStorage.getItem("luzes"))); } catch { /* primeira vez */ }
+  if (!pinta) cor(paletaDaCapa([196, 83, 47, 255]));
+
+  return {
+    cor,
+    resize() { ppc = innerWidth / SCREENS[tela].w; poe(); },
+    /** `d`: { f, v, p } do servidor, ou { para: 1 } quando uma janela cobre a tela. */
+    chegou(d) {
+      if (d.para) { parada = true; return; }
+      const erro = d.f - f;
+      // pouca diferença: acerta aos poucos (sem pulo); muita (acabou de abrir ou ficou coberta): vai direto
+      f = parada || Math.abs(erro) > .05 ? d.f : f + erro * .15;
+      v = d.v; alvo = d.p; veio = performance.now();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return poe();
+      if (parada) { parada = false; vive(passo); }
+    },
+  };
+}

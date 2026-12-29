@@ -1,6 +1,7 @@
 // Mesa nas telas do PC: grade arrastável, WebSocket e entrega das mensagens aos widgets.
 import { nearest, snap } from "./grid.js";
 import { SCREENS, fundo } from "./fundo.js";
+import { luzes } from "./luz.js";
 import meio from "./meio.js";
 import som from "./som.js";
 import note, { gavetaEnergia } from "./note.js";
@@ -24,7 +25,8 @@ document.documentElement.dataset.tela = tela;
 const grade = document.getElementById("grade");
 const live = new Map();  // id -> { def, el, body, item }
 const last = {};         // última mensagem de cada tipo, pra widget que monta depois
-const bg = fundo(document.getElementById("fundo"), tela, (cor) => noruCores(cor));
+const luz = luzes(tela);
+const bg = fundo(document.getElementById("fundo"), tela, (cor, paleta) => { luz.cor(paleta); noruCores(cor); });
 
 const ghost = document.createElement("div");  // prévia tracejada de onde o item vai cair
 ghost.className = "ghost";
@@ -68,6 +70,7 @@ function resize() {
   document.documentElement.style.setProperty("--cm", `${cm}px`);
   for (const w of live.values()) place(w.el, w.item);
   bg.resize();
+  luz.resize();
 }
 
 function add(item, def) {
@@ -231,6 +234,7 @@ function onMessage(msg) {
     return layout(msg.d.telas[tela]);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
+  if (msg.t === "luz") return luz.chegou(msg.d);
   if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);
@@ -241,7 +245,7 @@ function onMessage(msg) {
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); noruCores(bg.cor()); };
+  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); if (mon.length === 4) ctx.send({ t: "luz", mon }); noruCores(bg.cor()); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => { document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
 }

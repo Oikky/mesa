@@ -68,6 +68,7 @@ from eq import Equalizer  # noqa: E402
 from spotify import Spotify, SpotifyError  # noqa: E402
 from tabs import Tabs  # noqa: E402
 from teclado import Teclado  # noqa: E402
+from luz import Luz  # noqa: E402
 import noru  # noqa: E402
 import suggest  # noqa: E402
 from rta import Rta  # noqa: E402
@@ -81,6 +82,7 @@ clients: set[WebSocket] = set()
 barra_clients: set[WebSocket] = set()  # a barra (web/desk/barra.html), pra lista de janelas
 menu_clients: set[WebSocket] = set()  # a tela de apps (web/desk/menu.html)
 palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
+luz_clients: dict[WebSocket, list] = {}  # telas do PC com as luzes do fundo -> [monitor, coberta por janela?]
 sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
@@ -116,7 +118,7 @@ def from_thread(kind):
     return cb
 
 
-lvl_tablet, sinal_antes = from_thread("lvl"), [0.0, None]
+lvl_tablet, sinal_antes, pico_geral = from_thread("lvl"), [0.0], [0.0]
 
 
 async def manda_sinal(d):
@@ -129,19 +131,18 @@ async def manda_sinal(d):
 
 
 def medidores(picos):
-    """Tudo pro tablet; pra tela da direita só 12x por segundo e sem os microfones (a página completa o movimento)."""
+    """Tudo pro tablet; pra tela da direita só 12x por segundo (a página completa o movimento)."""
     lvl_tablet(picos)
+    pico_geral[0] = picos.get("master", 0.0)
     agora = time.monotonic()
     if not (loop and sinal_clients) or agora - sinal_antes[0] < .08:
         return
-    d = {k: v for k, v in picos.items() if not k.startswith("mic:")}
-    if d != sinal_antes[1]:
-        sinal_antes[:] = [agora, d]
-        asyncio.run_coroutine_threadsafe(manda_sinal(d), loop)
+    sinal_antes[0] = agora
+    asyncio.run_coroutine_threadsafe(manda_sinal(picos), loop)
 
 
 mixer = Mixer(on_state=from_thread("mix"), on_meters=medidores,
-              medindo=lambda: bool(clients - desk_clients or sinal_clients))
+              medindo=lambda: bool(clients - desk_clients or sinal_clients or luz_clients))
 equalizer = Equalizer()
 rta = Rta(on_levels=from_thread("rta"))  # grave/médio/agudo pro Clock
 viu_espectro = lambda barras: loop and asyncio.run_coroutine_threadsafe(to_teq(barras), loop)
@@ -273,7 +274,7 @@ async def lifespan(_):
              asyncio.create_task(watch_channels()), asyncio.create_task(watch_updates()),
              asyncio.create_task(watch_spotify()),
              asyncio.create_task(watch_battery()),
-             asyncio.create_task(watch_pc()), asyncio.create_task(watch_weather()),
+             asyncio.create_task(watch_pc()), asyncio.create_task(acende_luzes()), asyncio.create_task(watch_weather()),
              asyncio.create_task(watch_fundo()),
              asyncio.create_task(watch_barra())]
     loop_menu = asyncio.get_running_loop()
@@ -536,6 +537,43 @@ async def to_desk(kind, data):
             await ws.send_text(msg)
         except Exception:
             desk_clients.discard(ws)
+
+
+async def acende_luzes():
+    """Conta por onde andam as luzes do fundo e avisa as telas 10x por segundo; a coberta por janela não recebe nada."""
+    luz, antes, olhou, ouvindo = Luz(), time.monotonic(), 0.0, False
+    while True:
+        await asyncio.sleep(.1 if luz_clients else 1)
+        agora = time.monotonic()
+        dt, antes = min(agora - antes, 2), agora
+        luz.anda(dt, pico_geral[0], teclado.pulso_agora())
+        if ouvindo != any(not t for _, t in luz_clients.values()):  # o grave só é escutado com alguma tela à vista
+            ouvindo = not ouvindo
+            teclado.seguir("luz", ouvindo)
+        if not luz_clients:
+            continue
+        if agora - olhou > 1:
+            olhou, telas = agora, list(luz_clients)
+            try:
+                novos = await asyncio.to_thread(janelas.tapados, [luz_clients[w][0] for w in telas])
+            except OSError:
+                novos = [False] * len(telas)
+            for ws, tapada in zip(telas, novos, strict=True):
+                if ws in luz_clients and luz_clients[ws][1] != tapada:
+                    luz_clients[ws][1] = tapada
+                    if tapada:
+                        await manda_luz(ws, {"para": 1})
+        d = {"f": round(luz.f, 5), "v": round(luz.v, 5), "p": round(min(1.0, teclado.pulso_agora()), 2)}
+        for ws, (_, tapada) in list(luz_clients.items()):
+            if not tapada:
+                await manda_luz(ws, d)
+
+
+async def manda_luz(ws, d):
+    try:
+        await ws.send_text(json.dumps({"t": "luz", "d": d}, separators=(",", ":")))
+    except Exception:
+        luz_clients.pop(ws, None)
 
 
 async def watch_pc():
@@ -849,9 +887,12 @@ async def serve_client(ws: WebSocket):
                     tarefa_apps[:] = [asyncio.create_task(rele_apps())]
                     continue
                 await manda_apps()
+            elif t == "luz" and ws in desk_clients:
+                m = msg.get("mon")
+                if isinstance(m, list) and len(m) == 4 and all(type(n) in (int, float) for n in m):
+                    luz_clients[ws] = [m, False]
             elif t == "sinal" and ws in desk_clients:
                 sinal_clients.add(ws)
-                sinal_antes[1] = None
             elif t == "digita" and ws in desk_clients:
                 janelas.digita(msg.get("c") or "", msg.get("k"))
             elif t == "manete" and ws in desk_clients:
@@ -1348,6 +1389,7 @@ async def desk_ws(ws: WebSocket):
     finally:
         desk_clients.discard(ws)
         sinal_clients.discard(ws)
+        luz_clients.pop(ws, None)
         barra_clients.discard(ws)
         menu_clients.discard(ws)
         palco_clients.discard(ws)

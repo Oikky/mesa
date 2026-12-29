@@ -1,5 +1,6 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
 import { meq } from "./meq.js";
+import { vive } from "./relogio.js";
 import { teq } from "./teq.js";
 import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
 
@@ -8,26 +9,20 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 const pad2 = (n) => String(n).padStart(2, "0");
 
 // o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
-// e em 30 passos por segundo, pra pesar pouco na placa de vídeo
 function vitrola(selo) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-  const giro = selo.animate({ rotate: ["0deg", "360deg"] }, { duration: 1800, iterations: Infinity, easing: "steps(54)" });
-  giro.pause();
-  giro.playbackRate = 0;
-  let alvo = 0, quadro = 0;
+  let grau = 0, vel = 0, de = 0, alvo = 0, t0 = 0;
+  const passo = (dt, agora) => {
+    const p = Math.min(1, Math.max(0, (agora - t0) / 1400));
+    vel = de + (alvo - de) * p * (2 - p);
+    grau = (grau + (vel * dt * 360) / 1800) % 360;
+    selo.style.rotate = `${grau.toFixed(1)}deg`;
+    return alvo > 0 || p < 1;
+  };
   return (tocando) => {
     if (Number(tocando) === alvo) return;
-    alvo = Number(tocando);
-    cancelAnimationFrame(quadro);
-    const de = giro.playbackRate, t0 = performance.now();
-    if (alvo) giro.play();
-    const passo = (agora) => {
-      const p = Math.min(1, Math.max(0, (agora - t0) / 1400));
-      giro.playbackRate = de + (alvo - de) * p * (2 - p);
-      if (p < 1) quadro = requestAnimationFrame(passo);
-      else if (!alvo) giro.pause();
-    };
-    quadro = requestAnimationFrame(passo);
+    alvo = Number(tocando); de = vel; t0 = performance.now();
+    vive(passo);
   };
 }
 

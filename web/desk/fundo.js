@@ -5,7 +5,7 @@ export const SCREENS = {
   note: { w: 34.5, h: 19.4, x: -67.8, y: -9.8 },
   direita: { w: 59.8, h: 33.6, x: 54.1, y: 2.8 },
 };
-const ALL = { x0: -85.05, y0: -19.6, w: 169.05, h: 39.2 };  // caixa que envolve as três
+export const ALL = { x0: -85.05, y0: -19.6, w: 169.05, h: 39.2 };  // caixa que envolve as três
 const DEFAULT_COR = [196, 83, 47];
 const CINZA = [185, 188, 192];  // capa preto e branco, como no tablet (Draw.accent)
 
@@ -25,6 +25,32 @@ export function corDaCapa(data, fallback) {
   return sum > .05 ? [r / sum, g / sum, b / sum].map(Math.round) : fallback;
 }
 
+const deHsl = (h, s, l) => [0, 8, 4].map((n) => {
+  const k = (n + h / 30) % 12;
+  return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+});
+
+/** Quatro cores vivas pras luzes: os tons que mais aparecem na capa, avivados. Capa sem cor nenhuma: azul, violeta e âmbar suaves. */
+export function paletaDaCapa(data) {
+  const peso = Array(12).fill(0), soma = Array(12).fill(0);
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], max = Math.max(r, g, b), c = max - Math.min(r, g, b);
+    if (c < .1) continue;
+    const h = 60 * (max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4), n = Math.min(11, Math.floor(h / 30));
+    peso[n] += c * c; soma[n] += c * c * h;
+  }
+  const tons = [];
+  for (const n of peso.map((_, i) => i).sort((a, b) => peso[b] - peso[a])) {
+    if (peso[n] < .03 || peso[n] < Math.max(...peso) * .04) break;
+    const h = soma[n] / peso[n];
+    if (tons.every((t) => Math.min(Math.abs(t - h), 360 - Math.abs(t - h)) > 24)) tons.push(h);
+  }
+  if (!tons.length) return [[214, .55], [262, .45], [32, .55], [196, .5]].map(([h, s]) => deHsl(h, s, .55));
+  // faltou tom: os vizinhos do principal
+  for (const d of [28, 332, 50]) if (tons.length < 4) tons.push((tons[0] + d) % 360);
+  return tons.slice(0, 4).map((h) => deHsl(h, .86, .55));
+}
+
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 export function fundo(canvas, tela, onCor) {
@@ -35,12 +61,12 @@ export function fundo(canvas, tela, onCor) {
     try { return JSON.parse(localStorage.getItem("cor")) || DEFAULT_COR; } catch { return DEFAULT_COR; }
   }
 
-  function apply(cor, art) {
+  function apply(cor, art, paleta) {
     prev = cur;
     cur = { cor, art };
     at = performance.now();
     localStorage.setItem("cor", JSON.stringify(cor));
-    onCor?.(cor);
+    onCor?.(cor, paleta);
     document.documentElement.style.setProperty("--cor", cor.join(" "));
     // só desenha enquanto troca de cor: parado, o Windows não recompõe a tela e o mouse fica livre
     clearInterval(timer);
@@ -88,10 +114,10 @@ export function fundo(canvas, tela, onCor) {
 
   return {
     cor: () => cur.cor,
-    // desenha em 1/8 da resolução: o desfoque sai de graça na hora de esticar
+    // desenha em metade da resolução: em 1/8 o pontilhado do degradê esticava junto e virava um tracejado
     resize() {
-      canvas.width = Math.ceil(innerWidth / 8);
-      canvas.height = Math.ceil(innerHeight / 8);
+      canvas.width = Math.ceil(innerWidth / 2);
+      canvas.height = Math.ceil(innerHeight / 2);
       ppc = canvas.width / SCREENS[tela].w;
       frame();
     },
@@ -107,12 +133,12 @@ export function fundo(canvas, tela, onCor) {
         small.width = small.height = 24;
         const sg = small.getContext("2d");
         sg.drawImage(img, 0, 0, 24, 24);
-        const cor = corDaCapa(sg.getImageData(0, 0, 24, 24).data, CINZA);
+        const pontos = sg.getImageData(0, 0, 24, 24).data, cor = corDaCapa(pontos, CINZA);
         // reduzir a 8 px e esticar já borra a capa, sem ctx.filter
         const blur = document.createElement("canvas");
         blur.width = 8; blur.height = 4;
         blur.getContext("2d").drawImage(img, 0, 0, 8, 4);
-        apply(cor, blur);
+        apply(cor, blur, paletaDaCapa(pontos));
       };
       img.src = url;
     },

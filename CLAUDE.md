@@ -124,9 +124,14 @@ EQ com dB por faixa e dois cliques = zero), call do Discord em avatares que acen
 baixo (`fila.js`). Fader (telas do PC e tablet; fixado sempre fica) só pra quem tocou nos últimos 5 min, ou está mutado/no zero (`som` do `audio.py`; `DE_FUNDO` = nunca).
 A do notebook é o "Painel do PC" (29/12/2026): argolas, internet e disco soltos, clima (Montes Claros) e tarefas nos cartões,
 bloquear/reiniciar/desligar na gaveta (`gavetaEnergia`). Sinal nos faders e nas saídas da direita: mensagem `sinal`, 12x/s só pra
-ela, um relógio só de 33 ms pra todos (`sinal()` em `som.js`; com `requestAnimationFrame` o processador das telas triplicava).
+ela, tudo que se mexe nas telas usa o `relogio.js` (`vive()`: um passo de 40 ms, no mesmo instante nas três; `requestAnimationFrame` ou
+relógio próprio pesa na placa).
 Número que muda nas telas anda até o valor novo, nunca pula (`anda()` em `note.js`): quero tudo suave, sempre.
-Nada mais redesenha sem parar (fundo só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
+**Luzes do fundo** (29/12/2026, `web/desk/luz.js` + `server/luz.py`): 4 luzes desfocadas na cor da capa atravessam as três telas como um
+desenho só (posição contada no servidor, mensagem `luz` 10x/s); lentas (320 s a 110 s pra atravessar), sentem o clima da música
+(cada trecho contra o resto dela) e pulsam no grave; cores = os tons vivos da capa, um por luz (`paletaDaCapa`). Tela coberta por uma janela
+(`janelas.tapados`) para. Por cima do fundo tem um grão fixo (`grao()`): sem ele o degradê vira faixas nas minhas telas de 8 bits.
+O fundo em si não redesenha sem parar (só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
 Baterias: o `Listener.java` manda a cada 30 s `{aneis}` pro mesmo `POST /tablet` (tablet, caneta, fone). Os lados do

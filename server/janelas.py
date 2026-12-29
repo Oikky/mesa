@@ -287,6 +287,35 @@ def frente():
     return "jogo" if _do_jogo(_exe(pid.value), cobre) else ""
 
 
+def tapa(janela, monitor):
+    """A janela (esq, cima, dir, baixo) cobre o monitor (x, y, larg, alt)? Uma folga pra borda e pra barra do Windows."""
+    x, y, w, h = monitor
+    return janela[0] <= x + 8 and janela[1] <= y + 8 and janela[2] >= x + w - 8 and janela[3] >= y + h - 64
+
+
+def tapados(monitores):
+    """Quais desses monitores estão atrás de uma janela só (maximizada, vídeo ou jogo em tela cheia)."""
+    u, dwm, rects = ctypes.windll.user32, ctypes.windll.dwmapi, []
+    antes = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # px de verdade, como o app das telas manda
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cada(h, _):
+        # ferramenta, que não ativa ou que deixa o clique passar (aviso transparente por cima de tudo) não conta
+        if not u.IsWindowVisible(h) or u.IsIconic(h) or u.GetWindowLongW(h, -20) & 0x080000A0:
+            return True
+        escondida, classe, r = wintypes.DWORD(), ctypes.create_unicode_buffer(64), wintypes.RECT()
+        dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(escondida), 4)
+        u.GetClassNameW(h, classe, 64)
+        if not escondida.value and classe.value not in ("Progman", "WorkerW"):
+            u.GetWindowRect(h, ctypes.byref(r))
+            rects.append((r.left, r.top, r.right, r.bottom))
+        return True
+
+    u.EnumWindows(cada, 0)
+    u.SetThreadDpiAwarenessContext(ctypes.c_void_p(antes))
+    return [any(tapa(r, m) for r in rects) for m in monitores]
+
+
 class _Tecla(ctypes.Structure):
     _fields_ = [("tipo", wintypes.DWORD), ("vao", wintypes.DWORD), ("vk", wintypes.WORD), ("scan", wintypes.WORD), ("marcas", wintypes.DWORD),
                 ("hora", wintypes.DWORD), ("extra", ctypes.c_size_t), ("sobra", ctypes.c_ubyte * 8)]  # INPUT, no ramo do teclado

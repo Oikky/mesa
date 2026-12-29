@@ -1,16 +1,17 @@
 // Fila de músicas guardada embaixo da tela da direita, na mesma gaveta dos jogos da principal: sobe com o mouse,
 // o clique pula pra faixa. Sem fila, a gaveta nem aparece.
 import { h } from "./ui.js";
-import { proximas } from "./som.js";
+import { pedeFila, proximas } from "./som.js";
 
-let desenhada = "[]", sp = null;
+let desenhada = "[]", sp = null, pede = null;
 
-/** Chamar a cada mensagem: `ytq` e `panel` trazem a fila; `spnow` (trocou a faixa) pede a nova. */
+/** Chamar a cada mensagem: `ytq` e `panel` trazem a fila; `media` diz de quem ela é; faixa nova pede a nova. */
 export function fila(msg, ctx) {
   if (msg.t === "spnow") return ctx.send({ t: "panel", app: "spotify" });
   if (msg.t === "panel" && msg.d.app === "spotify") sp = msg.d.data;
+  else if (msg.t === "media") (pede ||= pedeFila(ctx.send))(msg.d);
   else if (msg.t !== "ytq") return;
-  const itens = proximas(ctx.last.ytq, sp, ctx.send).filter((i) => !i.current).slice(0, 6);
+  const itens = proximas(ctx.last.ytq, sp, ctx.send, ctx.last.media).filter((i) => !i.current).slice(0, 6);
   const chave = JSON.stringify(itens);
   if (chave === desenhada) return;  // nada mudou: não desce na mão
   desenhada = chave;

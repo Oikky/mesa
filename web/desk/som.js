@@ -1,4 +1,5 @@
 // Tela do som: mixer, saídas, equalizador, pads, fila e call. Mesmas mensagens do app do tablet.
+import { vive } from "./relogio.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 
 export function mixerList(mix, tabs, cfg) {
@@ -54,18 +55,7 @@ export function dragScroll(el) {
 /** Pico (0 a 1) no comprimento da barra: em dB, de -48 a 0, que é como se ouve. */
 export const barraDb = (p) => (p > 0 ? Math.min(1, Math.max(0, 1 + (20 * Math.log10(p)) / 48)) : 0);
 
-// o sinal chega 12x por segundo; aqui ele sobe rápido e desce devagar, a 30 passos. Só mexe no transform e para
-// sozinho quando assenta. Relógio e não requestAnimationFrame: pedir todo quadro do monitor triplicava o processador.
-// Um relógio só pra todos os medidores: dois dariam o dobro de quadros pro Windows montar
-const vivos = new Set();
-let relogio = 0, antes = 0;
-function bate() {
-  const agora = performance.now(), dt = Math.min(agora - antes, 100);
-  antes = agora;
-  for (const m of vivos) if (!m(dt, agora)) vivos.delete(m);
-  if (!vivos.size) { clearInterval(relogio); relogio = 0; }
-}
-
+// o sinal chega 12x por segundo; aqui ele sobe rápido e desce devagar. Só mexe no transform e para sozinho quando assenta
 /** Medidores de `el`: cada `[data-k]` segue o canal dele; `pinta(barra, 0 a 1)` diz o transform. Devolve quem recebe os picos. */
 function sinal(el, pinta) {
   const alvo = {}, veio = {}, v = {};
@@ -85,8 +75,7 @@ function sinal(el, pinta) {
   return (d) => {
     const agora = performance.now();
     for (const k in d) { alvo[k] = barraDb(d[k]); veio[k] = agora; }
-    vivos.add(passo);
-    if (!relogio) { antes = agora; relogio = setInterval(bate, 33); }
+    vive(passo);
   };
 }
 
@@ -198,7 +187,7 @@ const saidas = {
         box.replaceChildren(lead, ...list.map((x) => {
           const b = h("button", x.default ? "on" : "", ctx.last.cfg?.[x.id]?.name || x.short);
           if (ctx.tela === "direita") b.insertAdjacentHTML("afterbegin", icon(t === "default" ? x.icon : ic));
-          if (ctx.tela === "direita" && t === "default") {
+          if (ctx.tela === "direita") {
             const s = h("i", "sinal");
             s.dataset.k = x.id;
             b.prepend(s);
@@ -283,11 +272,28 @@ const pads = {
   },
 };
 
-/** As próximas: a fila da aba do YouTube ou, sem ela, a do Spotify. `play` pula pra faixa. */
-export function proximas(yt, sp, send) {
-  return yt?.items?.length
+/** As próximas de quem está tocando (`media.source`): no Spotify, a fila dele; senão a da aba do YouTube e, sem ela, a do
+ *  Spotify. `play` pula pra faixa. */
+export function proximas(yt, sp, send, media) {
+  return yt?.items?.length && !doSpotify(media)
     ? yt.items.map((i) => ({ ...i, img: `https://i.ytimg.com/vi/${encodeURIComponent(i.id)}/mqdefault.jpg`, play: () => send({ t: "ytplay", id: i.id }) }))
-    : (sp?.queue || []).filter(Boolean).map((i, n) => ({ ...i, play: () => send({ t: "spskip", n: n + 1 }) }));
+    : (sp?.queue || []).filter(Boolean).map((i, n) => ({
+      ...i, img: i.img?.replace("ab67616d00004851", "ab67616d00001e02"),  // a capa de 300 px, não a de 64
+      play: () => send({ t: "spskip", n: n + 1 }),
+    }));
+}
+export const doSpotify = (media) => /spotify/i.test(media?.source || "") && Boolean(media?.title);
+
+/** Começou outra faixa no Spotify: pede a fila nova (ele leva um instante pra atualizar). Chamar a cada `media`. */
+export function pedeFila(send) {
+  let faixa = "", timer = 0;
+  return (media) => {
+    const agora = doSpotify(media) ? media.title : "";
+    if (agora === faixa) return;
+    faixa = agora;
+    clearTimeout(timer);
+    if (agora) timer = setTimeout(() => send({ t: "panel", app: "spotify" }), 1200);
+  };
 }
 
 const fila = {
@@ -302,7 +308,7 @@ const fila = {
       if (b) b.play?.();
     });
     el.render = () => {
-      const items = proximas(ctx.last.ytq, sp, ctx.send);
+      const items = proximas(ctx.last.ytq, sp, ctx.send, ctx.last.media);
       list.replaceChildren(...items.map((i) => {
         const b = h("button", i.current ? "current" : "");
         b.append(h("b", "", i.title), h("span", "dim", i.sub || ""));
@@ -312,11 +318,14 @@ const fila = {
       if (!items.length) list.append(h("div", "empty", "Nada na fila"));
     };
     el.spotify = (d) => { sp = d; el.render(); };
+    const pede = pedeFila(ctx.send);
+    el.media = (d) => { pede(d); el.render(); };
     el.render();
     ctx.send({ t: "panel", app: "spotify" });
   },
   on: {
     ytq: (d, el) => el.render(),
+    media: (d, el) => el.media(d),
     spnow: (d, el, ctx) => ctx.send({ t: "panel", app: "spotify" }),
     panel: (d, el) => { if (d.app === "spotify") el.spotify(d.data); },
   },
