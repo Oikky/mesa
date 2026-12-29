@@ -3,7 +3,7 @@ import { nearest, snap } from "./grid.js";
 import { SCREENS, fundo } from "./fundo.js";
 import meio from "./meio.js";
 import som from "./som.js";
-import note from "./note.js";
+import note, { gavetaEnergia } from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { fila } from "./fila.js";
@@ -231,7 +231,7 @@ function onMessage(msg) {
     return layout(msg.d.telas[tela]);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
-  if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
+  if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
@@ -241,7 +241,7 @@ function onMessage(msg) {
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); noruCores(bg.cor()); };
+  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); noruCores(bg.cor()); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => { document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
 }
@@ -258,6 +258,7 @@ const controle = manete({
   dica: "A  abrir     X  opções     ☰  adicionar     Botão Xbox  apps",
 });
 grade.append(ghost);
+if (tela === "note") gavetaEnergia(ctx);
 dicas();
 editar({
   catalog: () => [

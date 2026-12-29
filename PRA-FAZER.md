@@ -8,8 +8,9 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       digitação sem engasgo, religar o cabo).
 - [x] Tela da direita "Mesa de som" (28/12/2026): volume solto, cartões pretos, dB no EQ (dois cliques = zero), call em avatares, fila na gaveta.
 - [ ] Tela da direita: conferir numa call de verdade do Discord (só testado com gente de mentira).
-- [ ] Tela do notebook: passar pro mesmo visual (cartões pretos, algo grande solto).
-- [ ] Telas do PC (13/12): dizer a **cidade do clima**. (Branch `tela-pc` juntado no `main` em 28/12, pro amigo receber.)
+- [x] Tela do notebook no mesmo visual: "Painel do PC" (29/12/2026).
+- [ ] Tarefas da tela do notebook: ainda são os exemplos (`config/tarefas.json`).
+- [x] Cidade do clima: Montes Claros (29/12). (Branch `tela-pc` juntado no `main` em 28/12, pro amigo receber.)
 - [ ] Fundo próprio (`fundo/`, 18/12, sem o Wallpaper Engine): testar com as 3 telas ligadas (só deu pra
       testar com o notebook sozinho), Win+D, e reiniciar o Explorer (as janelas voltam sozinhas em 2 s?).
       Amigos sem Node não têm o app (só quem roda o `Tela no PC.ps1`).

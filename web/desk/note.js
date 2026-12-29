@@ -1,13 +1,46 @@
 // Tela do PC e do dia.
 import { $, h, icon, ring } from "./ui.js";
 
+// os números andam até o valor novo, em uns 22 passos por segundo (com o quadro do monitor pesava à toa)
+const calmo = matchMedia("(prefers-reduced-motion: reduce)");
+function anda(o, alvo, pinta) {
+  const de = o.v ?? alvo, t0 = performance.now();
+  clearInterval(o.relogio);
+  const passo = () => {
+    const p = calmo.matches || Math.abs(alvo - de) < 1 ? 1 : Math.min(1, (performance.now() - t0) / 1300);
+    o.v = de + (alvo - de) * (p * p * (3 - 2 * p));
+    pinta(o.v);
+    if (p === 1) clearInterval(o.relogio);
+  };
+  o.relogio = setInterval(passo, 45);
+  passo();
+}
+
+const gira = (r, v) => anda(r, v, (x) => {
+  const n = String(Math.round(x)), num = $(r, "b").firstChild;
+  if (num.data !== n) num.data = n;
+  $(r, "circle.on").setAttribute("stroke-dasharray", `${x.toFixed(2)} 100`);
+});
+
 const pc = {
   nome: "Uso do PC",
   mount(el) { el.append(h("div", "empty", "Lendo o PC…")); },
   on: {
     pc(d, el) {
-      const rows = [["Processador", d.cpu, "cpu"], [d.gpu ? `Vídeo · ${d.gpu.temp} °C` : "", d.gpu?.uso, "monitor"], ["Memória", d.ram, "memory"]];
-      el.replaceChildren(...rows.filter(([, v]) => v != null).map(([name, v, ic]) => ring(v, name, `${v}%`, ic)));
+      const rows = [["Processador", d.cpu, "cpu"], [d.gpu ? `Vídeo · ${d.gpu.temp} °C` : "", d.gpu?.uso, "monitor"], ["Memória", d.ram, "memory"]].filter(([, v]) => v != null);
+      // as argolas ficam: só refaz se a placa de vídeo apareceu ou sumiu
+      const quais = rows.map(([, , ic]) => ic).join();
+      if (el.quais !== quais) {
+        el.argolas?.forEach((r) => clearInterval(r.relogio));
+        el.quais = quais;
+        el.argolas = rows.map(([name, v, ic]) => {
+          const r = ring(v, name, v, ic);
+          $(r, "b").append(h("small", "", "%"));
+          return r;
+        });
+        el.replaceChildren(...el.argolas);
+      }
+      rows.forEach(([name, v], i) => { $(el.argolas[i], "span").textContent = name; gira(el.argolas[i], v); });
     },
   },
 };
@@ -22,7 +55,8 @@ function meter(name, pct, extra) {
   return m;
 }
 
-const rate = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : `${Math.round(b / 1e3)} KB/s`);
+const troca = (el, t) => { if (el.textContent !== t) el.textContent = t; };  // mesmo texto não redesenha
+const rate = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1).replace(".", ",")} MB/s` : `${Math.round(b / 1e3)} KB/s`);
 
 const rede = {
   nome: "Rede e discos",
@@ -33,7 +67,14 @@ const rede = {
       el.prev = { at: now, bytes: d.bytes };
       const secs = prev ? (now - prev.at) / 1000 : 0;
       const [down, up] = d.bytes.map((v, i) => (secs ? Math.max(0, (v - prev.bytes[i]) / secs) : 0));
-      el.replaceChildren(h("div", "net", `↓ ${rate(down)}   ↑ ${rate(up)}`), ...d.discos.map((x) => meter(x.nome, x.pct, `${x.livre} GB livres`)));
+      if (!el.net) {
+        el.net = h("div", "net");
+        el.net.append(h("small", "dim", "Internet"), h("span"), h("span"));
+      }
+      const [, desce, sobe] = el.net.children;
+      anda(desce, down, (v) => troca(desce, `↓ ${rate(v)}`));
+      anda(sobe, up, (v) => troca(sobe, `↑ ${rate(v)}`));
+      el.replaceChildren(el.net, ...d.discos.map((x) => meter(x.nome, x.pct, `${x.livre} GB livres`)));
     },
   },
 };
@@ -107,5 +148,13 @@ const energia = {
     }));
   },
 };
+
+/** Bloquear, reiniciar e desligar na gaveta de baixo da tela do notebook (some se o widget deles estiver na grade). */
+export function gavetaEnergia(ctx) {
+  const canto = h("div", "jogos w-energia"), corpo = h("div", "teclas");
+  energia.mount(corpo, ctx);
+  canto.append(corpo);
+  document.body.append(canto);
+}
 
 export default { pc, tarefas, clima, rede, energia };

@@ -64,7 +64,7 @@ test("soltar em cima de outro cai no lugar livre mais perto, como no tablet", ()
   assert.equal(nearest([a], { id: "b", x: 0, y: 0, w: 11, h: 2 }, 10, 6), null);
 });
 
-import { emDb, proximas, textoDb } from "../web/desk/som.js";
+import { barraDb, emDb, proximas, textoDb } from "../web/desk/som.js";
 
 test("mixer: quem não toca nada não ganha fader, o Main sempre", () => {
   const mix = { master: { id: "master", name: "M", som: false }, channels: [{ id: "python.exe", name: "Python", som: false }, { id: "a.exe", name: "A", som: true }] };
@@ -80,4 +80,8 @@ test("fila: a do YouTube ganha; a do Spotify pula contando a partir de 1", () =>
   proximas({ items: [{ id: "x", title: "Y" }] }, sp, (m) => saiu.push(m))[0].play();
   assert.deepEqual(saiu, [{ t: "spskip", n: 2 }, { t: "ytplay", id: "x" }]);
   assert.deepEqual(proximas(null, null, null), []);
+});
+test("sinal: calado é zero, no máximo enche, -24 dB fica na metade", () => {
+  assert.deepEqual([0, .001, 1, 2].map(barraDb), [0, 0, 1, 1]);
+  assert.ok(Math.abs(barraDb(10 ** (-24 / 20)) - .5) < 1e-9);
 });

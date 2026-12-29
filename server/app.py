@@ -81,6 +81,7 @@ clients: set[WebSocket] = set()
 barra_clients: set[WebSocket] = set()  # a barra (web/desk/barra.html), pra lista de janelas
 menu_clients: set[WebSocket] = set()  # a tela de apps (web/desk/menu.html)
 palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
+sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
@@ -115,8 +116,32 @@ def from_thread(kind):
     return cb
 
 
-mixer = Mixer(on_state=from_thread("mix"), on_meters=from_thread("lvl"),
-              medindo=lambda: bool(clients - desk_clients))
+lvl_tablet, sinal_antes = from_thread("lvl"), [0.0, None]
+
+
+async def manda_sinal(d):
+    msg = json.dumps({"t": "sinal", "d": d}, separators=(",", ":"))
+    for ws in list(sinal_clients):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            sinal_clients.discard(ws)
+
+
+def medidores(picos):
+    """Tudo pro tablet; pra tela da direita só 12x por segundo e sem os microfones (a página completa o movimento)."""
+    lvl_tablet(picos)
+    agora = time.monotonic()
+    if not (loop and sinal_clients) or agora - sinal_antes[0] < .08:
+        return
+    d = {k: v for k, v in picos.items() if not k.startswith("mic:")}
+    if d != sinal_antes[1]:
+        sinal_antes[:] = [agora, d]
+        asyncio.run_coroutine_threadsafe(manda_sinal(d), loop)
+
+
+mixer = Mixer(on_state=from_thread("mix"), on_meters=medidores,
+              medindo=lambda: bool(clients - desk_clients or sinal_clients))
 equalizer = Equalizer()
 rta = Rta(on_levels=from_thread("rta"))  # grave/médio/agudo pro Clock
 viu_espectro = lambda barras: loop and asyncio.run_coroutine_threadsafe(to_teq(barras), loop)
@@ -824,6 +849,9 @@ async def serve_client(ws: WebSocket):
                     tarefa_apps[:] = [asyncio.create_task(rele_apps())]
                     continue
                 await manda_apps()
+            elif t == "sinal" and ws in desk_clients:
+                sinal_clients.add(ws)
+                sinal_antes[1] = None
             elif t == "digita" and ws in desk_clients:
                 janelas.digita(msg.get("c") or "", msg.get("k"))
             elif t == "manete" and ws in desk_clients:
@@ -1263,6 +1291,7 @@ async def ext_ws(ws: WebSocket):
                     continue
                 if d and clients:
                     await broadcast({"t": "lvl", "d": d})
+                    await manda_sinal(d)
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
@@ -1318,6 +1347,7 @@ async def desk_ws(ws: WebSocket):
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
+        sinal_clients.discard(ws)
         barra_clients.discard(ws)
         menu_clients.discard(ws)
         palco_clients.discard(ws)

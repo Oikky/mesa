@@ -51,13 +51,52 @@ export function dragScroll(el) {
   });
 }
 
+/** Pico (0 a 1) no comprimento da barra: em dB, de -48 a 0, que é como se ouve. */
+export const barraDb = (p) => (p > 0 ? Math.min(1, Math.max(0, 1 + (20 * Math.log10(p)) / 48)) : 0);
+
+// o sinal chega 12x por segundo; aqui ele sobe rápido e desce devagar, a 30 passos. Só mexe no transform e para
+// sozinho quando assenta. Relógio e não requestAnimationFrame: pedir todo quadro do monitor triplicava o processador.
+// Um relógio só pra todos os medidores: dois dariam o dobro de quadros pro Windows montar
+const vivos = new Set();
+let relogio = 0, antes = 0;
+function bate() {
+  const agora = performance.now(), dt = Math.min(agora - antes, 100);
+  antes = agora;
+  for (const m of vivos) if (!m(dt, agora)) vivos.delete(m);
+  if (!vivos.size) { clearInterval(relogio); relogio = 0; }
+}
+
+/** Medidores de `el`: cada `[data-k]` segue o canal dele; `pinta(barra, 0 a 1)` diz o transform. Devolve quem recebe os picos. */
+function sinal(el, pinta) {
+  const alvo = {}, veio = {}, v = {};
+  const passo = (dt, agora) => {
+    let mexe = false;
+    // a aba do navegador para de mandar quando cala: sem notícia em 400 ms, desce
+    for (const k in alvo) if (k.startsWith("tab:") && alvo[k] && agora - veio[k] > 400) alvo[k] = 0;
+    for (const i of el.querySelectorAll("[data-k]")) {
+      const k = i.dataset.k, a = alvo[k] || 0, x = v[k] || 0;
+      v[k] = Math.abs(a - x) < .004 ? a : x + (a - x) * (1 - Math.exp(-dt / (a > x ? 60 : 260)));
+      if (v[k] !== x || (a && k.startsWith("tab:"))) mexe = true;
+      const onde = pinta(i, v[k]);
+      if (i.onde !== onde) i.style.transform = i.onde = onde;
+    }
+    return mexe;
+  };
+  return (d) => {
+    const agora = performance.now();
+    for (const k in d) { alvo[k] = barraDb(d[k]); veio[k] = agora; }
+    vivos.add(passo);
+    if (!relogio) { antes = agora; relogio = setInterval(bate, 33); }
+  };
+}
+
 /** Fader vertical; enquanto a mão está nele, o estado que chega não mexe. `volta`: valor dos dois cliques. */
 function fader(label, onInput, volta) {
   const el = h("div", "fader");
   el.setAttribute("data-no-drag", "");
   el.setAttribute("role", "slider");
   el.setAttribute("aria-label", label);
-  el.innerHTML = '<i class="lvl"></i><i class="cap"></i>';
+  el.innerHTML = '<i class="lvl"><i></i></i><i class="cap"></i>';
   let held = false, until = 0, v = 0, sent = 0;
   const paint = () => { el.style.setProperty("--v", v); el.setAttribute("aria-valuenow", Math.round(v * 100)); };
   el.addEventListener("mousedown", (e) => {
@@ -91,6 +130,9 @@ const mixer = {
     el.innerHTML = '<header>Volume</header><div class="strips"></div>';
     const box = $(el, ".strips"), strips = new Map();
     dragScroll(box);
+    // 102%: calada, a barra sai inteira (com 100% sobrava um risco de 1 px do arredondamento)
+    // a barra vai até a capinha do fader, nunca passa dela
+    el.sinal = sinal(el, (i, v) => `translateY(${((1 - v * strips.get(i.dataset.k)?.f.value) * 102 || 0).toFixed(1)}%)`);
     el.render = () => {
       const list = mixerList(ctx.last.mix, ctx.last.tabs, ctx.last.cfg || {});
       for (const [id, s] of strips) if (!list.some((c) => c.id === id)) { s.el.remove(); strips.delete(id); }
@@ -101,6 +143,7 @@ const mixer = {
           s.f = fader(c.label, (v) => { s.pct.textContent = Math.round(v * 100); ctx.send({ t: s.c.kind === "tab" ? "tabvol" : "vol", id: s.c.id, v }); });
           s.mute.addEventListener("click", () => ctx.send({ t: s.c.kind === "tab" ? "tabmute" : "mute", id: s.c.id, m: !s.c.mute }));
           s.el.append(s.ic, s.pct, s.f.el, s.mute, s.name);
+          $(s.f.el, ".lvl i").dataset.k = c.id;
           strips.set(c.id, s);
         }
         s.c = c;
@@ -127,13 +170,12 @@ const mixer = {
         if (box.children[i] !== s.el) box.insertBefore(s.el, box.children[i] || null);
       });
     };
-    el.levels = (d) => { for (const [id, s] of strips) if (id in d) s.f.el.style.setProperty("--l", Math.min(1, d[id])); };
   },
   on: {
     mix: (d, el) => el.render(),
     tabs: (d, el) => el.render(),
     cfg: (d, el) => el.render(),
-    lvl: (d, el) => el.levels(d),
+    sinal: (d, el) => el.sinal(d),
   },
 };
 
@@ -142,6 +184,7 @@ const saidas = {
   mount(el, ctx) {
     el.innerHTML = '<div class="chips"></div><div class="chips"></div>';
     el.querySelectorAll(".chips").forEach(dragScroll);
+    el.sinal = sinal(el, (i, v) => `translateX(${((v - 1) * 102).toFixed(1)}%)`);
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-dev]");
       if (b) ctx.send({ t: b.dataset.t, device: b.dataset.dev });
@@ -155,6 +198,11 @@ const saidas = {
         box.replaceChildren(lead, ...list.map((x) => {
           const b = h("button", x.default ? "on" : "", ctx.last.cfg?.[x.id]?.name || x.short);
           if (ctx.tela === "direita") b.insertAdjacentHTML("afterbegin", icon(t === "default" ? x.icon : ic));
+          if (ctx.tela === "direita" && t === "default") {
+            const s = h("i", "sinal");
+            s.dataset.k = x.id;
+            b.prepend(s);
+          }
           b.dataset.dev = x.device;
           b.dataset.t = t;
           return b;
@@ -163,7 +211,9 @@ const saidas = {
       const [out, mic] = el.querySelectorAll(".chips");
       row(out, d.devices || [], "default", "speaker");
       row(mic, d.mics || [], "defaultmic", "mic");
+      el.sinal({});  // as linhas são novas: volta a barra pro lugar
     },
+    sinal: (d, el) => el.sinal(d),
   },
 };
 

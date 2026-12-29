@@ -60,10 +60,11 @@ def test_apps_soltos_sao_opcionais_e_posicao_antiga_se_aproveita(tmp_path, monke
     assert desk.load()["telas"]["meio"] == meu
 
 
-def test_padrao_velho_da_direita_vira_o_novo_e_arranjo_proprio_fica(tmp_path, monkeypatch):
+def test_padrao_velho_das_laterais_vira_o_novo_e_arranjo_proprio_fica(tmp_path, monkeypatch):
     monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
-    desk.PATH.write_text(json.dumps({"telas": {"direita": desk.DIREITA_VELHA}}), encoding="utf-8")
-    assert desk.load()["telas"]["direita"] == desk.DEFAULT["direita"]
-    meu = [{**desk.DIREITA_VELHA[0], "w": 10}, *desk.DIREITA_VELHA[1:]]
+    desk.PATH.write_text(json.dumps({"telas": desk.VELHOS}), encoding="utf-8")
+    assert desk.load()["telas"] == desk.DEFAULT
+    velha = desk.VELHOS["direita"]
+    meu = [{**velha[0], "w": 10}, *velha[1:]]
     desk.PATH.write_text(json.dumps({"telas": {"direita": meu}}), encoding="utf-8")
     assert desk.load()["telas"]["direita"] == meu

@@ -122,6 +122,10 @@ toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre 
 A da direita é a "Mesa de som" (28/12/2026), na mesma lógica: volume solto e grande, cartões pretos (música, saídas/microfones,
 EQ com dB por faixa e dois cliques = zero), call do Discord em avatares que acendem (só aparece em call) e a fila na gaveta de
 baixo (`fila.js`). Fader (telas do PC e tablet; fixado sempre fica) só pra quem tocou nos últimos 5 min, ou está mutado/no zero (`som` do `audio.py`; `DE_FUNDO` = nunca).
+A do notebook é o "Painel do PC" (29/12/2026): argolas, internet e disco soltos, clima (Montes Claros) e tarefas nos cartões,
+bloquear/reiniciar/desligar na gaveta (`gavetaEnergia`). Sinal nos faders e nas saídas da direita: mensagem `sinal`, 12x/s só pra
+ela, um relógio só de 33 ms pra todos (`sinal()` em `som.js`; com `requestAnimationFrame` o processador das telas triplicava).
+Número que muda nas telas anda até o valor novo, nunca pula (`anda()` em `note.js`): quero tudo suave, sempre.
 Nada mais redesenha sem parar (fundo só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 
