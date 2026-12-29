@@ -36,6 +36,11 @@ def source_name(app_id: str) -> str:
     return app_id.split("!")[0].split(".")[-1] if app_id else ""
 
 
+def tocando(s) -> bool:
+    info = s and s.get_playback_info()
+    return bool(info) and info.playback_status == Status.PLAYING
+
+
 def seconds(ts) -> float:
     # o winrt do Python devolve datetime.timedelta
     return ts.total_seconds() if hasattr(ts, "total_seconds") else ts / TICKS
@@ -87,7 +92,8 @@ class Media:
 
     def _session(self):
         """Qual app mostrar. O Windows pula de app por uns segundos na troca de música (ex.: vai
-        pro Spotify enquanto o YouTube carrega a próxima): só segue ele depois de SETTLE s."""
+        pro Spotify enquanto o YouTube carrega a próxima): só segue ele depois de SETTLE s, ou na
+        hora se o mostrado está parado e o novo está tocando (aí não é pulo, é outro app mesmo)."""
         if not self.manager:
             return None
         all_ = self._sessions()
@@ -101,7 +107,9 @@ class Media:
         now = time.monotonic()
         if cid != self._cand:
             self._cand, self._cand_at = cid, now
-        if self.shown not in all_ or (cid and cid != self.shown and now - self._cand_at >= SETTLE):
+        segue = cid and cid != self.shown and (
+            now - self._cand_at >= SETTLE or tocando(cur) and not tocando(all_.get(self.shown)))
+        if self.shown not in all_ or segue:
             self.shown = cid if cid in all_ else next(iter(all_), None)
         return all_.get(self.shown)
 
