@@ -40,3 +40,22 @@ export function cobre(sim) {
   for (const f of cadas) f();
   if (vivos.size) { antes = performance.now(); marca(); }
 }
+
+/** Como o `vive`, mas a cada quadro do monitor, sem passar de 60 por segundo: só pra peça grande girando, onde o passo de
+ *  40 ms aparece. Custa mais; para sozinha com a tela coberta. */
+export function quadros(m) {
+  if (rodando.has(m)) return;
+  rodando.add(m);
+  let antes = performance.now();
+  const bate = (agora) => {
+    const dt = agora - antes;
+    if (dt >= 15) {
+      antes = agora;
+      if (!coberta && m(Math.min(dt, 100), agora) === false) return rodando.delete(m);
+    }
+    if (coberta) return setTimeout(() => requestAnimationFrame(bate), 500);
+    requestAnimationFrame(bate);
+  };
+  requestAnimationFrame(bate);
+}
+const rodando = new Set();

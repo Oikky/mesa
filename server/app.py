@@ -4,7 +4,6 @@ HTTPS (porta 8443): o app em si (PWA instalável no tablet).
 HTTP  (porta 8070): só a página de configuração, pra baixar o certificado.
 """
 import asyncio
-import ctypes
 import hashlib
 import json
 import mimetypes
@@ -57,6 +56,7 @@ import manete  # noqa: E402
 import menu  # noqa: E402
 import tecla  # noqa: E402
 import appicon  # noqa: E402
+import bloqueio  # noqa: E402
 import desk  # noqa: E402
 import jogos  # noqa: E402
 import tablet  # noqa: E402
@@ -88,6 +88,7 @@ menu_clients: set[WebSocket] = set()  # a tela de apps (web/desk/menu.html)
 palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
 luz_clients: dict[WebSocket, list] = {}  # telas do PC com as luzes do fundo -> [monitor, coberta por janela?]
 sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
+capsula_clients: set[WebSocket] = set()  # a cápsula das janelas (web/desk/capsula.html)
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
@@ -244,7 +245,7 @@ async def send_panel(ws, key):
 
 def system_action(action):
     if action == "lock":
-        ctypes.windll.user32.LockWorkStation()
+        bloqueio.bloqueia()
     elif action == "restart":
         subprocess.Popen(["shutdown", "/r", "/t", "0"], creationflags=subprocess.CREATE_NO_WINDOW)
     elif action == "shutdown":
@@ -289,9 +290,10 @@ async def lifespan(_):
              asyncio.create_task(watch_spotify()),
              asyncio.create_task(watch_battery()),
              asyncio.create_task(watch_pc()), asyncio.create_task(acende_luzes()), asyncio.create_task(watch_weather()),
-             asyncio.create_task(watch_fundo()),
+             asyncio.create_task(watch_fundo()), asyncio.create_task(bloqueio.cuida()),
              asyncio.create_task(watch_barra())]
     loop_menu = asyncio.get_running_loop()
+    janelas.anima = anima_janela
     # só troca o Iniciar pela nossa tela se ela está mesmo ligada: senão a tecla Windows fica como é
     tecla.ligar(lambda: bool(menu_clients),
                 lambda: asyncio.run_coroutine_threadsafe(manda_menu({"t": "menu"}), loop_menu),
@@ -487,8 +489,18 @@ async def manda_menu(msg):
             menu_clients.discard(ws)
 
 
+def anima_janela(a, h):
+    """Da barra (noutra thread): a cápsula ligada faz animado; False = faça do jeito comum."""
+    if not capsula_clients or not desk.CAPSULA.exists():
+        return False
+    msg = json.dumps({"t": "capsula-janela", "a": a, "h": h})
+    for ws in list(capsula_clients):
+        asyncio.run_coroutine_threadsafe(ws.send_text(msg), loop)
+    return True
+
+
 async def manda_palco(volta):
-    msg = json.dumps({"t": "tab", "volta": volta, "d": await asyncio.to_thread(janelas.palco)})
+    msg = json.dumps({"t": "tab", "volta": volta, "d": await asyncio.to_thread(janelas.palco, media.snapshot(), tabs.list)})
     for ws in list(palco_clients):
         try:
             await ws.send_text(msg)
@@ -752,6 +764,14 @@ async def send_suggest(ws, pad_id):
     await ws.send_text(json.dumps({"t": "suggest", "d": {"id": pad_id, "kind": k, **(d or {})}}))
 
 
+async def abre_video(vid):
+    q = video.queue()
+    if q:  # já tem aba do YouTube: toca nela
+        await send_ext({"cmd": "ytplay", "tab": q["tab"], "id": vid})
+    else:
+        await asyncio.to_thread(os.startfile, f"https://www.youtube.com/watch?v={vid}")
+
+
 async def run_suggest(ws, pad_id, item):
     pad = next((p for p in pads.load() if p.get("id") == pad_id), None)
     k = suggest.kind(pad) if pad else None
@@ -762,11 +782,7 @@ async def run_suggest(ws, pad_id, item):
             raise LookupError("nada pra abrir")
         if k == "youtube":
             vid = ident[:20]
-            q = video.queue()
-            if q:  # já tem aba do YouTube: toca nela
-                await send_ext({"cmd": "ytplay", "tab": q["tab"], "id": vid})
-            else:
-                await asyncio.to_thread(os.startfile, f"https://www.youtube.com/watch?v={vid}")
+            await abre_video(vid)
         elif k == "spotify":
             if item.get("ctx"):
                 await asyncio.to_thread(spotify.play_context, ident)
@@ -843,7 +859,9 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "upd", "d": upd}))
         await ws.send_text(json.dumps({"t": "spnow", "d": spnow}))
         await ws.send_text(json.dumps({"t": "eq", "d": equalizer.state()}))
-        await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI}}))
+        if ws in desk_clients:
+            await ws.send_text(json.dumps({"t": "vistos", "d": suggest.vistos()}))
+        await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI, "capsula": desk.CAPSULA.exists()}}))
         await ws.send_text(json.dumps({"t": "bat", "d": battery_state()}))
         while True:
             msg = json.loads(await ws.receive_text())
@@ -939,6 +957,20 @@ async def serve_client(ws: WebSocket):
             elif t == "luzes" and ws in desk_clients:
                 if desk.luzes(msg.get("modo")):
                     await to_desk("luzes", msg["modo"])
+            elif t == "layout" and ws in desk_clients:
+                if desk.layout(msg.get("nome")):
+                    await to_desk("layout", msg["nome"])
+            elif t == "capsula" and ws in desk_clients and msg.get("a") == "entrei":
+                capsula_clients.add(ws)
+            elif t == "capsula" and ws in desk_clients:
+                desk.capsula(msg.get("v") is True)
+                await to_desk("capsula", desk.CAPSULA.exists())
+            elif t == "visto" and ws in desk_clients:
+                if any(v["id"] == msg.get("id") for v in suggest.vistos()):
+                    await abre_video(msg["id"])
+            elif t == "busca" and ws in desk_clients:
+                if url := desk.endereco(msg.get("q")):
+                    await asyncio.to_thread(os.startfile, url)
             elif t == "noru-rect" and ws in desk_clients:
                 noru.rect(msg)
             elif t == "noru-cores" and ws in desk_clients:
@@ -1350,7 +1382,8 @@ async def yt_state(req: Request):
     msg = await req.json()
     video.update(msg)
     if msg.get("playing") and not msg.get("ad") and msg.get("id"):
-        await asyncio.to_thread(suggest.yt_seen, str(msg["id"])[:20], str(msg.get("title") or ""))
+        if await asyncio.to_thread(suggest.yt_seen, str(msg["id"])[:20], str(msg.get("title") or "")):
+            await to_desk("vistos", suggest.vistos())
     if msg.get("kind") == "queue":
         await broadcast({"t": "ytq", "d": video.queue()})
     else:
@@ -1475,6 +1508,7 @@ async def desk_ws(ws: WebSocket):
         barra_clients.discard(ws)
         menu_clients.discard(ws)
         palco_clients.discard(ws)
+        capsula_clients.discard(ws)
         controle.saiu(ws)
         teclado.sair(ws)
 
@@ -1552,6 +1586,8 @@ def menu_icon(req: Request, id: str):
 
 @setup.get("/palco-icon/{janela}")
 def palco_icon(req: Request, janela: int):
+    if from_this_pc(req) and janela not in janelas.exes:  # a cápsula pergunta antes de o Palco abrir
+        janelas.palco({}, [])
     exe, nome = (from_this_pc(req) and janelas.exes.get(janela)) or (None, "")
     if exe and "\\WindowsApps\\" in exe:  # app da Loja: o .exe não tem o ícone, o atalho tem
         exe = next(("shell:AppsFolder\\" + a["id"] for a in menu.apps if a["nome"] == nome), exe)

@@ -16,6 +16,8 @@ from comtypes import GUID
 from pycaw.api.mmdeviceapi.depend import IPropertyStore
 from pycaw.api.mmdeviceapi.depend.structures import PROPERTYKEY
 
+from media import source_name
+
 CONFIG = Path(__file__).parent.parent / "config" / "barra.json"
 FIXOS = [
     {"id": "edge", "nome": "Edge", "alvo": r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "exes": ["msedge.exe"], "app": "MSEdge"},
@@ -117,9 +119,44 @@ def nomeia(lista, abertas):
     return saida
 
 
-def palco():
+MUSICA_APPS = {"spotify.exe", "deezer.exe", "tidal.exe", "applemusic.exe", "itunes.exe", "amazon music.exe", "youtube music.exe"}
+MUSICA_SITES = ("youtube", "spotify", "deezer", "soundcloud", "tidal", "apple music")
+
+
+def quem_toca(abertas, tocando, abas):
+    """A janela de música que está tocando agora, ou None. `tocando` = o media.snapshot(); `abas` = as do navegador (tabs.py).
+    Só app de música (o YouTube conta). shortcut: um por vez, o do cartão; dois tocando juntos pedem ler todas as sessões."""
+    if not tocando.get("playing"):
+        return None
+    dona = [j for j in abertas if source_name(os.path.basename(j["exe"])) == tocando["source"]]
+    if app := next((j for j in dona if os.path.basename(j["exe"]).lower() in MUSICA_APPS), None):
+        return app["h"]
+    site = lambda t: any(s in t.lower() for s in MUSICA_SITES)  # noqa: E731
+    titulo = tocando.get("title") or ""
+    if j := next((j for j in dona if site(j["titulo"]) and titulo and titulo.lower() in j["titulo"].lower()), None):
+        return j["h"]
+    # a aba que toca não é a da frente: só dá pra saber a janela se o navegador tem uma só
+    if len(dona) == 1 and any(a["audible"] and site(a["host"].replace("youtu.be", "youtube")) for a in abas):
+        return dona[0]["h"]
+    return None
+
+
+def _medida(h):
+    """Largura e altura da janela, pra miniatura já nascer na proporção dela; minimizada não tem: vai a de uma comum."""
+    if ctypes.windll.user32.IsIconic(h):
+        return 16, 10
+    r = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect(h, ctypes.byref(r))
+    return max(1, r.right - r.left), max(1, r.bottom - r.top)
+
+
+def palco(tocando, abas):
     abertas = _abertas()
     saida = nomeia(fixos(), abertas)
+    dona = quem_toca(abertas, tocando, abas)
+    for j in saida:
+        j["w"], j["a"] = _medida(j["h"])
+        j["toca"] = j["h"] == dona
     exes.clear()
     exes.update({j["h"]: (j["exe"], n["nome"]) for j, n in zip(abertas, saida, strict=True)})
     return saida
@@ -230,6 +267,9 @@ def fechar(chave):
         ctypes.windll.user32.PostMessageW(h, 0x10, 0, 0)
 
 
+anima = None  # (o que, janela) -> bool: a cápsula minimiza ou traz de volta com animação (o app.py liga)
+
+
 def abrir(chave):
     """True quando mandou abrir um programa que estava fechado (a barra mostra o ícone pulando)."""
     item = itens.get(chave)
@@ -239,6 +279,8 @@ def abrir(chave):
     faz, h = decide(item["hwnds"], u.GetForegroundWindow())
     if faz == "abre":
         return nova(chave)
+    elif anima and (faz == "minimiza" or u.IsIconic(h)) and anima("min" if faz == "minimiza" else "volta", h):
+        pass
     elif faz == "minimiza":
         u.ShowWindow(h, 6)
     else:

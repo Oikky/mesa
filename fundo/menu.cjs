@@ -69,7 +69,7 @@ function ligar() {
   tick();
   setInterval(tick, 1000);
 }
-return { ligar, aberto: () => aberto, janela: () => (win ? alca() : 0) };
+return { ligar, fechar: () => mostrar(false), aberto: () => aberto, janela: () => (win ? alca() : 0) };
 }
 
 const apps = tela("menu");

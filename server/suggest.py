@@ -56,13 +56,13 @@ def _load_hist():
 
 
 def yt_seen(vid, title):
-    """Vídeo tocando no notebook: vai pro topo do histórico (sem repetir)."""
+    """Vídeo tocando no notebook: vai pro topo do histórico (sem repetir). Devolve se a lista mudou."""
     if not vid or not title:
-        return
+        return False
     with _hist_lock:
         h = _load_hist()
         if h and h[0]["id"] == vid:
-            return
+            return False
         h[:] = [x for x in h if x["id"] != vid]
         h.insert(0, {"id": vid, "title": title[:200], "at": int(time.time())})
         del h[60:]
@@ -70,6 +70,13 @@ def yt_seen(vid, title):
         tmp = HIST.with_suffix(".tmp")
         tmp.write_text(json.dumps(h, ensure_ascii=False), encoding="utf-8")
         tmp.replace(HIST)
+    return True
+
+
+def vistos():
+    """Os últimos vídeos, pras telas do PC."""
+    with _hist_lock:
+        return [{"id": x["id"], "title": x["title"]} for x in _load_hist()[:4]]
 
 
 def _ago(ts):

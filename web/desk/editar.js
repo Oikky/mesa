@@ -6,8 +6,8 @@ import { dragScroll } from "./som.js";
 const HOLD = 550;
 
 /**
- * api: luzes() -> "tons" | "cores", trocaLuzes(), catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
- *      idOf(widgetEl) -> id
+ * api: capsula() -> bool, trocaCapsula(), luzes() -> "tons" | "cores", trocaLuzes(), catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
+ *      layouts() -> [{ id, nome, desc, atual }], trocaLayout(id), previaLayout(id, caixa), idOf(widgetEl) -> id
  */
 export function editar(api) {
   let timer = 0, from = null, pop = null;
@@ -34,8 +34,10 @@ export function editar(api) {
       null,
       adiciona,
     ] : [
-      adiciona,
+      ...(api.layouts().some((l) => l.atual && l.id !== "mesa") ? [] : [adiciona]),  // noutro layout os widgets estão guardados
+      ...(api.layouts().length ? [{ nome: "Mudar o layout…", icone: "layout-grid", faz: telas }] : []),
       { nome: api.luzes() === "tons" ? "Luzes: usar várias cores da capa" : "Luzes: usar só a cor da capa", icone: "sun", faz: api.trocaLuzes },
+      { nome: api.capsula() ? "Janelas: tirar a cápsula" : "Janelas: pôr a cápsula", icone: "app-window", faz: api.trocaCapsula },
       null,
       { nome: "Arquivos da área de trabalho", icone: "folder", faz: sis("area") },
       { nome: "Terminal", icone: "terminal", faz: sis("terminal") },
@@ -50,21 +52,41 @@ export function editar(api) {
     api.tapar(true);  // depois do opcoes(): ele fecha o menu anterior, que destapa
   }
 
-  // galeria: cada widget aparece de verdade, com o que ele mostraria agora
-  function list(x, y) {
-    const items = api.catalog(), onde = api.cellAt(x, y);
+  function abre(titulo) {
     pop = h("div", "galeria");
     pop.setAttribute("role", "dialog");
-    pop.setAttribute("aria-label", "Adicionar nesta tela");
-    const topo = h("header", "", "Adicionar nesta tela"), sair = h("button");
+    pop.setAttribute("aria-label", titulo);
+    const topo = h("header", "", titulo), sair = h("button"), rolo = h("div", "rolo");
     sair.setAttribute("aria-label", "Fechar");
     sair.innerHTML = icon("x");
     sair.addEventListener("click", close);
     topo.append(sair);
-    pop.append(topo);
-    const rolo = h("div", "rolo");
-    pop.append(rolo);
+    pop.append(topo, rolo);
     dragScroll(rolo);  // a rodinha nem sempre chega na área de trabalho: arrastar também rola
+    return { topo, rolo, sair };
+  }
+
+  // layouts da tela inteira, separados dos widgets: cada um aparece encolhido, como vai ficar
+  function telas() {
+    const { rolo, sair } = abre("Layout desta tela"), g = h("div", "cartoes telas"), previas = [];
+    for (const l of api.layouts()) {
+      const b = h("button", "cartaz"), caixa = h("div", "previa");
+      b.setAttribute("aria-pressed", String(l.atual));
+      b.append(caixa, h("b", "", l.atual ? `${l.nome} (em uso)` : l.nome), h("span", "dim", l.desc));
+      b.addEventListener("click", (e) => { e.stopPropagation(); close(); api.trocaLayout(l.id); });
+      g.append(b);
+      previas.push([l.id, caixa]);
+    }
+    rolo.append(g);
+    document.body.append(pop);
+    api.tapar(true);
+    for (const [id, caixa] of previas) api.previaLayout(id, caixa);
+    sair.focus({ preventScroll: true });
+  }
+
+  // galeria: cada widget aparece de verdade, com o que ele mostraria agora
+  function list(x, y) {
+    const items = api.catalog(), onde = api.cellAt(x, y), { topo, rolo, sair } = abre("Adicionar nesta tela");
     if (!items.length) rolo.append(h("p", "dim", "Tudo já está nesta tela."));
     const por = (b, it) => b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -106,7 +128,7 @@ export function editar(api) {
   addEventListener("mousedown", (e) => {
     if (e.target.closest(".galeria, .ctx")) return;
     if (pop) { close(); return; }
-    if (e.button !== 0 || e.target.closest(".grip, .jogos, [data-no-drag]")) return;
+    if (e.button !== 0 || e.target.closest("input, .grip, .jogos, [data-no-drag]")) return;
     from = [e.clientX, e.clientY];
     const target = e.target;
     timer = setTimeout(() => { timer = 0; eatClick(); act(target, ...from); }, HOLD);

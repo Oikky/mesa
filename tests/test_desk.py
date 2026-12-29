@@ -20,9 +20,9 @@ def test_padrao_cabe_e_nao_sobrepoe():
 def test_json_quebrado_volta_ao_padrao(tmp_path, monkeypatch):
     monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
     desk.PATH.write_text("{quebrado", encoding="utf-8")
-    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons"}
+    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons", "layout": "mesa"}
     desk.PATH.write_text('{"telas": {"note": [{"id": "nada"}], "meio": 3}, "cidade": 5}', encoding="utf-8")
-    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons"}
+    assert desk.load() == {"telas": desk.DEFAULT, "cidade": "", "luzes": "tons", "layout": "mesa"}
 
 
 def test_save_recusa(tmp_path, monkeypatch):
@@ -77,3 +77,22 @@ def test_modo_das_luzes_nao_mexe_no_resto(tmp_path, monkeypatch):
     assert desk.save("note", desk.DEFAULT["note"][:1])  # mexer num widget depois não perde o modo
     d = desk.load()
     assert (d["luzes"], d["cidade"], len(d["telas"]["note"])) == ("cores", "Aqui", 1)
+
+
+def test_layout_guarda_sem_mexer_nos_widgets(tmp_path, monkeypatch):
+    monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
+    meu = [{"id": "vistos", "x": 0, "y": 0, "w": 6, "h": 6}]
+    assert desk.save("meio", meu)
+    assert desk.layout("vinil") and not desk.layout("outro")
+    assert desk.load()["layout"] == "vinil"
+    assert desk.load()["telas"]["meio"] == meu
+    assert desk.save("note", desk.DEFAULT["note"]) and desk.load()["layout"] == "vinil"
+
+
+def test_busca_abre_site_ou_pesquisa():
+    assert desk.endereco("youtube.com/feed") == "https://youtube.com/feed"
+    assert desk.endereco("https://coda.io") == "https://coda.io"
+    assert desk.endereco("frieren & himmel") == "https://www.google.com/search?q=frieren+%26+himmel"
+    for ruim in ("file:///C:/x.exe", "C:\\x.exe", "calc.exe /c", "javascript:alert(1)"):
+        assert desk.endereco(ruim).startswith("https://"), ruim
+    assert desk.endereco("  ") is None

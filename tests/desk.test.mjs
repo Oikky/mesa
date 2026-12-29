@@ -143,3 +143,28 @@ test("tela coberta: nada anda, e na volta acerta na hora e segue", async () => {
   await espera(150);
   assert.ok(passos > parou);
 });
+
+import { arruma } from "../web/desk/fila-palco.js";
+test("fila do Win+Tab: cabendo fica centrada, sobrando a escolhida vai pro meio, e o disco tem lugar", () => {
+  const j = { w: 1600, a: 900 }, duas = arruma([j, j], 0, 1920, 800);
+  assert.ok(Math.abs(duas[0].x - (1920 - duas[1].x - duas[1].w)) < 1e-6);
+  assert.ok(duas[0].w > duas[1].w * 2);
+  const muitas = arruma(Array(9).fill(j), 4, 1920, 800);
+  assert.ok(Math.abs(muitas[4].x + muitas[4].w / 2 - 960) < 1e-6);
+  assert.ok(arruma(Array(5).fill(j), 1, 1920, 800).every((q) => q.x >= 0 && q.x + q.w <= 1920));
+  const vao = (l) => l[1].x - l[0].x - l[0].w;
+  assert.ok(vao(arruma([{ ...j, toca: true }, j], 0, 1920, 800)) > vao(duas) + duas[0].a * .3);
+  assert.deepEqual(arruma([], 0, 1920, 800), []);
+});
+
+import { texto, volta } from "../web/desk/ceu.js";
+test("dia e noite: meio-dia no alto do dia, vira no nascer e no pôr, e conta a madrugada", () => {
+  const as = (h, m = 0) => volta(new Date(2026, 11, 29, h, m), "06:00", "18:00");
+  assert.deepEqual([as(6), as(12), as(18), as(0)].map((x) => x.v), [0, .25, .5, .75]);
+  assert.deepEqual([as(5, 59).dia, as(6).dia, as(17, 59).dia, as(18).dia], [false, true, true, false]);
+  assert.equal(texto(as(12, 40)), "anoitece em 5 h 20");
+  assert.equal(texto(as(2)), "amanhece em 4 h");
+  assert.equal(texto(as(12, 55)), "anoitece em 5 h 05");
+  assert.equal(texto(as(5, 45)), "amanhece em 15 min");
+  assert.equal(volta(new Date(2026, 0, 1, 7), undefined, undefined).dia, true);  // sem o clima: 6 às 18
+});

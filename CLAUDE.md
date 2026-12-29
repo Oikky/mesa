@@ -120,6 +120,9 @@ parado = hora grande + data + baterias. Ícones grandes dos apps vêm de `server
 A tela do meio tem o visual "3A": hora grande (widget `relogiao`), cartão em pé com o vinil (só o selo gira enquanto
 toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre pela Steam (`jogos.js`,
 `server/jogos.py`; lista em `config/jogos.json`, capas em `config/jogos/`, horas anotadas à mão).
+Botão direito no fundo do meio → "Mudar o layout…" (29/12/2026): troca a tela inteira, à parte dos widgets. "Mesa" é a grade; "Vinil" (`vinil.js`) entra
+no lugar dela sem mexer nas posições (`layout` no `desk.json`; layout novo = `LAYOUTS` em `main.js` e em `desk.py`). A busca dele abre site ou Google
+(`desk.endereco`). Sem música, o centro do disco é o relógio de dia e noite (`ceu.js`, na ideia do do Minecraft, liso; sol e lua pintados, âmbar de dia e azul de noite; nascer e pôr do sol vêm do clima). Widget "Vistos há pouco" (`vistos.js`): últimos vídeos do YouTube, do `history.json`.
 A da direita é a "Mesa de som" (28/12/2026), na mesma lógica: volume solto e grande, cartões pretos (música, saídas/microfones,
 EQ com dB por faixa e dois cliques = zero), call do Discord em avatares que acendem (só aparece em call) e a fila na gaveta de
 baixo (`fila.js`). Fader (telas do PC e tablet; fixado sempre fica) só pra quem tocou nos últimos 5 min, ou está mutado/no zero (`som` do `audio.py`; `DE_FUNDO` = nunca).
@@ -184,8 +187,25 @@ instalar): Steam e Epic, lidas dos arquivos que elas guardam no PC (`server/bibl
 a busca da tela também acha esses jogos. Xbox e outras lojas não entram (instalados, aparecem na lista de apps).
 
 **Palco** (`fundo/palco.cjs` + `web/desk/palco.*`), no lugar da Visão de Tarefas: Win+Tab (engolido por `server/tecla.py`)
-abre a lista de janelas com a escolhida grande, ao vivo (miniatura do DWM, desenhada pelo Windows por cima da
-página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra.
+abre as janelas numa fila, a escolhida maior, todas ao vivo (miniaturas do DWM, desenhadas pelo Windows por cima da
+página: `palco.js` manda o lugar de cada uma a cada quadro). Quem toca música (só app de música, YouTube conta: `janelas.quem_toca`) tem o disco saindo de trás. Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc sai. Liga junto com a barra.
+
+**Cápsula** (`fundo/capsula.cjs` + `web/desk/capsula.*`, 29/12/2026): o nome e os botões da janela da frente numa pílula solta em cima dela; arrastar a pílula move a janela.
+Só com a janela solta e com espaço em cima; maximizada ou no topo fica como o Windows fez. Quem usa a barra de título comum do Windows perde ela (tira o `WS_CAPTION`; o jeito de antes
+fica em `config/capsula-antes.json` e volta ao desligar, fechar ou religar o app); Edge, Discord e VS Code desenham a própria, que fica, sem os botões. Liga com `config/capsula.on` (botão direito no fundo).
+Os botões que a janela solta desenha ficam embaixo de uma tampa lisa da cor da barra (`fundo/tampa.cjs`, janela pura do Windows; acha os botões perguntando `WM_NCHITTEST`).
+Animações (`fundo/anima.cjs` + `web/desk/anima.*`, escolhidas por mim): foto da janela (`PrintWindow`) numa folha transparente por cima, desenhada em WebGL. Valem nos botões da
+pílula, na barra da Mesa e no Win+Tab; falhou ou demorou, vai do jeito comum. Abrir é um recorte (`SetWindowRgn`) descendo. Voltar do maximizado e Alt+Tab são do Windows.
+Pra trazer janela pra frente usar a tecla 0xE8, nunca o Alt: ele abre o menu do programa e trava ele. Teste com janela: só nas que o próprio teste abriu (pelo processo), nunca
+pelo título (29/12/2026: um teste fechou o meu Edge). Electron de teste precisa do `CalculateNativeWinOcclusion` desligado, como no `main.cjs`.
+Armadilha: janela transparente do Electron que se esconde e volta (ou muda de tamanho) aparece branca, e fica assim se nada redesenhar: a cápsula tem tamanho fixo e sai de
+cena indo pra fora das telas. Pra andar colada na janela, o passo é o `DwmFlush` (um por quadro do Windows), e no arrastar as duas vão pela mesma conta.
+A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
+
+**Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, `config/bloqueio.on`, 29/12/2026): antes do login o Windows só aceita foto, então `fundo/ceu.cjs` desenha o céu da hora de meia em
+meia hora e `server/bloqueio.py` põe como foto de bloqueio (tirou o Destaque do Windows; o de antes fica em `config/bloqueio-antes.json`). O "Bloquear" da Mesa abre a tela viva
+(`web/desk/bloqueio.*`, pelo `fundo/bloqueio`): é um protetor de tela de verdade (`Mesa.scr`, em `%LOCALAPPDATA%\Mesa`) com senha na saída, quem tranca é o Windows; não abriu, bloqueia do
+jeito comum. Não liga por tempo parado. Win+L vai direto pra foto. Testar sem bloquear: `MESA_BLOQUEIO_TESTE=6000` e rodar o `Mesa.scr /s`. O céu é `ceu.js` + `borrao.js` (WebGL).
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda

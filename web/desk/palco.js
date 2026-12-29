@@ -1,45 +1,78 @@
-// Palco (Win+Tab). O app fundo/ mostra a janela e desenha a miniatura ao vivo; aqui é a lista e o teclado.
-import { $, h } from "./ui.js";
+// Palco (Win+Tab). O app fundo/ mostra a janela e desenha as miniaturas ao vivo; aqui é a fila e o teclado.
+import { corDaCapa } from "./fundo.js";
+import { arruma } from "./fila-palco.js";
+import { vitrola } from "./meio.js";
+import { $, coverUrls, h, loadArt } from "./ui.js";
 
-const nav = $(document, "nav"), carta = $(document, ".carta"), area = $(carta, ".area"), vazio = $(document, "p");
-let ws = null, janelas = [], sel = 0, aberto = false, ver = null, espera = 0;
+const fila = $(document, ".fila"), vazio = $(document, "p"), DURA = 280;
+let ws = null, janelas = [], sel = 0, aberto = false, ver = null, quadro = 0, media = null, video = null, gira = null;
 const icone = (j) => `/palco-icon/${j.h}`;
 
-/** Pede a miniatura da escolhida, depois que o cartão parou no lugar. */
-function espia(ms) {
-  clearTimeout(espera);
-  window.palco?.miniatura(0);
-  espera = setTimeout(() => {
-    const j = janelas[sel], r = area.getBoundingClientRect(), e = devicePixelRatio;
-    if (aberto && j) window.palco?.miniatura(j.h, { x: r.x * e, y: r.y * e, w: r.width * e, h: r.height * e });
-  }, ms);
+/** Leva cada janela pro lugar novo. A miniatura é o Windows que desenha, por cima da página: a cada quadro ela recebe
+ *  o mesmo lugar da caixa, senão andariam separadas. */
+function anda(ms) {
+  cancelAnimationFrame(quadro);
+  const alvo = arruma(janelas, sel, fila.clientWidth, fila.clientHeight), t0 = performance.now(), e = devicePixelRatio, topo = fila.getBoundingClientRect().top;
+  const de = janelas.map((j, i) => j.em || alvo[i]);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 0;
+  const passo = (agora) => {
+    if (!aberto) return;
+    const t = Math.min(1, ms ? Math.max(0, agora - t0) / ms : 1), k = 1 - (1 - t) ** 4;
+    janelas.forEach((j, i) => {
+      const mix = (c) => de[i][c] + (alvo[i][c] - de[i][c]) * k;
+      j.em = { x: mix("x"), w: mix("w"), a: mix("a") };
+      Object.assign(j.el.style, { width: `${j.em.w}px`, height: `${j.em.a}px`, transform: `translate(${j.em.x}px, -50%)` });
+    });
+    window.palco?.miniaturas(janelas.map((j) => ({ h: j.h, x: j.em.x * e, y: (topo + (fila.clientHeight - j.em.a) / 2) * e, w: j.em.w * e, a: j.em.a * e })));
+    // as miniaturas surgem em 160 ms: segue até lá mesmo sem nada andando
+    if (t < 1 || agora - t0 < 200) quadro = requestAnimationFrame(passo);
+  };
+  passo(t0);
 }
 
-function escolhe(i, ms = 60) {
+function escolhe(i, ms = DURA) {
   if (!janelas.length) return;
   sel = (i + janelas.length) % janelas.length;
-  [...nav.children].forEach((b, n) => { b.classList.toggle("sel", n === sel); b.setAttribute("aria-selected", String(n === sel)); });
-  nav.children[sel].scrollIntoView({ block: "nearest" });
-  const j = janelas[sel];
-  $(carta, "header img").src = $(area, "img").src = icone(j);
-  $(carta, "header span").textContent = j.titulo;
-  espia(ms);
+  janelas.forEach((j, n) => {
+    j.el.classList.toggle("sel", n === sel);
+    j.el.setAttribute("aria-selected", String(n === sel));
+    $(j.el, ".nome span").textContent = n === sel ? j.titulo : j.nome;
+  });
+  anda(ms);
+}
+
+function poeDisco(j) {
+  const disco = h("div", "disco"), selo = h("i", "selo");
+  disco.append(selo);
+  j.el.prepend(disco);
+  gira = vitrola(selo, true);
+  gira(true);
+  selo.style.backgroundImage = `url("${icone(j)}")`;
+  loadArt(coverUrls(media, video), (url) => { if (url) selo.style.backgroundImage = `url("${url}")`; });
 }
 
 function desenha() {
-  carta.hidden = !janelas.length;
+  gira?.(false);
+  gira = null;
   vazio.hidden = Boolean(janelas.length);
-  nav.replaceChildren(...janelas.map((j, i) => {
-    const b = h("button"), img = h("img"), texto = h("span");
-    b.style.setProperty("--i", i);
-    b.setAttribute("role", "option");
-    img.alt = "";
-    img.src = icone(j);
-    texto.append(h("b", "", j.nome), h("small", "", j.titulo));
-    b.append(img, texto);
-    b.onmousemove = () => { if (sel !== i) escolhe(i); };
-    b.onclick = () => window.palco?.ir(j.h);
-    return b;
+  fila.hidden = !janelas.length;
+  fila.replaceChildren(...janelas.map((j) => {
+    const el = h("div", "op"), area = h("div", "area"), nome = h("div", "nome"), grande = h("img"), img = h("img"), x = h("button", "", "×");
+    el.setAttribute("role", "option");
+    el.setAttribute("aria-label", `${j.nome}: ${j.titulo}`);
+    grande.alt = img.alt = "";
+    grande.src = img.src = icone(j);
+    x.setAttribute("aria-label", "Fechar esta janela");
+    x.onclick = (e) => { e.stopPropagation(); encerrar(); };
+    area.append(grande);
+    nome.append(img, h("span", "", j.nome), x);
+    el.append(area, nome);
+    // a primeira clicada vem pro meio; clicar na do meio vai pra ela
+    el.onclick = () => { const i = janelas.indexOf(j); if (i === sel) ir(); else escolhe(i); };
+    j.el = el;
+    j.em = null;
+    if (j.toca) poeDisco(j);
+    return el;
   }));
 }
 
@@ -48,10 +81,12 @@ function encerrar() {
   const j = janelas[sel];
   if (!j) return;
   window.palco?.encerrar(j.h);
+  if (j.toca) gira?.(false);
   janelas.splice(sel, 1);
-  desenha();
+  j.el.remove();
+  vazio.hidden = Boolean(janelas.length);
   if (janelas.length) escolhe(Math.min(sel, janelas.length - 1));
-  else window.palco?.miniatura(0);
+  else window.palco?.miniaturas([]);
 }
 
 /** Win+Tab: fechado, abre já na janela anterior; aberto, anda (com Shift, volta). */
@@ -62,13 +97,13 @@ function tab(lista, volta) {
   aberto = true;
   window.palco?.abrir();
   document.body.className = "abre";
-  escolhe(volta ? -1 : 1 % Math.max(1, janelas.length), 320);
+  escolhe(volta ? -1 : 1 % Math.max(1, janelas.length), 0);
 }
 
 window.palco?.ver((sim) => {
   aberto = sim;
   document.body.className = sim ? "abre" : "fecha";
-  if (!sim) { clearTimeout(espera); legenda.remove(); }
+  if (!sim) { cancelAnimationFrame(quadro); gira?.(false); legenda.remove(); }
   ws?.send(JSON.stringify({ t: "manete", a: "aberto", v: sim }));
 });
 
@@ -83,16 +118,27 @@ function manete({ b, d }) {
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") window.palco?.fechar();
-  else if (e.key === "Enter" && !e.target.closest("header")) { e.preventDefault(); ir(); }
+  else if (e.key === "Enter" && !e.target.closest("button")) { e.preventDefault(); ir(); }
   else if (e.key === "Delete") encerrar();
   else if (e.key === "Tab" || e.key.startsWith("Arrow")) {
     e.preventDefault();
     escolhe(sel + (e.shiftKey || e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1));
   }
 });
-$(carta, "header button").onclick = encerrar;
-area.onclick = ir;
-$(document, ".tudo").onclick = (e) => { if (e.target.matches(".tudo, nav, p")) window.palco?.fechar(); };
+$(document, ".tudo").onclick = (e) => { if (e.target.matches(".tudo, .fila, p")) window.palco?.fechar(); };
+
+/** O fundo e a borda da escolhida na cor da capa, como nas telas. */
+function pintaFundo() {
+  if (!media?.art) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = c.height = 24;
+    g.drawImage(img, 0, 0, 24, 24);
+    document.documentElement.style.setProperty("--cor", corDaCapa(g.getImageData(0, 0, 24, 24).data, [185, 188, 192]).join(" "));
+  };
+  img.src = media.art;
+}
 
 function conecta() {
   ws = new WebSocket(`ws://${location.host}/ws`);
@@ -101,6 +147,8 @@ function conecta() {
     const m = JSON.parse(e.data);
     if (m.t === "manete") manete(m.d);
     else if (m.t === "tab") tab(m.d, m.volta);
+    else if (m.t === "media") { media = m.d; pintaFundo(); }
+    else if (m.t === "video") video = m.d;
     else if (m.t === "ver") { if (ver && ver !== m.d) location.reload(); ver = m.d; }
   };
   ws.onclose = () => setTimeout(conecta, 2000);

@@ -75,9 +75,10 @@ def weather(city):
         p = place["results"][0]
         d = _get("https://api.open-meteo.com/v1/forecast", {
             "latitude": p["latitude"], "longitude": p["longitude"], "timezone": "auto", "forecast_days": 1,
-            "current": "temperature_2m,weather_code", "daily": "temperature_2m_max,temperature_2m_min"})
+            "current": "temperature_2m,weather_code", "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset"})
         return {"cidade": p["name"], "temp": round(d["current"]["temperature_2m"]), "code": d["current"]["weather_code"],
-                "max": round(d["daily"]["temperature_2m_max"][0]), "min": round(d["daily"]["temperature_2m_min"][0])}
+                "max": round(d["daily"]["temperature_2m_max"][0]), "min": round(d["daily"]["temperature_2m_min"][0]),
+                "nasce": d["daily"]["sunrise"][0][-5:], "poe": d["daily"]["sunset"][0][-5:]}
     except (OSError, ValueError, KeyError, IndexError):
         return {"erro": "Sem internet"}
 

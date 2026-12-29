@@ -94,3 +94,18 @@ def test_tela_coberta_por_uma_ou_varias_janelas():
     assert not janelas.coberto(tela, [(300, 200, 1500, 900)])
     assert not janelas.coberto(tela, [])
     assert not janelas.coberto((1920, 0, 1920, 1080), [(-8, -8, 1928, 1040)])  # essa janela é do outro monitor
+
+
+def test_disco_so_na_janela_de_musica_que_toca():
+    edge = lambda h, titulo: {"h": h, "exe": r"C:\e\msedge.exe", "titulo": titulo}  # noqa: E731
+    spotify = {"h": 9, "exe": r"C:\s\Spotify.exe", "titulo": "VMZ - Redento"}
+    yt = {"playing": True, "source": "Edge", "title": "Redento"}
+    aba = lambda host: [{"audible": True, "host": host}]  # noqa: E731
+    assert janelas.quem_toca([edge(1, "Coda"), edge(2, "(3) Redento - YouTube - Edge"), spotify], yt, []) == 2
+    assert janelas.quem_toca([edge(1, "Coda"), spotify], {"playing": True, "source": "Spotify", "title": "x"}, []) == 9
+    assert janelas.quem_toca([spotify], {"playing": False, "source": "Spotify", "title": "x"}, []) is None
+    assert janelas.quem_toca([spotify], {"active": False}, []) is None
+    # tocando numa aba de trás: vale se o navegador só tem uma janela, e só se o site é de música
+    assert janelas.quem_toca([edge(1, "Coda")], yt, aba("www.youtube.com")) == 1
+    assert janelas.quem_toca([edge(1, "Coda"), edge(2, "Mapa")], yt, aba("www.youtube.com")) is None
+    assert janelas.quem_toca([edge(1, "Frieren - Crunchyroll")], {**yt, "title": "Frieren"}, aba("www.crunchyroll.com")) is None

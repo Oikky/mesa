@@ -1,7 +1,8 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
 import { meq } from "./meq.js";
-import { cada, vive } from "./relogio.js";
+import { cada, quadros, vive } from "./relogio.js";
 import { teq } from "./teq.js";
+import { vistos } from "./vistos.js";
 import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
 
 const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -9,20 +10,22 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 const pad2 = (n) => String(n).padStart(2, "0");
 
 // o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
-function vitrola(selo) {
+const VOLTA = 26000;  // ms por volta: devagar de propósito (na velocidade de verdade, 1,8 s, cansava)
+/** `liso`: disco grande, a cada quadro do monitor (até 60 por segundo); no passo das telas a beirada dele andava aos pulinhos. */
+export function vitrola(selo, liso = false) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   let grau = 0, vel = 0, de = 0, alvo = 0, t0 = 0;
   const passo = (dt, agora) => {
-    const p = Math.min(1, Math.max(0, (agora - t0) / 1400));
+    const p = Math.min(1, Math.max(0, (agora - t0) / 1800));
     vel = de + (alvo - de) * p * (2 - p);
-    grau = (grau + (vel * dt * 360) / 1800) % 360;
-    selo.style.rotate = `${grau.toFixed(1)}deg`;
+    grau = (grau + (vel * dt * 360) / VOLTA) % 360;
+    selo.style.rotate = `${grau.toFixed(3)}deg`;
     return alvo > 0 || p < 1;
   };
   return (tocando) => {
     if (Number(tocando) === alvo) return;
     alvo = Number(tocando); de = vel; t0 = performance.now();
-    vive(passo);
+    (liso ? quadros : vive)(passo);
   };
 }
 
@@ -193,4 +196,4 @@ const baterias = {
 // vazio: o quarto 3D é uma janela do app da Noru, posta por baixo das janelas bem em cima deste espaço
 const noru = { nome: "Quarto da Noru" };
 
-export default { cartao, relogiao, calendario, relogio, baterias, noru };
+export default { cartao, relogiao, calendario, relogio, baterias, noru, vistos };

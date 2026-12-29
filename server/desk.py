@@ -1,6 +1,8 @@
 """Mesa nas telas do PC: quem pode abrir a página local e onde cada widget fica."""
 
 import json
+import re
+import urllib.parse
 from pathlib import Path
 
 LOOPBACK = ("127.0.0.1", "::1")
@@ -27,7 +29,7 @@ VELHOS = {"direita": _items([("mixer", 2, 0, 15, 8), ("vinil", 17, 0, 10, 8), ("
           "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
                           ("energia", 8, 6, 8, 2)])}
 
-WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru", "vinil", "pads", "fila", "energia"}  # os de fora do padrão entram pela galeria
+WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru", "vinil", "pads", "fila", "energia", "vistos"}  # os de fora do padrão entram pela galeria
 
 
 def known_id(tela, ident):
@@ -71,6 +73,37 @@ def luzes(modo):
     return True
 
 
+LAYOUTS = ("mesa", "vinil")  # tela do meio: os widgets, ou uma cena inteira no lugar deles
+
+
+def layout(nome):
+    """Guarda o layout da tela do meio, sem tocar na posição dos widgets; devolve se valeu."""
+    if nome not in LAYOUTS:
+        return False
+    _grava({**load(), "layout": nome})
+    return True
+
+
+CAPSULA = PATH.parent / "capsula.on"  # existe = o app das telas põe a pílula em cima das janelas (fundo/capsula.cjs)
+
+
+def capsula(liga):
+    if liga:
+        CAPSULA.touch()
+    else:
+        CAPSULA.unlink(missing_ok=True)
+
+
+def endereco(texto):
+    """O que foi digitado na busca: um site abre direto, o resto vai pro Google."""
+    texto = str(texto or "").strip()[:300]
+    if not texto:
+        return None
+    if re.fullmatch(r"(https?://)?[\w-]+(\.[\w-]+)*\.[a-zA-Z]{2,}(:\d+)?([/?#]\S*)?", texto):
+        return texto if texto.startswith("http") else "https://" + texto
+    return "https://www.google.com/search?q=" + urllib.parse.quote_plus(texto)
+
+
 def _grava(data):
     PATH.parent.mkdir(exist_ok=True)
     PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -94,7 +127,8 @@ def load():
         out[t] = items if valid(t, items) and (items or telas.get(t) == []) else default
     city = data.get("cidade")
     return {"telas": out, "cidade": city if isinstance(city, str) else "",
-            "luzes": data["luzes"] if data.get("luzes") in LUZES else LUZES[0]}
+            "luzes": data["luzes"] if data.get("luzes") in LUZES else LUZES[0],
+            "layout": data["layout"] if data.get("layout") in LAYOUTS else LAYOUTS[0]}
 
 
 def save(tela, items):

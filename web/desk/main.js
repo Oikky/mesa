@@ -9,6 +9,7 @@ import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { fila } from "./fila.js";
 import { editar } from "./editar.js";
+import { vinil } from "./vinil.js";
 import { manete } from "./manete.js";
 import { cobre } from "./relogio.js";
 import { desliza, dicas, fechaOpcoes } from "./ui.js";
@@ -33,12 +34,13 @@ luz.cor(bg.cor());
 const ghost = document.createElement("div");  // prévia tracejada de onde o item vai cair
 ghost.className = "ghost";
 ghost.hidden = true;
-let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false;
+let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false, cena = null, capsula = false;
 
 export const ctx = {
   tela,
   send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); },
   last,
+  soltos: () => saved.map((i) => i.id).filter((id) => id.startsWith("app:") && openPads().some((p) => `app:${p.id}` === id)).map((id) => id.slice(4)),
   // um painel aberto na tela: o quarto da Noru (janela por cima do fundo) sai da frente e volta depois
   tapar(v) {
     tapado = v;
@@ -54,7 +56,7 @@ function place(el, it) {
   // o app da Noru põe a janela do quarto 3D exatamente aqui (GET /noru/estado)
   if (el.classList.contains("w-noru")) {
     const r = { x: off[0] + it.x * cell, y: off[1] + it.y * cell, w: it.w * cell, h: it.h * cell }, k = mon[2] / innerWidth;
-    const px = mon.length === 4 && k ? { sx: tapado ? -32000 : Math.round(mon[0] + r.x * k), sy: Math.round(mon[1] + r.y * k), sw: Math.round(r.w * k), sh: Math.round(r.h * k) } : {};
+    const px = mon.length === 4 && k ? { sx: tapado || cena ? -32000 : Math.round(mon[0] + r.x * k), sy: Math.round(mon[1] + r.y * k), sw: Math.round(r.w * k), sh: Math.round(r.h * k) } : {};
     ctx.send({ t: "noru-rect", tela, ...r, vw: innerWidth, vh: innerHeight, ...px });
   }
 }
@@ -89,6 +91,39 @@ function add(item, def) {
   for (const [t, d] of Object.entries(last)) def.on?.[t]?.(d, w.body, ctx);
 }
 
+// layouts da tela do meio: "mesa" é a grade de widgets; os outros aparecem no lugar dela, que fica guardada
+const LAYOUTS = { mesa: { nome: "Mesa", desc: "Seus widgets e apps, do jeito que você arrumou." }, vinil: { nome: "Vinil", desc: "O disco grande, a busca, seus apps e os vídeos vistos há pouco.", def: vinil } };
+let qualLayout = "mesa";
+const atualiza = (def, el) => { for (const [t, d] of Object.entries(last)) def.on[t]?.(d, el, ctx); };
+function trocaLayout(nome) {
+  const l = LAYOUTS[nome];
+  if (tela !== "meio" || !l || nome === qualLayout) return;
+  qualLayout = nome;
+  document.documentElement.dataset.layout = qualLayout;
+  if (cena) { cena.def.on.media(null, cena.el, ctx); cena.el.remove(); }  // sem música o disco para de girar
+  cena = null;
+  if (l.def) {
+    if (!l.el) l.def.mount(l.el = Object.assign(document.createElement("div"), { id: "cena" }), ctx);
+    cena = l;
+    grade.after(l.el);
+    atualiza(l.def, l.el);
+  }
+  ctx.tapar(tapado);  // o quarto da Noru sai de cena junto com os widgets
+}
+/** A tela inteira encolhida na galeria: a cena montada, ou uma cópia parada dos widgets. */
+function previaLayout(nome, caixa) {
+  const l = LAYOUTS[nome], el = l.mini || document.createElement("div");
+  if (l.def) {
+    if (!l.mini) l.def.mount(l.mini = el, ctx);  // guardada: montar de novo somaria os relógios dela
+    atualiza(l.def, el);
+    l.def.on.media({ ...last.media, playing: false }, el, ctx);  // parada: não gira atrás da galeria fechada
+  } else for (const w of live.values()) el.append(w.el.cloneNode(true));
+  el.classList.add("mini");
+  el.inert = true;
+  Object.assign(el.style, { width: `${innerWidth}px`, height: `${innerHeight}px`, transform: `scale(${caixa.clientWidth / innerWidth})` });
+  caixa.append(el);
+}
+
 function layout(items) {
   saved = items;
   for (const [id, w] of live) if (!items.some((i) => i.id === id)) { w.el.remove(); live.delete(id); }
@@ -100,6 +135,7 @@ function layout(items) {
     } else if (WIDGETS[item.id]) add(item, WIDGETS[item.id]);
   }
   apps();
+  if (cena && last.pads) cena.def.on.pads(last.pads, cena.el, ctx);
 }
 
 // atalhos de programa (pads "abrir programa") soltos na grade, como na tela inicial do tablet: os que
@@ -120,7 +156,7 @@ function apps() {
 // tamanho de quem entra na tela (cabe menor se precisar)
 const SIZE = {
   cartao: [6, 9], relogiao: [9, 5], calendario: [6, 6], baterias: [14, 6], relogio: [6, 6], noru: [8, 8], mixer: [15, 8], vinil: [10, 8],
-  saidas: [15, 3], eq: [10, 3], pads: [6, 4], fila: [9, 4], call: [10, 4], clima: [7, 3], pc: [8, 3], tarefas: [7, 5],
+  saidas: [15, 3], eq: [10, 3], pads: [6, 4], fila: [9, 4], call: [10, 4], clima: [7, 3], pc: [8, 3], tarefas: [7, 5], vistos: [6, 6],
   rede: [8, 3], energia: [8, 2],
 };
 const DESC = {
@@ -132,6 +168,7 @@ const DESC = {
   fila: "As próximas do YouTube ou do Spotify; toque pra pular.", call: "Quem está na call, com mudo por pessoa.",
   clima: "Temperatura agora, máxima e mínima.", pc: "Processador, vídeo e memória.", tarefas: "Lista do dia, pra ir marcando.",
   rede: "Velocidade da internet e espaço nos discos.", energia: "Bloquear, reiniciar e desligar segurando.",
+  vistos: "Os últimos vídeos que tocaram no PC; toque pra ver de novo.",
 };
 // prévias da galeria: o widget de verdade, encolhido. Montou uma vez, fica guardado pra próxima
 const previas = new Map();  // id -> { def, el, body }
@@ -233,10 +270,14 @@ function onMessage(msg) {
   if (msg.t === "manete") return controle(msg.d);
   if (msg.t === "desk") {
     luz.modo(msg.d.luzes);
+    capsula = msg.d.capsula;
     ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
-    return layout(msg.d.telas[tela]);
+    layout(msg.d.telas[tela]);
+    return trocaLayout(msg.d.layout);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
+  if (msg.t === "capsula") { capsula = msg.d; return; }
+  if (msg.t === "layout") return trocaLayout(msg.d);
   if (msg.t === "luzes") return luz.modo(msg.d);
   if (msg.t === "luz") { cobre(Boolean(msg.d.para)); return luz.chegou(msg.d); }
   if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
@@ -244,6 +285,7 @@ function onMessage(msg) {
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
   for (const w of live.values()) w.def.on?.[msg.t]?.(msg.d, w.body, ctx);
+  cena?.def.on[msg.t]?.(msg.d, cena.el, ctx);
   if (vendo) for (const w of previas.values()) if (w.el.isConnected) w.def.on?.[msg.t]?.(msg.d, w.body, w.ctx);
 }
 
@@ -257,7 +299,7 @@ function connect() {
 // manete, quando a área de trabalho está na frente (nenhuma janela por cima)
 const controle = manete({
   inicio: ".w-app .body",
-  alvos: ".w-app .body, .w button, .w [role=slider], .capas button",
+  alvos: ".w-app .body, .w button, .w [role=slider], #cena button, .capas button",
   camadas: [[".teq", (el) => el.querySelector('[data-k="fechar"]').click()], [".galeria", (el) => el.querySelector("header button").click()], [".ctx", () => fechaOpcoes()]],
   sai: (lado) => { if (tela === "meio") ctx.send({ t: "manete", a: "sai", lado }); },
   botoes: {
@@ -278,6 +320,11 @@ editar({
   semPrevia() { vendo = false; },
   tapar: (v) => ctx.tapar(v),
   sistema: (a) => ctx.send({ t: "sistema", a }),
+  layouts: () => (tela === "meio" ? Object.entries(LAYOUTS).map(([id, l]) => ({ id, nome: l.nome, desc: l.desc, atual: id === qualLayout })) : []),
+  trocaLayout: (nome) => ctx.send({ t: "layout", nome }),
+  previaLayout,
+  capsula: () => capsula,
+  trocaCapsula: () => ctx.send({ t: "capsula", v: !capsula }),
   luzes: () => luz.qual(),
   trocaLuzes: () => ctx.send({ t: "luzes", modo: luz.qual() === "tons" ? "cores" : "tons" }),
   abre: (id) => ctx.send({ t: "pad", id: id.slice(4), force: true }),
