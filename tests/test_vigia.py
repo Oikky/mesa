@@ -34,6 +34,12 @@ def test_lista_de_apps_guardada(tmp_path, monkeypatch):
     assert menu.guardada() == [{"id": "a", "nome": "Ação"}]
 
 
+def test_python_da_microsoft_store_nem_tenta_o_nome(monkeypatch):
+    monkeypatch.setattr(vigia.sys, "base_prefix", r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.1_x64__qbz5n2kfra8p0")
+    monkeypatch.setattr(vigia, "prepara_exe", lambda: 1 / 0)
+    assert vigia.abre_com_nome("app.py") is False
+
+
 def test_exe_ganha_o_nome_mesa():
     original = (Path(sys.base_prefix) / "pythonw.exe").read_bytes()
     novo = vigia.batiza(original)

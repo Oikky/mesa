@@ -20,7 +20,8 @@ call do Discord, volume/saída de jogos).
   2 s se ele cair (30 s se cair logo ao ligar); `faulthandler` grava no log a pilha de crash nativo.
   No Gerenciador de Tarefas são 2 processos **Mesa** (`Mesa.exe`: vigia e servidor); `Parar Mesa.bat` mata os dois.
   O `.venv/Scripts/Mesa.exe` é o `pythonw.exe` copiado com outra descrição: quem liga continua chamando o `pythonw`, que
-  cria/refaz a cópia e se reabre com ela (`vigia.abre_com_nome`); se não der, segue como `pythonw` (aí são 4).
+  cria/refaz a cópia e se reabre com ela (`vigia.abre_com_nome`); se não der, segue como `pythonw` (aí são 4). Com o Python da
+  Microsoft Store (PC do Gu) nem tenta: fora do pacote ele não acha a própria biblioteca.
 - App Android (`android-widget/`, sem Gradle: `sh build.sh`): mudou → somar 1 em `VERSION` antes de
   compilar; o APK vai no git e o PC serve em `/app/mesa.apk`. Desde a v7 o app se atualiza sozinho
   ("Atualização do app" na tela inicial → baixa e instala por dentro, o Android só confirma).

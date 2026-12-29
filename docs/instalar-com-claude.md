@@ -84,6 +84,17 @@ New-Item -ItemType File -Force config\barra.on
 ## Se der errado
 - Logs: `logs\mesa.log` (servidor) e `logs\fundo.log` (telas; só quando foi a Mesa que ligou o app).
 - Tela preta ou deslocada: rodar o `Tela no PC.ps1` de novo.
+- Servidor aparece como "Python" e não "Mesa" no Gerenciador de Tarefas: é o Python da Microsoft Store (a linha `home` do
+  `.venv\pyvenv.cfg` passa por `WindowsApps`). A Mesa funciona igual; só o nome não dá. Pra trocar pelo normal, com o ok da pessoa:
+  ```powershell
+  winget install -e --id Python.Python.3.14 --scope user
+  & ".\Parar Mesa.bat"
+  Move-Item .venv logs\venv-da-loja
+  & "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe" -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install -q -r requirements.txt
+  & ".\Iniciar Mesa (sem janela).bat"
+  ```
+  Deu certo (a página abre e aparecem dois "Mesa"): apagar `logs\venv-da-loja`. Deu errado: apagar o `.venv` novo e trazer o velho de volta.
 - Defeito no código: não consertar aqui. Juntar log, Windows, monitores e passos num texto pra pessoa mandar pro dono.
 
 ## Atualizar depois

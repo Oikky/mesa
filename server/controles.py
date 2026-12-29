@@ -48,8 +48,16 @@ def _aviao():
     return comtypes.CoCreateInstance(GUID("{581333F6-28DB-41BE-BC7A-FF201F12F3F6}"), _Avioes, comtypes.CLSCTX_LOCAL_SERVER)
 
 
+SEM_SUPORTE = -2147217396  # WBEM_E_NOT_SUPPORTED: nenhum monitor deste PC muda o brilho pelo Windows
+
+
 def _wmi(classe):
-    return list(comtypes.client.CoGetObject("winmgmts:root/wmi", dynamic=True).ExecQuery(f"SELECT * FROM {classe}"))
+    try:
+        return list(comtypes.client.CoGetObject("winmgmts:root/wmi", dynamic=True).ExecQuery(f"SELECT * FROM {classe}"))
+    except comtypes.COMError as e:
+        if e.hresult == SEM_SUPORTE:
+            return []
+        raise
 
 
 def _roda(*args):

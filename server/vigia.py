@@ -68,6 +68,8 @@ def _ambiente():
 
 def abre_com_nome(programa):
     """Reabre como Mesa.exe, pra aparecer com nome no Gerenciador de Tarefas. False = não deu, seguir assim mesmo."""
+    if "\\WindowsApps\\" in sys.base_prefix:
+        return False  # Python da Microsoft Store: copiado pra fora do pacote dele, não acha a própria biblioteca
     try:
         subprocess.Popen([str(prepara_exe()), programa], env=_ambiente(), cwd=ROOT,
                          creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
