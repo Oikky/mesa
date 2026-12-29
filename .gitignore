@@ -48,6 +48,5 @@ config/bloqueio.on
 config/bloqueio-antes.json
 config/bloqueio/
 config/capsula.on
-config/capsula-antes.json
 config/apps.json
 config/apps-lista.json

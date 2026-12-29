@@ -195,23 +195,26 @@ página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc
 Soltar o Alt vai pra janela, Esc desiste; toque rápido troca sem mostrar a tela. Num jogo, com programa de administrador na frente, ou com a Mesa fora, é o do Windows.
 **Prévias na barra**: mouse parado num programa aberto mostra as janelas dele ao vivo (clique vai, × fecha), com as mesmas miniaturas.
 
-**Cápsula** (`fundo/capsula.cjs` + `web/desk/capsula.*`, 29/12/2026): o nome e os botões da janela da frente numa pílula solta em cima dela; arrastar a pílula move a janela.
-Só com a janela solta e com espaço em cima; maximizada ou no topo fica como o Windows fez. Quem usa a barra de título comum do Windows perde ela (tira o `WS_CAPTION`; o jeito de antes
-fica em `config/capsula-antes.json` e volta ao desligar, fechar ou religar o app); Edge, Discord e VS Code desenham a própria, que fica, sem os botões. Liga com `config/capsula.on` (botão direito no fundo).
-Os botões que a janela solta desenha ficam embaixo de uma tampa lisa da cor da barra (`fundo/tampa.cjs`, janela pura do Windows; acha os botões perguntando `WM_NCHITTEST`).
-Animações (`fundo/anima.cjs` + `web/desk/anima.*`, escolhidas por mim): foto da janela (`PrintWindow`) numa folha transparente por cima, desenhada em WebGL. Valem nos botões da
-pílula, na barra da Mesa, no Win+Tab e no Alt+Tab; falhou ou demorou, vai do jeito comum. Abrir é um recorte (`SetWindowRgn`) descendo. Voltar do maximizado é do Windows.
+**Cápsula** (`fundo/capsula-fio.cjs`, ligada pelo `fundo/capsula.cjs`; desenho em `fundo/pilula.cjs`; 29/12/2026): os botões de **cada** janela numa pílula, no lugar dos do
+programa, solta ou maximizada, sempre à vista (a de trás, apagada). Pedido meu: colada na janela, nunca flutuando nem sumindo. São janelinhas do próprio Windows, sem página, numa thread
+(`Worker`) só delas. Barra comum do Windows: o Windows mesmo pinta da cor da pílula. Onde ficam os botões: pergunta à janela (`WM_NCHITTEST`), senão ao DWM, senão procura os três desenhos
+na foto do canto (Discord). Sem botão, em tela cheia ou programa de administrador: sem cápsula. Liga com `config/capsula.on` (botão direito no fundo).
+Arrastar: o aviso do Windows de que a janela andou chega meio milésimo depois, então enquanto ela anda a thread olha a posição sem parar (só aí gasta meio núcleo; parada, 0,3%). Nunca medir os
+botões com o mouse apertado: cada pergunta espera o programa, e ela parava no caminho. Puxar pela pílula entrega o arrasto pro Windows (`AttachThreadInput` até soltar).
+Animações: abrir (desenrola), maximizar, voltar e encaixar são **ao vivo**, na própria thread: o `palco`, uma janela vazia onde o Windows desenha miniaturas de tudo que está no monitor, e a
+janela em tamanho real numa moldura que cresce ou encolhe. Nunca esticar o conteúdo. Vale também pra dois cliques e Win+seta (a do Windows mistura o texto dobrado); voltar do maximizado usa
+uma foto da tela, tirada quando apertam a barra, e pelo teclado é na hora. Minimizar (gota) e fechar (borrada) são foto em WebGL (`fundo/anima.cjs` + `web/desk/anima.*`): a gota entra por
+**trás do ícone do programa na barra**, cruzando de monitor se precisar (duas folhas), e o ícone dá um pulinho. Falhou ou demorou, vai do jeito comum.
 Pra trazer janela pra frente usar a tecla 0xE8, nunca o Alt: ele abre o menu do programa e trava ele. Teste com janela: só nas que o próprio teste abriu (pelo processo), nunca
-pelo título (29/12/2026: um teste fechou o meu Edge). Electron de teste precisa do `CalculateNativeWinOcclusion` desligado, como no `main.cjs`.
-Armadilha: a janela da cápsula já foi transparente, e às vezes ficava com um retângulo branco em volta (gatilho nunca achado; 29/12/2026). Agora é escura inteira, com a forma dada por
-um recorte (`SetWindowRgn`), que vazio também a esconde; o Mica do Windows, que o Chromium liga sozinho, é desligado a cada segundo. Nunca escondê-la em -32000: lá ela pega a escala de outro
-monitor e volta com o tamanho errado. Pra andar colada na janela, o passo é o `DwmFlush` (um por quadro do Windows), e no arrastar as duas vão pela mesma conta.
+pelo título (29/12/2026: dois testes fecharam o meu Edge; o Discord com perfil vazio abre uma aba "Discord" no meu navegador). Electron de teste precisa do `CalculateNativeWinOcclusion`
+desligado, como no `main.cjs`. Fechar o app com a thread no meio de uma chamada do Windows derruba com erro: `desliga()` espera ela sair.
 A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
 
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, `config/bloqueio.on`, 29/12/2026): antes do login o Windows só aceita foto, então `fundo/ceu.cjs` desenha o céu da hora de meia em
 meia hora e `server/bloqueio.py` põe como foto de bloqueio (tirou o Destaque do Windows; o de antes fica em `config/bloqueio-antes.json`). O "Bloquear" da Mesa abre a tela viva
 (`web/desk/bloqueio.*`, pelo `fundo/bloqueio`): é um protetor de tela de verdade (`Mesa.scr`, em `%LOCALAPPDATA%\Mesa`) com senha na saída, quem tranca é o Windows; não abriu, bloqueia do
-jeito comum. Não liga por tempo parado. Win+L vai direto pra foto. Testar sem bloquear: `MESA_BLOQUEIO_TESTE=6000` e rodar o `Mesa.scr /s`. O céu é `ceu.js` + `borrao.js` (WebGL).
+jeito comum. Não liga por tempo parado. Win+L vai direto pra foto. Testar sem bloquear: `MESA_BLOQUEIO_TESTE=6000` e rodar o `Mesa.scr /s`. O Windows abre ele numa área de trabalho
+separada ("Screen-saver"): foto de tela comum falha lá. Ligar e desligar só pelo meu terminal (o registro do app do Claude é uma cópia). "Não funciona"? Ver primeiro se existe `config/bloqueio.on`. O céu é `ceu.js` + `borrao.js` (WebGL).
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda

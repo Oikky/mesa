@@ -1,73 +1,73 @@
 // Animações das janelas: tira uma foto da janela, põe por cima dela numa folha transparente do tamanho da tela
-// (web/desk/anima.html) e anima a foto enquanto a de verdade minimiza, maximiza ou fecha por baixo, sem a animação do
-// Windows. A de abrir é na própria janela: um recorte que desce. Qualquer coisa que falhe ou demore cai no jeito comum.
+// (web/desk/anima.html) e anima a foto enquanto a de verdade minimiza ou fecha por baixo, sem a animação do Windows.
+// Qualquer coisa que falhe ou demore cai no jeito comum. (Abrir e maximizar são ao vivo, no capsula-fio.cjs.)
 const { BrowserWindow, ipcMain, screen } = require("electron");
 const path = require("node:path");
 const koffi = require("koffi");
+const barra = require("./barra.cjs");
 
 const URL = "http://127.0.0.1:8070/desk/anima.html";
 const u = koffi.load("user32.dll"), gdi = koffi.load("gdi32.dll"), dwm = koffi.load("dwmapi.dll");
 const AR = koffi.struct("AnimaRect", { l: "int", t: "int", r: "int", b: "int" });
 const BMI = koffi.struct("AnimaBmi", { size: "uint32", w: "int", h: "int", planos: "uint16", bits: "uint16", comp: "uint32", tam: "uint32", x: "int", y: "int", usa: "uint32", imp: "uint32", resto: "uint32" });
 const GetWindowRect = u.func("bool GetWindowRect(intptr_t, _Out_ AnimaRect *)");
-const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()"), SetForegroundWindow = u.func("bool SetForegroundWindow(intptr_t)");
+const SetForegroundWindow = u.func("bool SetForegroundWindow(intptr_t)");
 const IsWindow = u.func("bool IsWindow(intptr_t)"), IsWindowVisible = u.func("bool IsWindowVisible(intptr_t)"), IsWindowEnabled = u.func("bool IsWindowEnabled(intptr_t)"), IsIconic = u.func("bool IsIconic(intptr_t)");
 const ShowWindowAsync = u.func("bool ShowWindowAsync(intptr_t, int)"), PostMessageW = u.func("bool PostMessageW(intptr_t, uint32, uintptr_t, intptr_t)");
-const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)"), SetWindowRgn = u.func("int SetWindowRgn(intptr_t, intptr_t, bool)");
-const RedrawWindow = u.func("bool RedrawWindow(intptr_t, intptr_t, intptr_t, uint32)");
+const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)");
 const PrintWindow = u.func("bool PrintWindow(intptr_t, intptr_t, uint32)"), GetDC = u.func("intptr_t GetDC(intptr_t)"), ReleaseDC = u.func("int ReleaseDC(intptr_t, intptr_t)");
 const keybd_event = u.func("void keybd_event(uint8, uint8, uint32, uintptr_t)");
 const CreateCompatibleDC = gdi.func("intptr_t CreateCompatibleDC(intptr_t)"), CreateCompatibleBitmap = gdi.func("intptr_t CreateCompatibleBitmap(intptr_t, int, int)"), SelectObject = gdi.func("intptr_t SelectObject(intptr_t, intptr_t)");
-const DeleteObject = gdi.func("bool DeleteObject(intptr_t)"), DeleteDC = gdi.func("bool DeleteDC(intptr_t)"), CreateRectRgn = gdi.func("intptr_t CreateRectRgn(int, int, int, int)");
+const DeleteObject = gdi.func("bool DeleteObject(intptr_t)"), DeleteDC = gdi.func("bool DeleteDC(intptr_t)");
 const GetDIBits = gdi.func("int GetDIBits(intptr_t, intptr_t, uint32, uint32, _Out_ uint8_t *, _Inout_ AnimaBmi *, uint32)");
 const Atributo = dwm.func("int DwmGetWindowAttribute(intptr_t, uint32, _Out_ AnimaRect *, uint32)"), Marca = dwm.func("int DwmSetWindowAttribute(intptr_t, uint32, _In_ uint32 *, uint32)");
 const DwmFlush = dwm.func("int DwmFlush()");
 
 const depois = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const quadro = () => new Promise((ok) => DwmFlush.async(ok));  // o próximo quadro do Windows
-const repinta = (h) => RedrawWindow.async(h, 0, 0, 0x0485, () => {});  // tudo, com a borda e os filhos, sem esperar
 const semTransicao = (h, sim) => Marca(h, 3, [sim ? 1 : 0], 4);  // DWMWA_TRANSITIONS_FORCEDISABLED
 
-let win = null, folha = 0, pronta = false, ocupada = false, numero = 0, tamanho = "";
+// duas folhas: a da tela principal, onde fica a barra, e a dos monitores do lado (a janela sai por uma e chega pela outra)
+const folhas = {};  // nome -> { win, h, pronta, tamanho }
+let ocupada = false, numero = 0, ativas = [];
 const espera = new Map();   // número do pedido -> quem espera a página
 const guardadas = new Map();  // janela minimizada -> a foto dela, pra voltar da barra
 
 function abrir() {
-  if (win && !win.isDestroyed()) return;
-  pronta = false;
-  win = new BrowserWindow({
-    show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, backgroundColor: "#00000000", ...screen.getPrimaryDisplay().bounds,
-    webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, "anima-preload.cjs") },
-  });
-  folha = Number(win.getNativeWindowHandle().readBigInt64LE());
-  win.setMinimumSize(1, 1);
-  win.setAlwaysOnTop(true);
-  win.setIgnoreMouseEvents(true);
-  win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
-  win.webContents.on("did-start-loading", () => { pronta = false; });
-  win.loadURL(URL);
-  tamanho = "";
-  // sempre "à mostra", só que fora das telas: escondida e de volta, a janela transparente aparecia branca
-  guarda();
-  win.showInactive();
+  for (const nome of screen.getAllDisplays().length > 1 ? ["principal", "lado"] : ["principal"]) {
+    if (folhas[nome] && !folhas[nome].win.isDestroyed()) continue;
+    const win = new BrowserWindow({
+      show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, backgroundColor: "#00000000", ...screen.getPrimaryDisplay().bounds,
+      webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, "anima-preload.cjs") },
+    });
+    const f = folhas[nome] = { win, h: Number(win.getNativeWindowHandle().readBigInt64LE()), pronta: false, tamanho: "" }, url = `${URL}?folha=${nome}`;
+    win.setMinimumSize(1, 1);
+    win.setAlwaysOnTop(true);
+    win.setIgnoreMouseEvents(true);
+    win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => !win.isDestroyed() && win.loadURL(url), 500); });
+    win.webContents.on("did-start-loading", () => { f.pronta = false; });
+    win.webContents.on("ipc-message", (_e, canal) => { if (canal === "anima-pronta") f.pronta = true; });
+    win.loadURL(url);
+    // sempre "à mostra", só que fora das telas: escondida e de volta, a janela transparente aparecia branca
+    guarda(f);
+    win.showInactive();
+  }
 }
 function fechar() {
-  if (win && !win.isDestroyed()) win.destroy();
-  win = null;
-  pronta = false;
+  for (const nome of Object.keys(folhas)) {
+    if (!folhas[nome].win.isDestroyed()) folhas[nome].win.destroy();
+    delete folhas[nome];
+  }
   guardadas.clear();
 }
-const guarda = () => SetWindowPos(folha, 0, -32000, -32000, 0, 0, 0x0015);
+const guarda = (f) => SetWindowPos(f.h, 0, -32000, -32000, 0, 0, 0x0015);
 
-/** Manda pra página e espera ela dizer que fez; mais que `ms`, desiste. */
-function pede(d, ms = 900) {
-  const n = ++numero;
-  return new Promise((ok, erro) => {
-    const t = setTimeout(() => { espera.delete(n); erro(new Error(`a página não respondeu (${d.faz})`)); }, ms);
-    espera.set(n, () => { clearTimeout(t); espera.delete(n); ok(); });
-    win.webContents.send("anima", { ...d, n });
-  });
-}
+/** Manda pras folhas em uso e espera elas dizerem que fizeram; mais que `ms`, desiste. */
+const pede = (d, ms = 900) => Promise.all(ativas.map((f) => new Promise((ok, erro) => {
+  const n = ++numero, t = setTimeout(() => { espera.delete(n); erro(new Error(`a página não respondeu (${d.faz})`)); }, ms);
+  espera.set(n, () => { clearTimeout(t); espera.delete(n); ok(); });
+  f.win.webContents.send("anima", { ...d, ...f.vista, n });
+})));
 
 /** A janela como está agora, só a parte visível. */
 async function foto(h) {
@@ -82,7 +82,7 @@ async function foto(h) {
     SelectObject(dc, antes);
     const px = Buffer.allocUnsafe(w * a * 4);
     GetDIBits(dc, bmp, 0, a, px, { size: 40, w, h: -a, planos: 1, bits: 32, comp: 0, tam: 0, x: 0, y: 0, usa: 0, imp: 0, resto: 0 }, 0);
-    return { px, w, a, corte: [e.l - r.l, e.t - r.t, e.r - e.l, e.b - e.t], em: { x: e.l, y: e.t, w: e.r - e.l, h: e.b - e.t }, quando: Date.now() };
+    return { h, px, w, a, corte: [e.l - r.l, e.t - r.t, e.r - e.l, e.b - e.t], em: { x: e.l, y: e.t, w: e.r - e.l, h: e.b - e.t }, quando: Date.now() };
   } finally {
     DeleteDC(dc);
     DeleteObject(bmp);
@@ -90,26 +90,33 @@ async function foto(h) {
   }
 }
 
-/** A folha em cima da tela onde está `em`, com a foto no lugar certo (ou guardada, sem aparecer). */
-async function monta(f, mostra = true) {
-  const d = screen.getDisplayMatching(screen.screenToDipRect(null, { x: f.em.x, y: f.em.y, width: f.em.w, height: f.em.h })), t = screen.dipToScreenRect(null, d.bounds);
-  const k = d.scaleFactor, novo = `${t.width}x${t.height}`;
-  if (novo !== tamanho) { tamanho = novo; SetWindowPos(folha, 0, 0, 0, t.width, t.height, 0x0016); }
-  const de = { ...f.em, x: f.em.x - t.x, y: f.em.y - t.y };
-  await pede({ faz: "foto", px: f.px, w: f.w, a: f.a, corte: f.corte, de, tela: [t.width, t.height], k, mostra });
-  SetWindowPos(folha, -1, t.x, t.y, 0, 0, 0x0011);
+/** A folha em cima da tela onde está a janela, com a foto no lugar certo (ou guardada, sem aparecer). Indo pra barra (`praBarra`)
+ *  a partir de um monitor do lado, a da tela principal também. */
+async function monta(f, { mostra = true, praBarra = false } = {}) {
+  const d = screen.getDisplayMatching(screen.screenToDipRect(null, { x: f.em.x, y: f.em.y, width: f.em.w, height: f.em.h })), principal = screen.getPrimaryDisplay(), dela = d.id === principal.id;
+  if (!folhas[dela ? "principal" : "lado"]?.pronta) throw new Error("a folha ainda não abriu");
+  ativas = [];
+  for (const [nome, tela] of dela ? [["principal", d]] : [["lado", d], ...(praBarra && folhas.principal.pronta ? [["principal", principal]] : [])]) {
+    const g = folhas[nome], t = screen.dipToScreenRect(null, tela.bounds), novo = `${t.width}x${t.height}`;
+    if (novo !== g.tamanho) { g.tamanho = novo; SetWindowPos(g.h, 0, 0, 0, t.width, t.height, 0x0016); }
+    g.vista = { tela: [t.x, t.y, t.width, t.height], k: tela.scaleFactor };
+    ativas.push(g);
+  }
+  await pede({ faz: "foto", px: f.px, w: f.w, a: f.a, corte: f.corte, de: f.em, mostra });
+  for (const g of ativas) SetWindowPos(g.h, barra.janela() || -1, g.vista.tela[0], g.vista.tela[1], 0, 0, 0x0011);  // logo atrás da barra: a janela entra por trás do ícone
   await quadro();
-  const util = screen.dipToScreenRect(null, d.workArea);
-  return { de, k, principal: d.id === screen.getPrimaryDisplay().id, cheia: { x: util.x - t.x, y: util.y - t.y, w: util.width, h: util.height }, alvo: [t.width / 2, t.height - 34 * k] };
+  const t = screen.dipToScreenRect(null, principal.bounds), i = barra.onde(f.h);
+  return i ? [i.x, i.y] : [t.x + t.width / 2, t.y + t.height - 34];  // o ícone do programa na barra
 }
 async function desmonta() {
   try { await pede({ faz: "limpa" }, 300); } catch { /* a página caiu: some do mesmo jeito */ }
-  guarda();
+  ativas.forEach(guarda);
+  ativas = [];
 }
 
 /** Uma por vez; se der errado, `comum` faz sem animação. */
 async function roda(h, comum, f) {
-  if (ocupada || !pronta || !win || win.isDestroyed()) return comum();
+  if (ocupada) return comum();
   ocupada = true;
   let fez = false;
   try { await f(() => { fez = true; }); } catch (e) { console.log(new Date().toISOString(), "[anima]", e.message); if (!fez) comum(); } finally {
@@ -130,6 +137,16 @@ const fotoDe = async (h) => {
   Atributo(h, 9, r, 16);
   return a?.h === h && Date.now() - a.f.quando < 1500 && a.f.em.x === r.l && a.f.em.y === r.t && a.f.em.w === r.r - r.l && a.f.em.h === r.b - r.t ? a.f : foto(h);
 };
+/** Põe a cápsula na foto, no lugar em que ela está na janela. */
+function carimba(f, selo) {
+  if (!selo) return f;
+  const x0 = f.corte[0] + f.corte[2] - selo.w, y0 = f.corte[1];
+  for (let y = 0; y < selo.a && y0 + y < f.a; y++) for (let x = 0; x < selo.w; x++) {
+    const i = (y * selo.w + x) * 4, o = ((y0 + y) * f.w + x0 + x) * 4, fica = 1 - selo.px[i + 3] / 255;
+    for (let c = 0; c < 3; c++) f.px[o + c] = selo.px[i + c] + f.px[o + c] * fica;
+  }
+  return f;
+}
 function praFrente(h) {
   // o Windows só deixa trazer pra frente quem "acabou de usar o teclado"; tecla que não faz nada, porque o Alt sozinho
   // abre o menu do programa e trava ele ali
@@ -138,15 +155,16 @@ function praFrente(h) {
   SetForegroundWindow(h);
 }
 
-const minimiza = (h) => roda(h, () => ShowWindowAsync(h, 6), async (fez) => {
-  const f = await fotoDe(h), m = await monta(f);
+const minimiza = (h, selo) => roda(h, () => ShowWindowAsync(h, 6), async (fez) => {
+  const f = carimba(await fotoDe(h), selo), alvo = await monta(f, { praBarra: true });
   guardadas.set(h, f);
   if (guardadas.size > 6) guardadas.delete(guardadas.keys().next().value);
   semTransicao(h, true);
   fez();
   ShowWindowAsync(h, 6);
-  if (m.principal) ipcMain.emit("barra-chamar");  // a barra sobe pra receber
-  await pede({ faz: "gota", alvo: m.alvo, ms: 460 });
+  barra.chama();  // a barra sobe pra receber
+  setTimeout(barra.recebe, 330, h);
+  await pede({ faz: "gota", alvo, ms: 460 });
 });
 
 const volta = (h) => {
@@ -154,8 +172,9 @@ const volta = (h) => {
   guardadas.delete(h);
   if (!f || !IsIconic(h)) return comum();
   return roda(h, comum, async (fez) => {
-    const m = await monta(f, false);
-    await pede({ faz: "gota", alvo: m.alvo, ms: 420, volta: true });
+    const alvo = await monta(f, { mostra: false, praBarra: true });
+    barra.recebe(h);
+    await pede({ faz: "gota", alvo, ms: 420, volta: true });
     semTransicao(h, true);
     fez();
     comum();
@@ -164,20 +183,8 @@ const volta = (h) => {
   });
 };
 
-const maximiza = (h) => roda(h, () => ShowWindowAsync(h, 3), async (fez) => {
-  const m = await monta(await fotoDe(h));
-  await pede({ faz: "estica", pra: m.cheia, ms: 440 });
-  semTransicao(h, true);
-  fez();
-  ShowWindowAsync(h, 3);
-  await depois(40);
-  repinta(h);
-  await depois(110);
-  await pede({ faz: "some", ms: 130 });
-});
-
-const fecha = (h) => roda(h, () => PostMessageW(h, 0x0010, 0, 0), async (fez) => {
-  await monta(await fotoDe(h));
+const fecha = (h, selo) => roda(h, () => PostMessageW(h, 0x0010, 0, 0), async (fez) => {
+  await monta(carimba(await fotoDe(h), selo));
   semTransicao(h, true);
   fez();
   PostMessageW(h, 0x0010, 0, 0);  // WM_CLOSE: o programa ainda pode pedir pra salvar
@@ -188,28 +195,5 @@ const fecha = (h) => roda(h, () => PostMessageW(h, 0x0010, 0, 0), async (fez) =>
   }
 });
 
-/** Janela nova: aparece de cima pra baixo, saindo da pílula. O recorte sai no fim, dê o que der. */
-async function desenrola(h) {
-  if (ocupada) return;
-  ocupada = true;
-  const r = {}, corta = (reg) => new Promise((ok) => SetWindowRgn.async(h, reg, true, ok));
-  GetWindowRect(h, r);
-  const w = r.r - r.l, a = r.b - r.t, t0 = Date.now();
-  try {
-    for (;;) {
-      const t = Math.min(1, (Date.now() - t0) / 340);
-      if (t === 1 || !IsWindow(h)) break;
-      // ocupada demais abrindo: não espera por ela
-      if (await Promise.race([corta(CreateRectRgn(0, 0, w, Math.round(a * (1 - (1 - t) ** 3)))), depois(120).then(() => "tarde")]) === "tarde") break;
-      await quadro();
-    }
-  } finally {
-    // sem o recorte, e mandando se pintar inteira: programa mais velho deixava em branco o que o recorte escondeu
-    SetWindowRgn.async(h, 0, true, () => repinta(h));
-    ocupada = false;
-  }
-}
-
-ipcMain.on("anima-pronta", () => { pronta = true; });
 ipcMain.on("anima-feito", (_e, n) => espera.get(n)?.());
-module.exports = { abrir, fechar, adianta, minimiza, volta, maximiza, fecha, desenrola, repinta, ocupada: () => ocupada, folha: () => folha, frente: GetForegroundWindow };
+module.exports = { abrir, fechar, adianta, minimiza, volta, fecha };

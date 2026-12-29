@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fits, snap } from "../web/desk/grid.js";
@@ -167,4 +168,33 @@ test("dia e noite: meio-dia no alto do dia, vira no nascer e no pôr, e conta a 
   assert.equal(texto(as(12, 55)), "anoitece em 5 h 05");
   assert.equal(texto(as(5, 45)), "amanhece em 15 min");
   assert.equal(volta(new Date(2026, 0, 1, 7), undefined, undefined).dia, true);  // sem o clima: 6 às 18
+});
+
+// a cápsula das janelas (fundo/pilula.cjs)
+const { desenha, enxerga } = createRequire(import.meta.url)("../fundo/pilula.cjs");
+
+test("cápsula: preta e redonda, o resto invisível mas clicável, e o fechar acende vermelho", () => {
+  const w = 138, a = 40, base = { w, a, k: 1, meio: 20, alto: 28, ponta: 18 }, x = [22, 68, 114];
+  const de = (v) => desenha({ ...base, botoes: ["min", "max", "fecha"].map((ic, i) => ({ ic, x: x[i], v: v[i] })) });
+  const ponto = (px, c, l) => [...px.subarray((l * w + c) * 4, (l * w + c) * 4 + 4)];
+  const nada = de([0, 0, 0]);
+  assert.deepEqual(ponto(nada, 0, 0), [0, 0, 0, 1]);  // canto: o clique ainda é dela
+  assert.equal(ponto(nada, 45, 20)[3], 255);  // miolo tampa o botão do programa
+  assert.ok(ponto(nada, 45, 20)[2] < 20);
+  const [b, , r] = ponto(de([0, 0, 1]), 114, 10);
+  assert.ok(r > 150 && b < 60);
+});
+
+test("cápsula: acha os botões de quem desenha os seus, e não inventa onde não tem", () => {
+  const w = 200, a = 48, foto = (tracos) => {
+    const px = Buffer.alloc(w * a * 4, 30);
+    for (const [x, y] of tracos) px.fill(200, (y * w + x) * 4, (y * w + x) * 4 + 4);
+    return px;
+  };
+  const f = (n, g) => Array.from({ length: n }, (_, i) => g(i));
+  const traco = f(10, (i) => [106 + i, 16]), quadro = f(10, (i) => [[142 + i, 11], [142 + i, 20], [142, 11 + i], [151, 11 + i]]).flat(), xis = f(10, (i) => [[178 + i, 11 + i], [187 - i, 11 + i]]).flat();
+  const outro = f(144, (i) => [60 + (i % 12), 10 + Math.floor(i / 12)]);  // um ícone do programa do lado
+  assert.deepEqual(enxerga(foto([...outro, ...traco, ...quadro, ...xis]), w, a, 1), { x: [111, 147, 183], y: 16 });
+  assert.equal(enxerga(foto([...outro, ...quadro, ...xis]), w, a, 1), null);
+  assert.equal(enxerga(foto([]), w, a, 1), null);
 });

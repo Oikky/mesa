@@ -246,7 +246,7 @@ def listar():
     global itens
     todos = monta(fixos(), _abertas(), ctypes.windll.user32.GetForegroundWindow())
     itens = {i["id"]: i for i in todos}  # troca de uma vez: o Win+número lê de outra thread
-    return [{**{k: i[k] for k in ("id", "nome", "aberto", "ativo", "fixo")}, "janelas": len(i["hwnds"]), "fixavel": bool(i["alvo"])} for i in todos]
+    return [{**{k: i[k] for k in ("id", "nome", "aberto", "ativo", "fixo", "hwnds")}, "janelas": len(i["hwnds"]), "fixavel": bool(i["alvo"])} for i in todos]
 
 
 def na_posicao(n):

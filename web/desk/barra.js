@@ -409,6 +409,19 @@ function cria(a) {
   return b;
 }
 
+// a janela que minimiza entra por trás do ícone do programa dela: o app precisa saber onde ele fica (com a barra em pé, que é
+// como ela vai estar quando a janela chegar) e o ícone dá um pulinho ao receber ou soltar a janela
+function lugares() {
+  const e = devicePixelRatio, x0 = (innerWidth - dock.offsetWidth) / 2 + dock.clientLeft, y = innerHeight - 8 - dock.offsetHeight / 2;
+  const meio = (b) => [(x0 + b.offsetLeft + b.offsetWidth / 2) * e, y * e];
+  window.barra?.lugares([[0, [innerWidth / 2 * e, y * e]], ...lista.flatMap((a) => { const b = [...nav.children].find((n) => n.dataset.id === a.id); return b ? a.hwnds.map((j) => [j, meio(b)]) : []; })]);
+}
+if (window.barra) new ResizeObserver(lugares).observe(dock);
+window.barra?.recebe((j) => {
+  const a = lista.find((i) => i.hwnds.includes(j)), img = a && [...nav.children].find((b) => b.dataset.id === a.id)?.querySelector("img");
+  if (img && !matchMedia("(prefers-reduced-motion: reduce)").matches) img.animate([{ scale: 1 }, { scale: 1.22, offset: .4 }, { scale: 1 }], { duration: 300, easing: "cubic-bezier(.23, 1, .32, 1)" });
+});
+
 /** Mandou abrir: o ícone pula até a janela aparecer (ou desiste em 12 s). */
 const abrindo = new Map();
 let lista = [];
@@ -464,6 +477,7 @@ const on = {
       return b;
     });
     if (nova.some((b, i) => nav.children[i + 1] !== b) || nav.children.length !== nova.length + 1) desliza([...nav.children], () => nav.replaceChildren(inicio, ...nova));
+    lugares();
   },
   previa: mostraPrevias,
   bandeja(d) {

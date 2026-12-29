@@ -187,6 +187,21 @@ function olhar() {
   if (apps.aberto() || palco.aberto()) SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0013);  // no topo, sem mover nem ativar
 }
 
+let lugares = new Map();  // janela -> [x, y] do ícone dela, em px da nossa janela
+/** Sobe agora e fica um pouco, mesmo sem o mouse nela. */
+function chama() {
+  ate = Date.now() + 1500;
+  olhar();
+}
+/** Onde fica o ícone do programa dono da janela `h`, em px de verdade na tela; sem ícone, o meio da barra. Null sem barra. */
+function onde(h) {
+  if (!win || win.isDestroyed()) return null;
+  const r = {};
+  GetWindowRect(hwnd, r);
+  const [x, y] = lugares.get(h) ?? lugares.get(0) ?? [(r.r - r.l) / 2, r.b - r.t - 40];
+  return { x: r.l + x, y: r.t + y };
+}
+
 function tick() {
   if (!fs.existsSync(LIGADA)) return fechar();
   if (!win || win.isDestroyed()) { win = null; abrir(); }
@@ -205,7 +220,8 @@ module.exports = function barra() {
     win?.setIgnoreMouseEvents(!sim, { forward: true });
   });
   ipcMain.on("barra-miniaturas", (_e, lista) => minis.poe(lista));
-  ipcMain.on("barra-chamar", () => { ate = Date.now() + 1500; });  // Win+número abrindo algo: mostra o ícone pulando
+  ipcMain.on("barra-lugares", (_e, l) => { lugares = new Map(l); });
+  ipcMain.on("barra-chamar", chama);  // Win+número abrindo algo: mostra o ícone pulando
   ipcMain.on("barra-subi", () => clearTimeout(confere));
   ipcMain.on("barra-manete", (_e, sim) => { naManete = sim; });
   ipcMain.on("barra-segurar", () => { apertou(); segura = Date.now() + 60000; });
@@ -213,3 +229,4 @@ module.exports = function barra() {
   setInterval(tick, 1000);
   setInterval(olhar, 80);
 };
+Object.assign(module.exports, { chama, onde, janela: () => (win && !win.isDestroyed() ? hwnd : 0), recebe: (h) => { if (win && !win.isDestroyed()) win.webContents.send("barra-recebe", h); } });

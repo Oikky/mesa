@@ -89,7 +89,7 @@ troca_clients: set[WebSocket] = set()  # a fila do Alt+Tab (web/desk/troca.html)
 palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html)
 luz_clients: dict[WebSocket, list] = {}  # telas do PC com as luzes do fundo -> [monitor, coberta por janela?]
 sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
-capsula_clients: set[WebSocket] = set()  # a cápsula das janelas (web/desk/capsula.html)
+capsula_clients: set[WebSocket] = set()  # as animações das janelas (web/desk/anima.html)
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
