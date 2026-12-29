@@ -105,7 +105,7 @@ export function editar(api) {
   addEventListener("mousedown", (e) => {
     if (e.target.closest(".galeria, .ctx")) return;
     if (pop) { close(); return; }
-    if (e.button !== 0 || e.target.closest(".grip, .jogos")) return;
+    if (e.button !== 0 || e.target.closest(".grip, .jogos, [data-no-drag]")) return;
     from = [e.clientX, e.clientY];
     const target = e.target;
     timer = setTimeout(() => { timer = 0; eatClick(); act(target, ...from); }, HOLD);

@@ -30,6 +30,10 @@ NICE_NAMES = {
 
 HEADPHONES = re.compile(r"fone|head|buds|airpods|earphone", re.I)
 
+# abrem áudio sem ninguém ouvir (a própria Mesa e a Noru, a casca do Windows): não ganham fader
+DE_FUNDO = {"mesa.exe", "python.exe", "pythonw.exe", "shellexperiencehost.exe"}
+CALADO = 300  # s sem sair som nenhum: o fader some (volta quando tocar)
+
 SCAN_EVERY = 1.0   # s entre varreduras de dispositivos/sessões
 METER_HZ = 24      # taxa dos medidores
 STATE_EVERY = 0.25  # s entre leituras de volume/mudo (mexeu pela Mesa: lê na hora)
@@ -41,6 +45,12 @@ def nice_name(exe: str) -> str:
         return NICE_NAMES[low]
     base = exe.rsplit(".", 1)[0]
     return base[:1].upper() + base[1:]
+
+
+def ouvindo(key, mute, vol, calado):
+    """Vale um fader? `calado` = s desde o último som (None = nunca tocou). Mutado ou no zero fica:
+    senão não dava pra religar."""
+    return key not in DE_FUNDO and (mute or vol == 0 or (calado is not None and calado < CALADO))
 
 
 def short_device(name: str) -> str:
@@ -89,6 +99,7 @@ class Mixer:
         self.order = []
         self._last_state = None
         self._peaks = {}
+        self._tocou = {}        # chave do canal -> quando saiu som dele pela última vez
         self.exes = {}          # chave do canal -> caminho do .exe (fica mesmo depois que o app fecha)
 
     def start(self):
@@ -216,6 +227,8 @@ class Mixer:
         for k, ch in channels.items():
             if k != "system":
                 ch.output = next((o for o in map(self.routing.get, ch.pids) if o), None)
+            if any(m.GetPeakValue() > .0005 for _, _, m, _ in ch.sessions):
+                self._tocou[k] = time.monotonic()
         order = [k for k in self.order if k in channels]
         order += [k for k in channels if k not in order]
         order.sort(key=lambda k: 0 if k == "system" else 1)
@@ -325,11 +338,14 @@ class Mixer:
             ch = self.channels[k]
             _, v0, _, c0 = ch.sessions[0]
             routed = ch.output
+            vol, mute = round(v0.GetMasterVolume(), 3), bool(v0.GetMute())
+            calado = time.monotonic() - self._tocou[k] if k in self._tocou else None
             chans.append({
                 "id": k,
                 "name": ch.name,
-                "vol": round(v0.GetMasterVolume(), 3),
-                "mute": bool(v0.GetMute()),
+                "vol": vol,
+                "mute": mute,
+                "som": ouvindo(k, mute, vol, calado),
                 "bal": self._bal(c0),
                 "output": routed if routed in self.devices else None,
                 "icon": icons.choice(k, "monitor" if k == "system" else "app"),

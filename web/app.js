@@ -403,6 +403,9 @@ function renderTabs(d) {
 // chave do canal na config (nome, escondido, fixo, ordem)
 const keyOf = (d, kind = d.kind) => (kind === "tab" ? siteKey(d) : kind === "ghost" ? d.key : kind === "master" ? "master" : d.id);
 
+// app aberto que não toca nada (ou que ninguém ouve) não ganha fader: quem sabe é o servidor (`som`); fixado fica
+const semSom = (ch) => ch.som === false && !cfg[ch.id]?.pin;
+
 function mixerList(state) {
   let out = [];
   let placed = false;
@@ -414,7 +417,7 @@ function mixerList(state) {
   const callers = dc?.status === "ok" && dc.channel ? dc.members.map(dcStrip).filter((m) => !hidden.has(m.id)) : [];
   let dcPlaced = false;
   for (const ch of state.channels) {
-    if (!hidden.has(ch.id)) out.push(ch);
+    if (!hidden.has(ch.id) && !semSom(ch)) out.push(ch);
     if (ch.id === tabsState.browser) addTabs();
     if (ch.id === DISCORD_EXE) { out.push(...callers); dcPlaced = true; }
   }
@@ -462,7 +465,7 @@ function renderMix(state) {
   syncStrips($("outputs"), state.devices, "output");
   syncStrips($("mics"), (state.mics || []).filter((m) => !hidden.has(m.id)), "mic");
   document.querySelector(".page-mixer").classList.toggle("is-empty", list.length === 0 && hidden.has("master"));
-  $("apps-empty").textContent = state.channels.length || tabsState.tabs.length
+  $("apps-empty").textContent = state.channels.some((c) => !semSom(c)) || tabsState.tabs.length
     ? "Todos os faders estão escondidos." : "Nenhum app tocando som agora.";
   if (state.master && !knob.dragging && performance.now() > knob.holdUntil) setKnob(state.master.vol);
   if (routeFor) openRoute(routeFor.s, routeFor.anchor); // mantém o popover atualizado
@@ -2706,7 +2709,7 @@ function tabRows() {
 const appName = (id) => nm(id, mix?.channels.find((c) => c.id === id)?.name || id.replace(/\.exe$/, ""));
 
 function fadersSig() {
-  return JSON.stringify([mix?.channels.map((c) => c.id), mix?.devices.map((d) => d.id), tabsState.tabs.map(siteKey), cfg]);
+  return JSON.stringify([mix?.channels.map((c) => [c.id, semSom(c)]), mix?.devices.map((d) => d.id), tabsState.tabs.map(siteKey), cfg]);
 }
 
 // Painel "Canais": olho pra mostrar/esconder o fader e lápis pra dar outro nome.
@@ -2745,7 +2748,7 @@ function renderFaders() {
     }
     return box;
   };
-  const apps = (mix?.channels || []).map((c) => ({ key: c.id, label: c.name }));
+  const apps = (mix?.channels || []).map((c) => ({ key: c.id, label: c.name, sub: semSom(c) ? "sem som agora" : "" }));
   // escondidos que não estão tocando agora: ficam aqui pra dar pra mostrar de novo
   const away = [...hidden].filter((k) => !k.startsWith("site:") && k !== "master" && !apps.some((a) => a.key === k))
     .map((k) => ({ key: k, label: k.replace(/\.exe$/, ""), sub: "sem som agora" }));

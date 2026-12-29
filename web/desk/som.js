@@ -18,7 +18,8 @@ export function mixerList(mix, tabs, cfg) {
   if (!placed) addTabs();
   const order = cfg._order?.keys || [];
   const pos = (c) => { const i = order.indexOf(keyOf(c)); return i < 0 ? 1e3 : i; };
-  return out.filter((c) => c.kind === "master" || !cfg[keyOf(c)]?.hidden)
+  // app aberto que não toca nada (ou que ninguém ouve) não ganha fader aqui: quem sabe é o servidor (`som`)
+  return out.filter((c) => c.kind === "master" || (c.som !== false && !cfg[keyOf(c)]?.hidden))
     .map((c) => ({ ...c, label: cfg[keyOf(c)]?.name || c.name }))
     .sort((a, b) => pos(a) - pos(b));
 }
@@ -50,8 +51,8 @@ export function dragScroll(el) {
   });
 }
 
-/** Fader vertical; enquanto a mão está nele, o estado que chega não mexe. */
-function fader(label, onInput) {
+/** Fader vertical; enquanto a mão está nele, o estado que chega não mexe. `volta`: valor dos dois cliques. */
+function fader(label, onInput, volta) {
   const el = h("div", "fader");
   el.setAttribute("data-no-drag", "");
   el.setAttribute("role", "slider");
@@ -80,6 +81,7 @@ function fader(label, onInput) {
     addEventListener("mousemove", at);
     addEventListener("mouseup", up);
   });
+  if (volta != null) el.addEventListener("dblclick", () => { v = volta; paint(); onInput(v); until = performance.now() + 800; });
   return { el, set(x) { if (!held && performance.now() > until) { v = x; paint(); } }, get value() { return v; } };
 }
 
@@ -152,6 +154,7 @@ const saidas = {
         lead.innerHTML = icon(ic);
         box.replaceChildren(lead, ...list.map((x) => {
           const b = h("button", x.default ? "on" : "", ctx.last.cfg?.[x.id]?.name || x.short);
+          if (ctx.tela === "direita") b.insertAdjacentHTML("afterbegin", icon(t === "default" ? x.icon : ic));
           b.dataset.dev = x.device;
           b.dataset.t = t;
           return b;
@@ -164,6 +167,10 @@ const saidas = {
   },
 };
 
+/** Posição do fader (0 a 1) em dB, e o texto que vai em cima dele. */
+export const emDb = (v, max) => +((v * 2 - 1) * max).toFixed(1) || 0;
+export const textoDb = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${String(Math.abs(v)).replace(".", ",")}`;
+
 const eq = {
   nome: "Equalizador",
   mount(el) { el.append(h("div", "empty", "Lendo equalizador…")); },
@@ -171,20 +178,27 @@ const eq = {
     eq(d, el, ctx) {
       if (!d.available) return el.replaceChildren(h("div", "empty", "Equalizer APO não instalado"));
       if (!el.bands) {
-        const on = h("button", "eqon", "EQ");
+        const on = h("button", "eqon"), topo = h("div", "eqtopo"), box = h("div", "bands");
         on.addEventListener("click", () => ctx.send({ t: "eq", on: !on.classList.contains("on") }));
+        topo.append(h("b", "", "Equalizador"), on);
         const bands = d.freqs.map((f) => {
           const col = h("div", "band");
-          const fd = fader(`${f} Hz`, () => ctx.send({ t: "eq", bands: el.bands.map((b) => +((b.fd.value * 2 - 1) * d.max).toFixed(1)) }));
-          col.append(fd.el, h("span", "dim", f >= 1000 ? `${f / 1000}k` : f));
-          return { col, fd };
+          const db = h("span", "dim"), fd = fader(`${f} Hz`, () => { el.dbs(); ctx.send({ t: "eq", bands: el.bands.map((b) => emDb(b.fd.value, d.max)) }); }, .5);
+          fd.el.classList.add("zero");
+          fd.el.title = "Dois cliques: volta pro zero";
+          col.append(db, fd.el, h("span", "dim", f >= 1000 ? `${f / 1000}k` : f));
+          return { col, fd, db };
         });
         el.on = on;
         el.bands = bands;
-        el.replaceChildren(on, ...bands.map((b) => b.col));
+        el.dbs = () => { for (const b of bands) { b.db.textContent = textoDb(emDb(b.fd.value, d.max)); } };
+        box.append(...bands.map((b) => b.col));
+        el.replaceChildren(topo, box);
       }
       el.on.classList.toggle("on", d.on);
+      el.on.textContent = d.on ? "Ligado" : "Desligado";
       el.bands.forEach((b, i) => b.fd.set((d.bands[i] / d.max + 1) / 2));
+      el.dbs();
     },
   },
 };
@@ -219,6 +233,13 @@ const pads = {
   },
 };
 
+/** As próximas: a fila da aba do YouTube ou, sem ela, a do Spotify. `play` pula pra faixa. */
+export function proximas(yt, sp, send) {
+  return yt?.items?.length
+    ? yt.items.map((i) => ({ ...i, img: `https://i.ytimg.com/vi/${encodeURIComponent(i.id)}/mqdefault.jpg`, play: () => send({ t: "ytplay", id: i.id }) }))
+    : (sp?.queue || []).filter(Boolean).map((i, n) => ({ ...i, play: () => send({ t: "spskip", n: n + 1 }) }));
+}
+
 const fila = {
   nome: "Fila",
   mount(el, ctx) {
@@ -231,10 +252,7 @@ const fila = {
       if (b) b.play?.();
     });
     el.render = () => {
-      const yt = ctx.last.ytq;
-      const items = yt?.items?.length
-        ? yt.items.map((i) => ({ ...i, play: () => ctx.send({ t: "ytplay", id: i.id }) }))
-        : (sp?.queue || []).filter(Boolean).map((i, n) => ({ ...i, play: () => ctx.send({ t: "spskip", n: n + 1 }) }));
+      const items = proximas(ctx.last.ytq, sp, ctx.send);
       list.replaceChildren(...items.map((i) => {
         const b = h("button", i.current ? "current" : "");
         b.append(h("b", "", i.title), h("span", "dim", i.sub || ""));
@@ -254,11 +272,13 @@ const fila = {
   },
 };
 
+// cada um da call é um avatar solto que acende enquanto fala; o clique muta a pessoa só pra mim
 const call = {
   nome: "Call do Discord",
   mount(el, ctx) {
-    el.innerHTML = '<header><span></span><span class="me"></span></header><div class="list"></div>';
-    dragScroll($(el, ".list"));
+    el.innerHTML = '<header><span></span><span class="me"></span></header><div class="gente"></div><div class="empty"></div>';
+    el.gente = new Map();  // id -> botão: fica o mesmo entre um aviso e outro, senão a luz pisca em vez de acender
+    dragScroll($(el, ".gente"));
     el.addEventListener("click", (e) => {
       const me = e.target.closest("[data-me]"), who = e.target.closest("[data-user]");
       const d = ctx.last.discord;
@@ -268,27 +288,43 @@ const call = {
   },
   on: {
     discord(d, el) {
-      const on = d?.status === "ok" && d.channel;
+      const on = d?.status === "ok" && d.channel, box = $(el, ".gente"), membros = on ? d.members || [] : [];
+      el.classList.toggle("fora", !on);
+      $(el, ".empty").textContent = on ? "" : d?.status === "ok" ? "Fora de call" : "Discord não conectado";
       $(el, "header span").textContent = on ? d.channel.name : "Discord";
-      const me = $(el, ".me");
-      me.replaceChildren(...(on ? [["mute", d.me?.mute, "mic", "mic-off"], ["deaf", d.me?.deaf, "headphones", "headphone-off"]] : []).map(([k, off, a, b]) => {
+      $(el, ".me").replaceChildren(...(on ? [["mute", d.me?.mute, "mic", "mic-off"], ["deaf", d.me?.deaf, "headphones", "headphone-off"]] : []).map(([k, off, a, b]) => {
         const btn = h("button", off ? "on" : "");
         btn.dataset.me = k;
         btn.setAttribute("aria-label", k === "mute" ? "Meu microfone" : "Meu fone");
         btn.innerHTML = icon(off ? b : a);
         return btn;
       }));
-      const list = $(el, ".list");
-      list.replaceChildren(...(on ? d.members : []).map((m) => {
-        const b = h("button", `${m.speaking && !m.mute ? "speaking" : ""} ${m.mute ? "muted" : ""}`);
-        b.dataset.user = m.id;
+      for (const [id, b] of el.gente) if (!membros.some((m) => m.id === id)) { b.remove(); el.gente.delete(id); }
+      const linhas = Math.ceil(membros.length / 7);
+      box.style.setProperty("--l", Math.max(1, linhas));
+      membros.forEach((m, i) => {
+        let b = el.gente.get(m.id);
+        if (!b) {
+          b = h("button");
+          b.dataset.user = m.id;
+          b.append(h("i", "rosto"), h("span"));
+          el.gente.set(m.id, b);
+        }
+        const rosto = b.firstChild, calado = m.mute || m.self_mute;
+        if (b.foto !== m.avatar || b.nome !== m.name) {
+          b.foto = m.avatar;
+          b.nome = m.name;
+          rosto.textContent = m.avatar ? "" : [...m.name][0].toUpperCase();
+          rosto.style.backgroundImage = m.avatar ? `url("${encodeURI(m.avatar)}")` : "";
+          b.lastChild.textContent = m.name;
+        }
         b.dataset.muted = m.mute ? "1" : "0";
-        if (m.avatar) { const img = new Image(); img.src = m.avatar; img.alt = ""; b.append(img); }
-        b.append(h("span", "", m.name));
-        if (m.self_mute || m.mute) b.insertAdjacentHTML("beforeend", icon("mic-off"));
-        return b;
-      }));
-      if (!on) list.append(h("div", "empty", d?.status === "ok" ? "Fora de call" : "Discord não conectado"));
+        b.className = `${m.speaking && !m.mute ? "speaking" : ""} ${m.mute ? "muted" : ""}`.trim();
+        b.setAttribute("aria-label", `${m.mute ? "Ativar" : "Mutar"} ${m.name}`);
+        $(b, "svg")?.remove();
+        if (calado) rosto.insertAdjacentHTML("afterend", icon(m.self_deaf ? "headphone-off" : "mic-off"));
+        if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+      });
     },
   },
 };

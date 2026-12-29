@@ -6,6 +6,7 @@ import som from "./som.js";
 import note from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
+import { fila } from "./fila.js";
 import { editar } from "./editar.js";
 import { manete } from "./manete.js";
 import { desliza, dicas, fechaOpcoes } from "./ui.js";
@@ -231,6 +232,7 @@ function onMessage(msg) {
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (!["lvl", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
+  if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
   for (const w of live.values()) w.def.on?.[msg.t]?.(msg.d, w.body, ctx);

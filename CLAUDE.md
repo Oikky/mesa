@@ -116,6 +116,9 @@ parado = hora grande + data + baterias. Ícones grandes dos apps vêm de `server
 A tela do meio tem o visual "3A": hora grande (widget `relogiao`), cartão em pé com o vinil (só o selo gira enquanto
 toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre pela Steam (`jogos.js`,
 `server/jogos.py`; lista em `config/jogos.json`, capas em `config/jogos/`, horas anotadas à mão).
+A da direita é a "Mesa de som" (28/12/2026), na mesma lógica: volume solto e grande, cartões pretos (música, saídas/microfones,
+EQ com dB por faixa e dois cliques = zero), call do Discord em avatares que acendem (só aparece em call) e a fila na gaveta de
+baixo (`fila.js`). Fader (telas do PC e tablet; fixado sempre fica) só pra quem tocou nos últimos 5 min, ou está mutado/no zero (`som` do `audio.py`; `DE_FUNDO` = nunca).
 Nada mais redesenha sem parar (fundo só na troca de cor): o `dwm` ia de 10% a 35% da placa. Sem medidor de volume (`lvl`) e com animação/consulta em ritmo
 baixo: a 25x por segundo travava o mouse. CSS: unidade `cq*` no próprio `.body` mede a janela.
 

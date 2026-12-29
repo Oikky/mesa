@@ -17,12 +17,16 @@ DEFAULT = {
                     ("cartao", 27, 3, 6, 9), ("baterias", 27, 12, 6, 3)]),
     "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
                     ("energia", 8, 6, 8, 2)]),
-    "direita": _items([("mixer", 2, 0, 15, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 15, 3),
-                       ("eq", 17, 8, 10, 3), ("pads", 2, 11, 6, 4), ("fila", 8, 11, 9, 4), ("call", 17, 11, 10, 4)]),
+    "direita": _items([("mixer", 1, 1, 16, 12), ("cartao", 18, 1, 10, 4), ("saidas", 18, 5, 10, 3),
+                       ("eq", 18, 8, 10, 4), ("call", 18, 12, 10, 3)]),
 }
 
 
-WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru"}
+# o padrão da direita até 28/12/2026: quem mexeu em qualquer tela ficou com ele salvo sem ter escolhido
+DIREITA_VELHA = _items([("mixer", 2, 0, 15, 8), ("vinil", 17, 0, 10, 8), ("saidas", 2, 8, 15, 3), ("eq", 17, 8, 10, 3),
+                        ("pads", 2, 11, 6, 4), ("fila", 8, 11, 9, 4), ("call", 17, 11, 10, 4)])
+
+WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru", "vinil", "pads", "fila"}  # os de fora do padrão entram pela galeria
 
 
 def known_id(tela, ident):
@@ -67,6 +71,8 @@ def load():
         items = telas.get(t)
         if isinstance(items, list):  # widget que saiu do programa não estraga o resto
             items = [i for i in items if isinstance(i, dict) and known_id(t, i.get("id"))]
+        if t == "direita" and items == DIREITA_VELHA:
+            items = default
         # tela esvaziada de propósito fica vazia; lixo que sobrou vazio volta ao padrão
         out[t] = items if valid(t, items) and (items or telas.get(t) == []) else default
     city = data.get("cidade")
