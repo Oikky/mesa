@@ -16,9 +16,10 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Tecla Windows engasgando (29/12/2026): cada janela na placa de vídeo do monitor dela (duas cópias do app). A tela de apps não perde mais
       quadro, e o gerenciador de janelas do Windows gasta a metade.
 - [x] Edge prendendo o mouse ao arrastar (29/12/2026): experimento da Microsoft, desligado por política neste PC (ver Armadilhas no CLAUDE.md).
-- [ ] Conferir no uso (29/12): bateria dos dois lados do fone QCY ligado no notebook, e a página do tablet dormindo e acordando com o som
-      (só medida no PC).
-- [ ] Abrir a tela de apps depois de um tempo parado ainda perde 2 a 5 quadros no começo: a placa da NVIDIA acordando. Sempre foi assim.
+- [x] Página do tablet conferida no aparelho (29/12/2026): dorme em silêncio (de 18% pra 2% de um núcleo), acorda com o som, e com música
+      gasta a metade (de 130% pra 65%).
+- [ ] Conferir no uso (29/12): bateria dos dois lados do fone QCY ligado no notebook.
+- [ ] Abrir a tela de apps depois de um tempo parado ainda perde 2 a 5 quadros no começo: parece ser a placa da NVIDIA acordando. Sempre foi assim.
 - [ ] Tarefas da tela do notebook: ainda são os exemplos (`config/tarefas.json`).
 - [x] Cidade do clima: Montes Claros (29/12). (Branch `tela-pc` juntado no `main` em 28/12, pro amigo receber.)
 - [ ] Fundo próprio (`fundo/`, 18/12, sem o Wallpaper Engine): testar com as 3 telas ligadas (só deu pra
