@@ -248,7 +248,8 @@ do CLAUDE.md global (impeccable etc.).
   `nvidia-smi` a cada tanto viraram `cfgmgr32` e `nvml.dll`.
 - Edge que não deixa arrastar a janela e prende o mouse até o Alt+Tab (29/12/2026): não era a Mesa. O `msedge.exe` principal ficava em 100% de um
   núcleo num experimento da Microsoft (`PinpointMediaControlsStableAB`, com YouTube/Spotify aberto). Desligado neste PC pela política
-  `ExperimentationAndConfigurationServiceControl` = 1 (`HKLM\SOFTWARE\Policies\Microsoft\Edge`).
+  `ExperimentationAndConfigurationServiceControl` = 1 (`HKLM\SOFTWARE\Policies\Microsoft\Edge`). Ela só vale depois de apagar,
+  com o Edge fechado, a lista que ele já tinha baixado (`VariationsSeedV2`, `VariationsSafeSeedV2` e `VariationsRuntimeSeedV2` em `User Data`).
 - .bat que roda `git pull` é reescrito no meio da execução (o cmd lê aos pedaços → "-only não é
   reconhecido"): `Atualizar.bat` e `Atualizar tudo.bat` se copiam pro `%TEMP%` e rodam de lá
   (guarda `MESA_COPIA`, pasta em `MESA_DIR`), chamando os outros .bat com caminho completo.

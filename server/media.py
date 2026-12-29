@@ -15,6 +15,7 @@ from winrt.windows.storage.streams import Buffer, InputStreamOptions
 
 TICKS = 10_000_000  # TimeSpan do WinRT vem em unidades de 100 ns
 SETTLE = 5.0        # s que o Windows tem que ficar noutro app pra o "tocando agora" trocar sozinho
+GONE = 3.0          # s que o app mostrado pode sumir da lista do Windows sem o "tocando agora" mudar
 
 SOURCE_NAMES = {
     "spotify": "Spotify",
@@ -60,6 +61,7 @@ class Media:
         self.pinned = None     # app que eu escolhi arrastando no tablet (vale até ele fechar)
         self._cand = None      # app que o Windows diz que é o atual, e desde quando
         self._cand_at = 0.0
+        self._seen_at = 0.0    # última vez que o app mostrado estava na lista do Windows
 
     async def run(self):
         while True:
@@ -96,7 +98,11 @@ class Media:
         hora se o mostrado está parado e o novo está tocando (aí não é pulo, é outro app mesmo)."""
         if not self.manager:
             return None
-        all_ = self._sessions()
+        all_, now = self._sessions(), time.monotonic()
+        if self.shown in all_:
+            self._seen_at = now
+        elif self.shown and now - self._seen_at < GONE:
+            return None  # o navegador some por um instante ao trocar de vídeo: o _poll deixa o cartão como está
         if self.pinned and self.pinned not in all_:
             self.pinned = None
         if self.pinned:
@@ -104,13 +110,12 @@ class Media:
             return all_[self.pinned]
         cur = self.manager.get_current_session()
         cid = cur.source_app_user_model_id if cur else None
-        now = time.monotonic()
         if cid != self._cand:
             self._cand, self._cand_at = cid, now
         segue = cid and cid != self.shown and (
             now - self._cand_at >= SETTLE or tocando(cur) and not tocando(all_.get(self.shown)))
         if self.shown not in all_ or segue:
-            self.shown = cid if cid in all_ else next(iter(all_), None)
+            self.shown, self._seen_at = cid if cid in all_ else next(iter(all_), None), now
         return all_.get(self.shown)
 
     def pick(self, step):
@@ -123,6 +128,8 @@ class Media:
 
     async def _poll(self):
         s = self._session()
+        if s is None and self.shown:
+            return
         if s is None:
             new = {"active": False}
         else:

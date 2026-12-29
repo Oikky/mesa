@@ -1,3 +1,5 @@
+import asyncio
+
 import media
 from media import Status
 
@@ -54,3 +56,40 @@ def test_quem_troca_o_app_mostrado(monkeypatch):
     assert m._session() is spotify
     agora[0] += media.SETTLE
     assert m._session() is youtube
+
+
+def test_app_que_some_por_um_instante_nao_mexe_no_cartao(monkeypatch):
+    agora, mudou = [100.0], []
+    monkeypatch.setattr(media.time, "monotonic", lambda: agora[0])
+    m, spotify, youtube = media.Media(mudou.append), App("Spotify"), App("opera.exe", Status.PLAYING)
+    com, sem = Windows([spotify, youtube], youtube), Windows([spotify], spotify)
+
+    def olha(janela, passou):
+        m.manager = janela
+        agora[0] += passou
+        asyncio.run(m._poll())
+
+    m.manager = com
+    assert m._session() is youtube
+    m.state = {"active": True}
+
+    # o YouTube troca de vídeo: o navegador some da lista por menos de 1 s, e o Windows aponta pro Spotify pausado
+    for _ in range(2):
+        olha(sem, .5)
+        assert (m.shown, mudou) == ("opera.exe", [])
+    m.manager = com
+    assert m._session() is youtube
+
+    # o escolhido arrastando no tablet também não se perde
+    m.pinned = "opera.exe"
+    olha(sem, 1)
+    assert (m.pinned, mudou) == ("opera.exe", [])
+
+    # fechou de verdade: passa pro que sobrou, e sem mais nada o cartão esvazia
+    agora[0] += media.GONE
+    assert m._session() is spotify
+    assert m.pinned is None
+    olha(Windows([]), 1)
+    assert mudou == []
+    olha(Windows([]), media.GONE)
+    assert mudou == [{"active": False}]
