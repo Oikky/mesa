@@ -920,6 +920,12 @@ public class Home extends Activity {
 
     void launch(String k) {
         String[] p = k.split("/", 2);
+        // o ícone da Mesa instalado pelo Chrome abre a tela cheia daqui, que não quebra com as barras do Android
+        if (p[0].startsWith("org.chromium.webapk") && Tela.serve(this)
+                && p[0].equals(Mesa.webApk(this, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Mesa.base(this) + "/"))))) {
+            startActivity(new Intent(this, Tela.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setClassName(p[0], p[1]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

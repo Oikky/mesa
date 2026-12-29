@@ -24,7 +24,10 @@ call do Discord, volume/saída de jogos).
 - App Android (`android-widget/`, sem Gradle: `sh build.sh`): mudou → somar 1 em `VERSION` antes de
   compilar; o APK vai no git e o PC serve em `/app/mesa.apk`. Desde a v7 o app se atualiza sozinho
   ("Atualização do app" na tela inicial → baixa e instala por dentro, o Android só confirma).
-  O widget abre o WebAPK da Mesa direto (sem o Chrome aparecer antes).
+  Desde a v17 a Mesa abre por dentro do app (`Tela.java`, WebView em tela cheia; endereço `.ts.net`, senão o WebAPK): no Chrome,
+  puxar a barra do Android empurrava a página 39 px. O ícone do WebAPK na nossa tela inicial também cai nela. ☰ → "Travar gestos do
+  tablet" = fixação de tela do Android (`mesa-app://trava?on=1`, volta em `window.mesaTrava`); soltar cai na tela de bloqueio,
+  menos neste tablet: `settings put secure lock_to_app_exit_locked 0` (28/12, pedido meu; voltar: `1`).
   Tela inicial (`Home.java`): páginas + grade de células (posição salva em células, prefs `widgets`/`pages`),
   nada se sobrepõe; widgets da Mesa em `Tile.java` (o cartão hora + música é o `card*`); `Wall.java` só
   desenha o fundo e pergunta o estado a cada 2 s.

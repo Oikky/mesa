@@ -301,6 +301,8 @@ public class Mesa extends AppWidgetProvider {
     }
 
     static PendingIntent open(Context c) {
+        if (Tela.serve(c)) return PendingIntent.getActivity(c, 98, new Intent(c, Tela.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         // o app da Mesa instalado pelo Chrome (WebAPK) pega o próprio endereço; sem endereço, abre os Ajustes
         Intent i = base(c).isEmpty() ? new Intent(c, Ajustes.class)
                 : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(base(c) + "/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

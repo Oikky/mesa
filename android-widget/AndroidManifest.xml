@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mesa.widget">
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
   <!-- atualizar o app por dentro dele (o Android sempre pede confirmação) -->
@@ -19,6 +20,11 @@
       android:stateNotNeeded="true" android:resumeWhilePausing="true" android:screenOrientation="unspecified">
       <intent-filter><action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+    <!-- a Mesa em tela cheia (Tela.java): numa tarefa só dela, separada da tela inicial, pra poder ser fixada -->
+    <activity android:name=".Tela" android:label="@string/n_player" android:exported="false" android:launchMode="singleTask"
+      android:taskAffinity="com.mesa.tela" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+      android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"/>
     <receiver android:name=".Ajustes$Instalou" android:exported="false"/>
     <receiver android:name=".Player" android:label="@string/n_player" android:exported="true">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
