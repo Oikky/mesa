@@ -5,8 +5,9 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 ## Esperando o usuário
 - [x] Cápsula no lugar dos botões de cada janela (29/12/2026, `fundo/capsula-fio.cjs`), solta ou maximizada, com maximizar ao vivo e minimizar entrando no ícone da barra. Conferir no uso:
       Discord logado (os ícones do lado dos botões), Steam, Spotify, WhatsApp, Office, jogo em janela.
-- [ ] Tela de bloqueio (religada em 29/12/2026; o `-Remover` tinha rodado sem querer). O caminho do "Bloquear" até a tela viva nos três monitores está testado; falta eu conferir a parte
-      do PIN: apertar "Bloquear", esperar uns 10 segundos, mexer no mouse e ver se ele pede. Desligar: `Bloqueio da Mesa.ps1 -Remover`.
+- [x] Tela de bloqueio nova (29/12/2026): por cima da do Windows, no Win+L, no "Bloquear" e antes do primeiro login, com o PIN digitado nela. Conferida neste PC, inclusive reiniciando. Se algo
+      sair errado a do Windows aparece sozinha (ou Esc), e o motivo fica em `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
+- [ ] Visual novo na linha da colagem que mandei (retrato em blocos, papel, título espaçado; `config/bloqueio/ideias/furina-colagem.webp`, fora do git): começar por rascunhos, **só depois de eu liberar**.
 - [x] Win+Tab de volta ao antigo; a fila com o disco em quem toca música foi pro Alt+Tab, e a barra ganhou prévia das janelas (29/12/2026). Conferir no uso: tocar no Spotify, e com janela minimizada.
 - [x] Widget "Vistos há pouco" e layout "Vinil" na tela do meio (29/12/2026), pelo botão direito.
 - [ ] App v17 (28/12/2026), Mesa por dentro do app: conferir trocar imagem de pad (escolher arquivo) e renomear canal (teclado).

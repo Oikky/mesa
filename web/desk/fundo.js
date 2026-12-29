@@ -137,7 +137,7 @@ export function fundo(canvas, tela, onCor) {
         if (url !== src) return;
         const small = document.createElement("canvas");
         small.width = small.height = 24;
-        const sg = small.getContext("2d");
+        const sg = small.getContext("2d", { willReadFrequently: true });  // na memória: ler da placa esperava ela terminar o resto
         sg.drawImage(img, 0, 0, 24, 24);
         const pontos = sg.getImageData(0, 0, 24, 24).data, cor = corDaCapa(pontos, CINZA);
         // reduzir a 8 px e esticar já borra a capa, sem ctx.filter

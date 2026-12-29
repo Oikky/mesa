@@ -1,14 +1,13 @@
-"""Tela de bloqueio da Mesa (config/bloqueio.on): a foto do céu no Windows e o "Bloquear" pela tela viva.
+"""Tela de bloqueio da Mesa (config/bloqueio.on): a foto do céu no Windows e o "Bloquear".
 
-A foto (o que aparece ao ligar o PC) quem desenha é o fundo/ceu.cjs, de meia em meia hora; aqui ela vai pro Windows, pelo
-PowerShell (o pacote winrt disso puxaria versão nova dos outros). A tela viva é um protetor de tela de verdade
-(fundo/bloqueio, ligado pelo "Bloqueio da Mesa.ps1"): saiu dele, o Windows pede o PIN.
+A foto quem desenha é o fundo/ceu.cjs, de meia em meia hora; aqui ela vai pro Windows, pelo PowerShell (o pacote winrt disso
+puxaria versão nova dos outros). É o que aparece ao ligar o PC, até a tela viva (fundo/bloqueio, um serviço do Windows
+instalado pelo "Bloqueio da Mesa.ps1") abrir por cima.
 """
 import asyncio
 import ctypes
 import os
 import subprocess
-import time
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
@@ -52,26 +51,6 @@ async def cuida():
         await asyncio.sleep(20)
 
 
-def _no_ar(u):
-    v = ctypes.c_int()
-    u.SystemParametersInfoW(0x0072, 0, ctypes.byref(v), 0)  # SPI_GETSCREENSAVERRUNNING
-    return bool(v.value)
-
-
-def _com_senha(u):
-    v = ctypes.c_int()
-    u.SystemParametersInfoW(0x0076, 0, ctypes.byref(v), 0)  # SPI_GETSCREENSAVESECURE
-    return bool(v.value)
-
-
-def bloqueia(u=None, espera=time.sleep):
-    """Bloqueia o PC. Com a tela viva ligada, por ela; qualquer dúvida (sem senha na saída, não abriu), do jeito comum, na hora."""
-    u = u or ctypes.windll.user32
-    if LIGADA.exists() and _com_senha(u):
-        u.PostMessageW(u.GetForegroundWindow() or u.GetDesktopWindow(), 0x0112, 0xF140, 0)  # SC_SCREENSAVE
-        for _ in range(15):
-            espera(.1)
-            if _no_ar(u):
-                return "viva"
-    u.LockWorkStation()
-    return "comum"
+def bloqueia():
+    """Tranca o PC, como o Win+L. A tela viva abre sozinha por cima (fundo/bloqueio)."""
+    ctypes.windll.user32.LockWorkStation()

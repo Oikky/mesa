@@ -210,11 +210,14 @@ pelo título (29/12/2026: dois testes fecharam o meu Edge; o Discord com perfil 
 desligado, como no `main.cjs`. Fechar o app com a thread no meio de uma chamada do Windows derruba com erro: `desliga()` espera ela sair.
 A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
 
-**Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, `config/bloqueio.on`, 29/12/2026): antes do login o Windows só aceita foto, então `fundo/ceu.cjs` desenha o céu da hora de meia em
-meia hora e `server/bloqueio.py` põe como foto de bloqueio (tirou o Destaque do Windows; o de antes fica em `config/bloqueio-antes.json`). O "Bloquear" da Mesa abre a tela viva
-(`web/desk/bloqueio.*`, pelo `fundo/bloqueio`): é um protetor de tela de verdade (`Mesa.scr`, em `%LOCALAPPDATA%\Mesa`) com senha na saída, quem tranca é o Windows; não abriu, bloqueia do
-jeito comum. Não liga por tempo parado. Win+L vai direto pra foto. Testar sem bloquear: `MESA_BLOQUEIO_TESTE=6000` e rodar o `Mesa.scr /s`. O Windows abre ele numa área de trabalho
-separada ("Screen-saver"): foto de tela comum falha lá. Ligar e desligar só pelo meu terminal (o registro do app do Claude é uma cópia). "Não funciona"? Ver primeiro se existe `config/bloqueio.on`. O céu é `ceu.js` + `borrao.js` (WebGL).
+**Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, pede administrador; `config/bloqueio.on`, 29/12/2026): a tela viva (`web/desk/bloqueio.*`) fica **por cima da tela do PIN do Windows**, no
+Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows, com a tela dele embaixo e o teclado nela; mexer o mouse só mostra o campo no disco (pedido meu: nunca
+cair na do Windows). É um serviço, `MesaBloqueio` (`fundo/bloqueio/Vigia.cs`), que mantém um vigia na área segura (`winsta0\winlogon`): trancou, cobre de preto na hora e abre o
+`fundo/bloqueio/main.cjs` por cima. Roda como SYSTEM, então mora em `C:\Program Files\Mesa\bloqueio`: nada dele pode ficar em pasta que programa comum escreve. O PIN ele lê pela
+acessibilidade: quantas bolinhas e a mensagem de erro, nunca as teclas (antes do primeiro login o Windows pode só dizer quem tem o foco: aí conta quantas teclas). Morreu, travou, Esc ou o Windows pediu outra
+coisa: fica a do Windows até destrancar. Diário: `dados\bloqueio.log` lá na pasta dele. A cortina do Windows (a hora, antes do PIN) sai pela política `NoLockScreen`; trancado na tomada, o monitor não apaga.
+Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o `Vigia.cs` ou o `main.cjs`: rodar o ps1 de novo. A foto do céu (`fundo/ceu.cjs` +
+`server/bloqueio.py`) é o que aparece ao ligar o PC até ela abrir. Testar sem trancar: `tests\bloqueio\testar.ps1` (Windows Sandbox, com a trava de verdade). O céu é `ceu.js` + `borrao.js` (WebGL).
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda

@@ -19,7 +19,7 @@ export function lugar(i, f) {
 function grao(el) {
   const n = 256, c = document.createElement("canvas");
   c.width = c.height = n;
-  const g = c.getContext("2d"), img = g.createImageData(n, n);
+  const g = c.getContext("2d", { willReadFrequently: true }), img = g.createImageData(n, n);
   for (let i = 0; i < img.data.length; i += 4) {
     const r = Math.random() + Math.random() - 1;  // triangular: some sem parecer chuvisco
     img.data.fill(r > 0 ? 255 : 0, i, i + 3);

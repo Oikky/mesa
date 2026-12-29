@@ -9,6 +9,7 @@ Como saber se uma mudança na Mesa está certa antes de dizer que está pronta.
 | Tudo de uma vez | `Checar.bat` | ruff + pytest + ESLint; sai com erro se algo falhar |
 | Lint do Python | `.venv\Scripts\python -m ruff check .` | erros, nomes indefinidos, armadilhas (`ruff.toml`) |
 | Testes | `.venv\Scripts\python -m pytest -q` | comportamento das partes que não mexem no Windows (`tests/`) |
+| Tela de bloqueio | `tests\bloqueio\testar.ps1` | instalar, trancar, errar, acertar e as quedas, com a trava de verdade num Windows Sandbox (não tranca o PC; ~1,5 min) |
 | Lint do JS | `npx eslint web extension` | erros no app do tablet e na extensão (`eslint.config.mjs`) |
 | Ferramentas de dev | `pip install -r requirements-dev.txt` e `npm install` | o `Checar.bat` faz sozinho na primeira vez |
 
