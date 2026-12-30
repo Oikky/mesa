@@ -138,7 +138,7 @@ export function pinta(g, { cx, cy, v, raio, astro: medidas, estrelas }) {
 
 /** O que não gira, por cima do céu já pintado no canvas `g`: o mar, que reflete o céu de agora, e os morros dos dois lados.
  *  `mar` = a altura do horizonte, de 0 a 1. */
-export function paisagem(g, mar) {
+export function paisagem(g, mar, morros = true) {
   const w = g.canvas.width, h = g.canvas.height, y0 = Math.round(h * mar), alto = h - y0;
   g.save();
   g.translate(0, y0 * 2);
@@ -156,6 +156,7 @@ export function paisagem(g, mar) {
     g.fillStyle = i % 3 ? `rgba(8,14,44,${.1 + .16 * sorte(i + 3300)})` : `rgba(255,240,215,${.08 + .2 * sorte(i + 3300)})`;
     bolinha(g, sorte(i + 3900) * w, y, l, h * (.0008 + .0022 * p));
   }
+  if (!morros) return;
   // morros: três fileiras de cada lado, a de trás mais clara; descem pro meio, onde o disco nasce
   for (const [n, [altura, ate, cor]] of [[.27, .46, "rgba(40,34,70,.5)"], [.2, .4, "rgba(26,22,48,.72)"], [.13, .33, "rgba(12,12,30,.9)"]].entries()) {
     for (const lado of [0, 1]) {

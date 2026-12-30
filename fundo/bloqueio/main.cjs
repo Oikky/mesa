@@ -42,7 +42,7 @@ function clareia(wins, i = 1) {
 }
 
 function abre() {
-  const velhas = BrowserWindow.getAllWindows(), dono = screen.getPrimaryDisplay().id;
+  const velhas = BrowserWindow.getAllWindows(), dono = screen.getPrimaryDisplay();
   const novas = screen.getAllDisplays().map((d) => new Promise((ok) => {
     const win = new BrowserWindow({ ...d.bounds, opacity: 0, show: false, frame: false, thickFrame: false, resizable: false, focusable: false, skipTaskbar: true, backgroundColor: "#000", webPreferences: { backgroundThrottling: false } });
     win.setBounds(d.bounds);  // ela nasce sem o pedaço da barra do Windows
@@ -54,11 +54,11 @@ function abre() {
       if (await win.webContents.executeJavaScript("globalThis.pronta") !== true) desiste();  // a página não veio
       ok(win);
     });
-    if (d.id === dono) {
+    if (d.id === dono.id) {
       principal = win;
       win.webContents.on("did-finish-load", () => { for (const a of [...avisos.values()]) manda(a); });
     }
-    win.loadURL(`${MESA}/desk/bloqueio.html${d.id === dono ? "" : "?lado"}`);
+    win.loadURL(`${MESA}/desk/bloqueio.html${d.id === dono.id ? "" : `?lado=${d.bounds.x < dono.bounds.x ? "e" : "d"}`}`);
   }));
   Promise.all(novas).then((wins) => {
     clareia(wins);

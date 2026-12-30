@@ -396,7 +396,7 @@ class Manete:
         """Chamado da thread que lê a manete."""
         f = janelas.frente()
         self.area = f == "area"
-        return "mesa" if self.base() else f if f == "jogo" else ""
+        return f if f == "trancado" else "mesa" if self.base() else f if f == "jogo" else ""
 
     async def mudou(self):
         if not self.base():

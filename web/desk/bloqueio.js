@@ -1,5 +1,5 @@
 // A tela de bloqueio viva: mesmos dados das telas (música, clima, bateria) pelo /ws. Sem música, o céu pintado gira com a
-// hora; com música, o disco leva a capa e o fundo as luzes na cor dela. ?lado = monitor que não é o principal, só o fundo (céu ou luzes).
+// hora; com música, o disco leva a capa e o fundo as luzes na cor dela. ?lado=e|d = monitor à esquerda ou à direita do principal, só o fundo (céu ou luzes).
 // ?foto = parada, pra virar a foto de bloqueio do Windows (fundo/ceu.cjs espera o título "pronta").
 import { borrao } from "./borrao.js";
 import { paisagem, pinta, pintaSelo, texto, volta } from "./ceu.js";
@@ -9,45 +9,61 @@ import { vitrola } from "./meio.js";
 import { cobre } from "./relogio.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 
-const q = new URLSearchParams(location.search), FOTO = q.has("foto"), raiz = document.documentElement;
+const q = new URLSearchParams(location.search), FOTO = q.has("foto"), LADO = q.get("lado"), raiz = document.documentElement;
 raiz.classList.toggle("foto", FOTO);
-raiz.classList.toggle("lado", q.has("lado"));
+raiz.classList.toggle("lado", LADO !== null);
 const MAR = .78;  // o céu gira em volta de um ponto na linha do mar: na virada, um astro se põe enquanto o outro nasce
 const tela = $(document, "#ceu"), selo = $(document, "canvas.selo"), capa = $(document, "i.selo"), liso = document.createElement("canvas"), gira = vitrola(capa, true);
 // o nascer e o pôr do sol de antes: ao ligar o PC a Mesa ainda não está no ar pra dizer
 let sol = JSON.parse(localStorage.getItem("sol") || "{}"), st = {}, video = null, at = 0, gap = 0, agora = null, alvo = 0, girando = false, feito = "";
 
 // O PIN. As teclas vão pra tela do Windows, que está embaixo desta; o vigia (fundo/bloqueio/Vigia.cs) conta o que ela mostra.
-const entra = $(document, ".entra"), frase = $(document, ".pin p"), bolas = $(document, ".bolas");
-let campo = "PIN", sono = 0;
+const entra = $(document, ".entra"), frase = $(document, ".pin p"), bolas = $(document, ".bolas"), numeros = $(document, ".numeros");
+let campo = "PIN", sono = 0, toques = 0;
+const tem = (c) => raiz.classList.contains(c), LADOS = { cima: 0, direita: 90, baixo: 180, esquerda: 270 };
+/** Um botão da manete, desenhado como nela. */
+const tecla = (t) => (t in LADOS ? `<b class="tecla dpad" style="rotate:${LADOS[t]}deg">${icon("dpad")}</b>` : `<b class="tecla ${t}">${t === "menu" ? icon(t) : t}</b>`);
 const oque = () => (campo.includes("PIN") ? "o PIN" : "a senha");
-const dica = (acordada) => { entra.innerHTML = acordada ? "Esc mostra a tela do Windows" : `${icon("lock")}É só digitar ${oque()}`; };
-dica(false);
+const dica = () => { entra.innerHTML = tem("manete") ? `${tecla("B")}apaga &nbsp;${tecla("menu")}entra` : tem("acordada") ? "Esc mostra a tela do Windows" : `${icon("lock")}É só digitar ${oque()}`; };
+const pede = () => { if (!tem("errou")) frase.textContent = `Digite ${oque()}`; };
+dica();
+// de 1 a 0, com os mesmos botões do teclado de manete do Windows (a lista do Vigia.cs)
+numeros.innerHTML = ["cima", "esquerda", "baixo", "direita", "LT", "RT", "LB", "RB", "Y", "X"].map((t, n) => `<span style="--n:${n}"><i>${(n + 1) % 10}</i>${tecla(t)}</span>`).join("");
 /** Alguém chegou: mostra o campo; sem ninguém por 8 s, some de novo. */
 function acorda() {
-  if (!raiz.classList.contains("acordada")) swap(entra, () => dica(true));
-  raiz.classList.add("acordada");
+  if (!tem("acordada")) { raiz.classList.add("acordada"); swap(entra, dica); }
   clearTimeout(sono);
   sono = setTimeout(() => {
-    if (bolas.children.length) return acorda();
+    if (bolas.children.length || tem("manete")) return acorda();
     raiz.classList.remove("acordada", "errou");
-    swap(entra, () => dica(false));
+    swap(entra, dica);
   }, 8000);
 }
 const AVISOS = {
   mexeu: acorda,
+  /** `que`: "1" a manete assumiu, "a" ela pôs um número, "" largou. Qual número, a tela não mostra: tem gente olhando. */
+  manete(que = "") {
+    if (tem("manete") !== Boolean(que)) {
+      raiz.classList.toggle("manete");
+      swap(entra, dica);
+      pede();
+    }
+    if (que) acorda();
+    if (que === "a") raiz.style.setProperty("--toques", ++toques);  // o brilho do vinil anda um passo
+  },
   campo(nome, n) {
-    if (campo !== nome) { campo = nome; dica(raiz.classList.contains("acordada")); }
+    if (campo !== nome) { campo = nome; dica(); }
     raiz.classList.remove("espera");
     while (bolas.children.length > n) bolas.lastChild.remove();
     while (bolas.children.length < Math.min(n, 24)) bolas.append(h("i"));
     if (n > 0) { raiz.classList.remove("errou"); acorda(); }
-    if (!raiz.classList.contains("errou")) frase.textContent = `Digite ${oque()}`;
+    pede();
   },
   espera() { raiz.classList.add("espera"); },  // conferindo
   erro(texto) {
     bolas.replaceChildren();
     frase.textContent = texto;
+    frase.classList.toggle("longa", texto.length > 45);
     raiz.classList.remove("espera");
     raiz.classList.add("errou");
     acorda();
@@ -65,9 +81,12 @@ function desenha() {
   if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
   liso.width = w; liso.height = h;
   const g = liso.getContext("2d");
-  pinta(g, { cx: w / 2, cy: h * MAR, v: agora, raio: Math.hypot(w / 2, h * MAR) + 2, astro: [h * .67, h * .125], estrelas: 420 });
-  paisagem(g, MAR);
-  if (mao) mao(liso, w / 2, h * 1.04, .2); else tela.getContext("2d")?.drawImage(liso, 0, 0);
+  // nos monitores do lado o céu continua: gira em volta do disco, que está no principal, pra fora daqui. E sem os morros: sem o
+  // disco na frente eles são uma faixa preta de ponta a ponta
+  const cx = w * ({ e: 1.15, d: -.15 }[LADO] ?? .5);
+  pinta(g, { cx, cy: h * MAR, v: agora, raio: Math.hypot(Math.max(cx, w - cx), h * MAR) + 2, astro: [h * .67, h * .125], estrelas: LADO ? 800 : 420 });
+  paisagem(g, MAR, LADO === null);
+  if (mao) mao(liso, cx, h * 1.04, .2); else tela.getContext("2d")?.drawImage(liso, 0, 0);
   if (selo.clientWidth) pintaSelo(selo, agora, selo.clientWidth);
 }
 /** Vira até a hora certa, devagar no fim; parado não desenha nada. */

@@ -318,8 +318,12 @@ def _exe(pid):
 
 
 def frente():
-    """O que está na frente, pra manete: "area" (área de trabalho), "jogo" (em janela ou não) ou ""."""
+    """O que está na frente, pra manete: "area" (área de trabalho), "jogo" (em janela ou não), "trancado" (a tela do PIN) ou ""."""
     u = ctypes.windll.user32
+    mesa = u.OpenInputDesktop(0, False, 0x100)
+    if not mesa:
+        return "trancado"
+    u.CloseDesktop(mesa)
     h, classe = u.GetForegroundWindow(), ctypes.create_unicode_buffer(64)
     u.GetClassNameW(h, classe, 64)
     if classe.value in ("Progman", "WorkerW"):

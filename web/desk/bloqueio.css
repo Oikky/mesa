@@ -28,7 +28,7 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 .disco svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: .6; stroke-linecap: round; }
 .vai { stroke-dasharray: calc(var(--p, 0) * 100) 100; }
 /* o PIN, em cima do disco: a frase e as bolinhas no mesmo lugar */
-.pin { position: absolute; left: 50%; top: 65.5vh; width: 52vh; translate: -50% -50%; display: grid; place-items: center; text-align: center; opacity: 0; scale: .97; transition: opacity .3s ease, scale .3s cubic-bezier(.23, 1, .32, 1); }
+.pin { position: absolute; left: 50%; top: 65.5vh; width: 52vh; translate: -50% calc(-50% + var(--desce)); display: grid; place-items: center; text-align: center; opacity: 0; scale: .97; transition: opacity .3s ease, scale .3s cubic-bezier(.23, 1, .32, 1), translate .3s cubic-bezier(.23, 1, .32, 1); }
 .acordada .pin { opacity: 1; scale: 1; }
 .pin > * { grid-area: 1 / 1; }
 .pin p { font-size: 2.4vh; font-weight: 600; text-wrap: balance; transition: opacity .15s ease; }
@@ -40,11 +40,32 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 @keyframes bola { from { opacity: 0; scale: .5; } }
 @keyframes confere { to { opacity: .35; } }
 @keyframes nega { 20% { transform: translateX(-1.4vh); } 45% { transform: translateX(1.1vh); } 70% { transform: translateX(-.6vh); } }
+/* a manete: os números em volta do disco, como num telefone antigo, e por dentro o botão de cada um */
+.numeros { position: absolute; left: 50%; top: 104vh; }
+.numeros span { display: contents; }
+.numeros :is(i, b) { --g: calc((var(--n) - 4.5) * 15deg); position: absolute; opacity: 0; translate: calc(sin(var(--g)) * var(--r) - 50%) calc(cos(var(--g)) * var(--r) * -1 - 50%); scale: .8;
+  transition: opacity .16s ease, scale .2s cubic-bezier(.23, 1, .32, 1); }
+.numeros i { --r: 48vh; font: 600 5.4vh/1 Antonio, sans-serif; }
+.numeros b { --r: 39.8vh; font-size: 1.9vh; }
+/* abre do meio pras pontas e some de uma vez */
+.manete .numeros :is(i, b) { opacity: 1; scale: 1; transition-delay: calc(max(var(--n) - 4.5, 4.5 - var(--n)) * 28ms); }
+.brilho { position: absolute; inset: 0; border-radius: 50%; opacity: 0; rotate: calc(var(--toques, 0) * 30deg); background: repeating-conic-gradient(#fff0 0 14deg, #ffffff2e 30deg, #fff0 46deg 60deg);
+  mask: radial-gradient(closest-side, #0000 48%, #000 60% 95%, #0000 96%); transition: opacity .3s ease, rotate .35s cubic-bezier(.23, 1, .32, 1); }
+.manete .brilho { opacity: 1; }
+.pin { --desce: 0vh; }
+.manete .pin { --desce: 7vh; width: 40vh; }
+.manete .longa { font-size: 1.8vh; }
+.tecla { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; border: .12em solid; border-radius: 1em; font-size: .8em; font-weight: 600; line-height: 1; vertical-align: .08em; }
+.tecla:is(.LB, .RB, .LT, .RT) { min-width: 2.3em; border-radius: .9em .4em .4em .4em; }
+.tecla:is(.RB, .RT) { border-radius: .4em .9em .4em .4em; }
+.tecla:is(.LT, .RT) { height: 2.1em; }
+.tecla.dpad { border: 0; }
+.dpad .ic { width: 1.9em; height: 1.9em; stroke-width: 1.8; }
 .musica { position: absolute; left: 3.4vw; bottom: 5.5vh; width: 17vw; text-shadow: 0 1px 10px #000a; opacity: 0; transition: opacity 1s ease; }
 .tocando .musica { opacity: 1; }
 .musica b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 2.5vh; font-weight: 600; line-height: 1.25; margin-bottom: .6vh; }
 .canto { position: absolute; right: 3.4vw; bottom: 5.5vh; display: grid; justify-items: end; gap: 1.4vh; text-shadow: 0 1px 10px #000a; }
 .canto p { display: flex; align-items: center; gap: .6em; }
 /* a foto: o Windows escreve a hora dele por cima, então só o céu e o disco. Tela do lado: só o céu */
-.foto :is(.dia, .alta, .pin, .musica, .canto, .disco svg), .lado .cena { display: none; }
+.foto :is(.dia, .alta, .pin, .numeros, .brilho, .musica, .canto, .disco svg), .lado .cena { display: none; }
 @media (prefers-reduced-motion: reduce) { .pin, .bolas i { animation: none !important; } * { transition: none !important; } }

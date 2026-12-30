@@ -170,7 +170,7 @@ B volta, X opções, Y todos os apps, LB/RB troca apps ↔ janelas (na área de 
 última linha entra na barra. Na tela inicial só funciona com a área de trabalho na frente. Não depende do foco da janela.
 Num programa comum a manete vira mouse e teclado (`Mouse`): analógico esquerdo move, direito rola, A clica, X botão direito, B volta,
 Y teclado na tela (`web/desk/teclado.js`, dentro da janela da barra; o do Windows parava a manete; quem digita é `janelas.digita`), setas, ☰ Enter, LB Esc, RB janelas; os dois analógicos apertados desligam/ligam.
-Jogo (pasta da Steam/Epic/Xbox ou cobrindo a tela, `janelas._do_jogo`) não recebe nada disso.
+Jogo (pasta da Steam/Epic/Xbox ou cobrindo a tela, `janelas._do_jogo`) não recebe nada disso. Com o PC trancado (`janelas.frente()` = "trancado") a Mesa não ouve a manete: ela é da tela de bloqueio.
 A Steam disputava o botão Xbox: desliguei lá "Botão Guia coloca Steam em 1º plano" (Controle → avançadas).
 **Bandeja** (seta ao lado da capa, `server/bandeja.py`): com a barra do Windows escondida o Windows 11 não entrega os ícones
 dos apps em segundo plano. A Mesa cria uma janela `Shell_TrayWnd` na frente da do Explorer, anota os avisos dos programas
@@ -211,13 +211,13 @@ desligado, como no `main.cjs`. Fechar o app com a thread no meio de uma chamada 
 A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
 
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, pede administrador; `config/bloqueio.on`, 29/12/2026): a tela viva (`web/desk/bloqueio.*`) fica **por cima da tela do PIN do Windows**, no
-Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows, com a tela dele embaixo e o teclado nela; mexer o mouse só mostra o campo no disco (pedido meu: nunca
-cair na do Windows). É um serviço, `MesaBloqueio` (`fundo/bloqueio/Vigia.cs`), que mantém um vigia na área segura (`winsta0\winlogon`): trancou, cobre de preto na hora e abre o
-`fundo/bloqueio/main.cjs` por cima. Roda como SYSTEM, então mora em `C:\Program Files\Mesa\bloqueio`: nada dele pode ficar em pasta que programa comum escreve. O PIN ele lê pela
-acessibilidade: quantas bolinhas e a mensagem de erro, nunca as teclas (antes do primeiro login o Windows pode só dizer quem tem o foco: aí conta quantas teclas). Morreu, travou, Esc ou o Windows pediu outra
-coisa: fica a do Windows até destrancar. Diário: `dados\bloqueio.log` lá na pasta dele. A cortina do Windows (a hora, antes do PIN) sai pela política `NoLockScreen`; trancado na tomada, o monitor não apaga.
-Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o `Vigia.cs` ou o `main.cjs`: rodar o ps1 de novo. A foto do céu (`fundo/ceu.cjs` +
-`server/bloqueio.py`) é o que aparece ao ligar o PC até ela abrir. Testar sem trancar: `tests\bloqueio\testar.ps1` (Windows Sandbox, com a trava de verdade). O céu é `ceu.js` + `borrao.js` (WebGL).
+Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows; mexer o mouse só mostra o campo no disco (pedido meu: nunca cair na do Windows). Falhou qualquer coisa, ou Esc:
+fica a do Windows até destrancar. **Antes de mexer, ler `docs/tela-de-bloqueio.md`**: como funciona, como testar sem trancar e o que o Windows apronta. Diário: `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
+Roda como SYSTEM naquela pasta: nada dele pode ficar em pasta que programa comum escreve. Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o
+`fundo/bloqueio/Vigia.cs` ou o `main.cjs`: rodar o ps1 de novo.
+**Pela manete** (pedido meu: a sequência de botões do Windows, no nosso visual): 1 a 4 no direcional (↑ ← ↓ →), 5 LT, 6 RT, 7 LB, 8 RB, 9 Y, 0 X; B ou ⧉ apaga, ☰ confirma; o número apertado não acende (tem gente
+olhando). Campo de senha (não PIN) fica com o do Windows. Com mais de um monitor o céu é um só: gira em volta do disco, e os do lado mostram a continuação dele, sem morros (`?lado=e|d`). O céu é `ceu.js` +
+`borrao.js` (WebGL); a foto dele (`fundo/ceu.cjs` + `server/bloqueio.py`) é o que aparece ao ligar o PC até a tela abrir.
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda
@@ -249,6 +249,8 @@ do CLAUDE.md global (impeccable etc.).
   `--mute-audio`. Não mandar estado falso de YouTube pro `/yt` enquanto tem aba real tocando (o tablet
   de verdade pisca entre os dois vídeos).
 - Nunca testar reiniciar/desligar/bloquear o PC. Pads que abrem apps fechados vão abrir de verdade.
+- **O que tranca, instala serviço ou driver, ou mexe no registro: num Windows Sandbox**, nunca neste PC (gostei muito desse jeito, 30/12/2026). `tests\sandbox.ps1 -Abre`,
+  `-Roda 'comando'` ou `-Roda arquivo.ps1`, `-Fecha`; o que ele não imita e as manhas estão em `docs/tela-de-bloqueio.md`.
 - Ferramentas de teste ficam no scratchpad (cliente WS do estado, screenshots).
 
 ## Armadilhas já resolvidas (não repetir)

@@ -147,7 +147,7 @@ def _rodar(frente, avisa, mudou):
             ligadas = [i for i in range(4) if le(i, ctypes.byref(Estado())) == 0]
         if agora >= olha:
             olha = agora + 0.2
-            nova = frente()  # "mesa", "jogo" ou "" (qualquer outro programa: vira mouse)
+            nova = frente()  # "mesa", "jogo", "trancado" ou "" (qualquer outro programa: vira mouse)
             if nova != onde:
                 onde = nova
                 mouse.solta()
@@ -163,7 +163,8 @@ def _rodar(frente, avisa, mudou):
                 botoes |= junta(e.botoes, *((0, 0) if onde == "" and mouse.ligado else (e.lx, e.ly)))
                 eixos = max(eixos, (e.lx, e.ly, e.rx, e.ry), key=lambda v: sum(map(abs, v)))
         dt, antes = min(.1, agora - antes), agora
-        for nome, desce in leitor.passo(botoes, agora, onde == "jogo"):
+        avisos = leitor.passo(botoes, agora, onde == "jogo")
+        for nome, desce in () if onde == "trancado" else avisos:  # ali ela é da tela de bloqueio (fundo/bloqueio/Vigia.cs)
             if onde == "mesa" or nome == "guia" or not desce:
                 avisa(nome, desce)
             if onde == "":
@@ -175,7 +176,7 @@ def _rodar(frente, avisa, mudou):
                     mouse.botao(nome, desce, bool(botoes & BOTOES["guia"]))
         if onde == "":
             mouse.move(*eixos, dt)
-        time.sleep(0.05 if onde == "jogo" else 0.016 if onde == "mesa" else 0.01 if any(abs(v) > 6000 for v in eixos) else 0.03)
+        time.sleep(0.05 if onde in ("jogo", "trancado") else 0.016 if onde == "mesa" else 0.01 if any(abs(v) > 6000 for v in eixos) else 0.03)
 
 
 def ligar(frente, avisa, mudou):
