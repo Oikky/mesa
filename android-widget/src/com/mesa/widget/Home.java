@@ -76,6 +76,7 @@ public class Home extends Activity {
     float px0, py0, pageStart;
     int slop;
     GestureDetector g;
+    android.app.Dialog som;  // painel do som do tablet (aberto pelo widget dele)
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -198,6 +199,10 @@ public class Home extends Activity {
     @Override protected void onStart() { super.onStart(); host.startListening(); }
 
     @Override protected void onStop() { super.onStop(); host.stopListening(); }
+
+    @Override protected void onDestroy() { if (som != null) som.dismiss(); super.onDestroy(); }
+
+    void abreSom() { if (som == null || !som.isShowing()) som = Som.abre(this, false); }
 
     @Override protected void onResume() {
         super.onResume();

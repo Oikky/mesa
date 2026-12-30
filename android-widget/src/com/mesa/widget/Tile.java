@@ -23,10 +23,10 @@ import java.util.Locale;
  */
 class Tile extends View {
     // "card*": o cartão de hora + música (antes desenhado pelo papel de parede), em 4 versões
-    static final String[] KINDS = {"card", "card-pc", "card-tab", "card-hora", "agora", "vinil", "relogio", "data", "baterias"};
+    static final String[] KINDS = {"card", "card-pc", "card-tab", "card-hora", "agora", "vinil", "relogio", "data", "baterias", "som"};
     static final String[] NAMES = {"Hora e música · troca arrastando", "Hora e música do PC", "Hora e música do tablet", "Só a hora",
-            "Tocando agora", "Vinil", "Relógio", "Calendário", "Baterias"};
-    static final int[][] CELLS = {{12, 3}, {12, 3}, {12, 3}, {12, 3}, {4, 4}, {3, 3}, {3, 3}, {3, 3}, {6, 3}};  // tamanho inicial em células da grade
+            "Tocando agora", "Vinil", "Relógio", "Calendário", "Baterias", "Som do tablet"};
+    static final int[][] CELLS = {{12, 3}, {12, 3}, {12, 3}, {12, 3}, {4, 4}, {3, 3}, {3, 3}, {3, 3}, {6, 3}, {6, 3}};  // tamanho inicial em células da grade
     static final int PC = 0, TAB = 1, HORA = 2;
 
     final String kind;
@@ -75,6 +75,7 @@ class Tile extends View {
                 case "vinil": vinil(d, s); break;
                 case "relogio": relogio(d); break;
                 case "data": data(d); break;
+                case "som": som(d); break;
                 default: baterias(d, s);
             }
             cv.restore();
@@ -411,11 +412,114 @@ class Tile extends View {
         }
     }
 
+    // ---------------- som do tablet ----------------
+
+    static final float SOM_X0 = 30, SOM_X1 = 570, SOM_Y = 142;  // trilho do volume, em u
+    String saida = "";
+    int vol, volMax = 1;
+    boolean mudo, somDrag;
+    long somLido;
+
+    /** Lê o Android no máximo 2x por segundo (cada pergunta vai até outro processo); no dedo, vale o que o dedo pôs. */
+    void leSom() {
+        long t = SystemClock.uptimeMillis();
+        if (somLido != 0 && t - somLido < 450) return;
+        somLido = t;
+        android.media.AudioManager m = Som.am(getContext());
+        saida = Som.saidaAtual(getContext());
+        mudo = Som.mudo(getContext());
+        volMax = Math.max(1, m.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        if (!somDrag) vol = m.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+    }
+
+    void som(Draw d) {
+        leSom();
+        float u = d.u, x0 = SOM_X0 * u, x1 = SOM_X1 * u, y = SOM_Y * u, f = Math.min(1, vol / (float) volMax);
+        glow(d, 0, 0, d.W * .8f, .3f);
+        d.label("Saída do tablet", x0, 44 * u, 380 * u);
+        TextPaint n = new TextPaint(d.paint(Draw.interSemi, 27 * u, Color.WHITE));
+        d.cv.drawText(TextUtils.ellipsize(saida, n, 420 * u, TextUtils.TruncateAt.END).toString(), x0, 80 * u, n);
+        Paint pc = d.paint(Draw.interSemi, 27 * u, Color.WHITE);
+        pc.setTextAlign(Paint.Align.RIGHT);
+        pc.setFontFeatureSettings("tnum");
+        d.cv.drawText(Math.round(f * 100) + "%", x1, 80 * u, pc);
+        // volume: trilho com a capa clara de fader
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float hx = x0 + 14 * u + (x1 - x0 - 28 * u) * f;
+        p.setColor(Draw.W18);
+        d.cv.drawRoundRect(x0, y - 5 * u, x1, y + 5 * u, 5 * u, 5 * u, p);
+        p.setColor(Color.WHITE);
+        d.cv.drawRoundRect(x0, y - 5 * u, hx, y + 5 * u, 5 * u, 5 * u, p);
+        p.setColor(0xFFDCDEE0);
+        d.cv.drawRoundRect(hx - 14 * u, y - 24 * u, hx + 14 * u, y + 24 * u, 7 * u, 7 * u, p);
+        p.setColor(0xFF111112);
+        d.cv.drawRect(hx - 1.5f * u, y - 15 * u, hx + 1.5f * u, y + 15 * u, p);
+        somBotao(d, 0, R.drawable.ic_speaker, "Trocar saída", false);
+        somBotao(d, 1, mudo ? R.drawable.ic_mic_off : R.drawable.ic_mic, mudo ? "Mic mutado" : "Mutar mic", mudo);
+        somBotao(d, 2, R.drawable.ic_sliders, "Mais", false);
+    }
+
+    void somBotao(Draw d, int i, int icone, String nome, boolean on) {
+        float u = d.u, w = 172 * u, x = SOM_X0 * u + i * (w + 12 * u), y = 196 * u, h = 74 * u;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(on ? 0xFFDCDEE0 : 0x26FFFFFF);
+        d.cv.drawRoundRect(x, y, x + w, y + h, 16 * u, 16 * u, p);
+        int cor = on ? 0xFF111112 : Color.WHITE;
+        Paint t = d.paint(Draw.interSemi, 17 * u, cor);
+        float tw = t.measureText(nome), ini = x + (w - tw - 34 * u) / 2;
+        d.icon(icone, ini + 12 * u, y + h / 2, 24 * u, cor);
+        d.cv.drawText(nome, ini + 34 * u, y + h / 2 + 6 * u, t);
+    }
+
+    boolean somTouch(MotionEvent e) {
+        float u = box.height() / 300f, x = (e.getX() - box.left) / u, y = (e.getY() - box.top) / u;
+        boolean fader = Math.abs((downY - box.top) / u - SOM_Y) < 40;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX(); downY = e.getY(); moved = false; somDrag = false;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(e.getX() - downX, e.getY() - downY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) moved = true;
+                // no trilho, arrastar de lado é o volume: a tela inicial não troca de página
+                if (!somDrag && fader && moved && Math.abs(e.getX() - downX) > Math.abs(e.getY() - downY)) {
+                    somDrag = true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (somDrag) somVolume(x);
+                break;
+            case MotionEvent.ACTION_UP:
+                if (!somDrag && !moved) {
+                    if (fader) somVolume(x);
+                    else if (y > 190 && y < 276 && x > SOM_X0 && x < SOM_X1) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        int i = Math.min(2, (int) ((x - SOM_X0) / 184));
+                        if (i == 1) Som.mic(getContext());
+                        else if (i == 0) Som.troca((android.app.Activity) getContext());
+                        else ((Home) getContext()).abreSom();
+                    }
+                }
+                somDrag = false; somLido = 0;
+                break;
+            case MotionEvent.ACTION_CANCEL: somDrag = false; break;
+            default:
+        }
+        invalidate();
+        return true;
+    }
+
+    void somVolume(float x) {
+        int v = Math.round(Math.max(0, Math.min(1, (x - SOM_X0 - 14) / (SOM_X1 - SOM_X0 - 28))) * volMax);
+        if (v == vol) return;
+        vol = v;
+        Som.volume(getContext(), android.media.AudioManager.STREAM_MUSIC, v);
+    }
+
     // ---------------- toque ----------------
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false;  // prévia da galeria
         if (kind.startsWith("card")) return cardTouch(e);
+        if ("som".equals(kind)) return somTouch(e);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) return true;
         if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
         float u = box.height() / 300f, x = e.getX() - box.left, y = e.getY() - box.top;

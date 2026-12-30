@@ -37,6 +37,8 @@ call do Discord, volume/saída de jogos).
   o cartão hora + música tem 4 versões (PC, Tablet, Só a hora, "Tudo junto" que troca arrastando pro
   lado e pula sozinho pro que começa a tocar); segurar um app = menu (pôr na tela, informações,
   desinstalar). Widget de baterias mostra fones e a caneta (Bluetooth, só quando conectada).
+  Som do próprio tablet (`Som.java`, v18): widget `som` e painel (saídas, volumes, mutar microfone), também pela Mesa (`mesa-app://som`). O Android não deixa
+  app nenhum trocar a saída ou o microfone dos outros: a saída troca pela janela dele (`showSystemOutputSwitcher`), o microfone só dá pra mutar.
 - Atualizar um PC: `Atualizar tudo.bat` (git pull + `Atualizar.bat` + recria a tarefa de ligar no login).
 - Mudou algo em `web/`: o tablet recarrega sozinho (versão no endereço do CSS/JS + aviso pelo WS).
   Mudou algo em `server/`: reiniciar com os .bat (o tablet reconecta sozinho).

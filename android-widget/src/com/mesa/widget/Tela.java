@@ -27,6 +27,7 @@ import java.util.Collections;
 /**
  * A Mesa em tela cheia por dentro deste app. Pelo Chrome (WebAPK), puxar a barra do Android empurrava a página
  * 39 px pra baixo, e às vezes ficava assim (medido em 28/12/2026): aqui as barras passam por cima.
+ * mesa-app://som abre o painel do som do tablet.
  * A página pede a trava com mesa-app://trava?on=1 e recebe o estado em window.mesaTrava(true|false).
  */
 public class Tela extends Activity {
@@ -35,6 +36,7 @@ public class Tela extends Activity {
     private ValueCallback<Uri[]> escolha;
     private String host = "";
     private boolean falhou;
+    private android.app.Dialog som;  // painel do som do tablet (Som.java)
 
     /** Só pelo Tailscale: o certificado próprio da Mesa (endereço de IP) o WebView recusa. */
     static boolean serve(Context c) {
@@ -73,7 +75,7 @@ public class Tela extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);  // o vídeo do YouTube acompanha o do PC sozinho
         s.setTextZoom(100);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " MesaApp/17");
+        s.setUserAgentString(s.getUserAgentString() + " MesaApp/18");
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);  // player do YouTube
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -81,6 +83,7 @@ public class Tela extends Activity {
                 if (!r.isForMainFrame()) return false;
                 if ("mesa-app".equals(u.getScheme())) {
                     if ("trava".equals(u.getHost())) trava("1".equals(u.getQueryParameter("on")));
+                    else if ("som".equals(u.getHost()) && (som == null || !som.isShowing())) som = Som.abre(Tela.this, true);
                     return true;
                 }
                 if (host.equals(u.getHost())) return false;
@@ -184,5 +187,5 @@ public class Tela extends Activity {
 
     @Override protected void onPause() { super.onPause(); if (raiz != null) raiz.removeCallbacks(olha); CookieManager.getInstance().flush(); }
 
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (som != null) som.dismiss(); if (web != null) web.destroy(); super.onDestroy(); }
 }

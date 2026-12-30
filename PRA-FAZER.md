@@ -3,6 +3,10 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
+- [ ] **App v18, som do tablet** (30/12/2026): código pronto (`Som.java`: widget "Som do tablet", painel, tecla no menu da Mesa), falta gerar o APK no PC,
+      onde está a chave de assinatura: pôr `18` em `android-widget/VERSION`, `sh build.sh` e commitar o APK junto (VERSION sem o APK novo faz o tablet pedir
+      atualização sem fim). Até lá o tablet usa o app separado "Som do tablet" (`com.mesa.som`, mesmo painel): desinstalar quando a v18 entrar.
+- [ ] Som do tablet no aparelho: "Trocar saída" abre a janela do Android? Mutar o microfone vale numa call? (só testado em Android simulado)
 - [ ] App v17 (28/12/2026), Mesa por dentro do app: conferir trocar imagem de pad (escolher arquivo) e renomear canal (teclado).
 - [ ] Teclado K617 na cor da música (13/12): cor do fundo pulsando nos graves (botão na capa troca pro desenho); EQ do teclado no botão ao lado: testar o "ouvir"; conferir no teclado (ritmo,
       digitação sem engasgo, religar o cabo).
