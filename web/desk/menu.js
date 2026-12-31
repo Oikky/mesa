@@ -2,6 +2,7 @@
 import { $, h, icon, botaoJogo, dicas, fechaOpcoes, itensJogo, opcoes as menuDe, teima } from "./ui.js";
 
 import { manete } from "./manete.js";
+import { conta, escreve } from "./conta.js";
 
 const main = $(document, "main"), campo = $(main, "input"), ul = $(main, "ul"), soltos = $(main, ".soltos"), estante = $(main, ".biblioteca");
 const jogosEl = $(document, ".jogos"), energia = $(document, ".energia"), opcoes = $(document, ".opcoes");
@@ -87,6 +88,38 @@ function desenhaEstante(q, novo) {
   if (novo) estante.scrollTop = 0;
 }
 
+// o resultado da conta vai pra área de transferência; "Copiado" fica um instante na linha e a tela fecha
+let copiado = "", sai = 0;
+const esquece = () => { clearTimeout(sai); copiado = ""; };
+function copia(r) {
+  const pelaCaixa = () => {  // sem o navigator.clipboard (foco, permissão), do jeito antigo
+    const t = h("textarea");
+    t.value = r;
+    document.body.append(t);
+    t.select();
+    document.execCommand("copy");
+    t.remove();
+    campo.focus();
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(r).catch(pelaCaixa);
+  else pelaCaixa();
+  esquece();
+  copiado = r;
+  acha();
+  sai = setTimeout(() => { esquece(); fechar(); }, 600);
+}
+function linhaConta({ r, texto }, marcada) {
+  const li = h("li", marcada ? "sel conta" : "conta"), nome = h("span");
+  li.insertAdjacentHTML("afterbegin", icon("calculator"));
+  nome.append(h("b", "", `= ${r}`), h("small", "", texto));
+  const aviso = h("kbd", "", copiado === r ? "Copiado" : marcada ? "Enter" : "");
+  aviso.setAttribute("aria-live", "polite");
+  li.append(nome, aviso);
+  li.onclick = () => copia(r);
+  li.oncontextmenu = (e) => e.preventDefault();
+  return li;
+}
+
 let buscado = "", marcado = 0;  // redesenhar (fixar, mensagem "apps") não tira a rolagem do lugar
 function acha() {
   const q = liso(campo.value.trim()), novo = buscado !== `${tudo}:${q}`;
@@ -100,8 +133,11 @@ function acha() {
   // procurando, os jogos da biblioteca que não têm atalho no Iniciar entram também, depois dos apps
   const jogos = q ? biblioteca.map(doBotao).filter((j) => !temApp.has(j.id)) : [];
   achados = [...dados.apps, ...jogos].filter((a) => liso(a.nome).includes(q)).sort((a, b) => comeca(b) - comeca(a));
+  const valor = conta(campo.value);
+  if (valor !== null) achados.unshift({ r: escreve(valor), texto: campo.value.trim() });
   sel = Math.max(0, Math.min(sel, achados.length - 1));
   ul.replaceChildren(...achados.map((a, i) => {
+    if (a.r !== undefined) return linhaConta(a, i === sel);
     const li = h("li", i === sel ? "sel" : "");
     li.append(icone(a), h("span", "", a.nome), h("kbd", "", [i === sel && "Enter", a.tem === false && "Instalar"].filter(Boolean).join(" · ")));
     liga(li, a);
@@ -146,6 +182,7 @@ function desenha() {
 }
 
 function zera() {
+  esquece();
   campo.value = "";
   tudo = "";
   sel = 0;
@@ -171,7 +208,7 @@ window.menu?.ver((aberto) => {
     campo.focus();
   }
   document.body.className = aberto ? "abre" : "fecha";
-  if (!aberto) { fechaOpcoes(); controle({ b: "zera" }); }
+  if (!aberto) { esquece(); fechaOpcoes(); controle({ b: "zera" }); }
   send({ t: "manete", a: "aberto", v: aberto });
 });
 if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no navegador, pra olhar
@@ -194,7 +231,7 @@ const controle = manete({
 // com a manete, a busca abre o teclado na tela (clique de verdade é o mouse: já tem teclado)
 $(main, ".busca").addEventListener("click", (e) => { if (!e.isTrusted) send({ t: "manete", a: "teclado", v: true }); });
 
-campo.oninput = () => { sel = 0; acha(); };
+campo.oninput = () => { esquece(); sel = 0; acha(); };
 $(main, ".todos").onclick = () => { tudo = "apps"; sel = 0; acha(); campo.focus(); };
 
 // a biblioteca fica embaixo da tela inicial: rolar (ou descer na manete) traz ela, subir no topo volta

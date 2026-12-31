@@ -251,3 +251,23 @@ test("vitrola para fora da página e rearma quando volta", async (t) => {
   await espera();
   assert.ok(giros > parado);
 });
+
+test("conta: resolve o que se digita na busca", async () => {
+  const { conta, escreve } = await import("../web/desk/conta.js");
+  const da = (t) => { const v = conta(t); return v === null ? null : escreve(v); };
+  for (const [t, r] of [
+    ["12*3", "36"], [" (10 + 5) / 2 ", "7,5"], ["15% de 200", "30"], ["200 + 10%", "220"], ["200 - 10%", "180"], ["200*10%", "20"],
+    ["10% + 5%", "0,15"], ["2,5 x 4", "10"], ["2.5 X 4", "10"], ["6×7", "42"], ["9÷2", "4,5"], ["2^10", "1024"], ["2^3^2", "512"],
+    ["-2^2", "-4"], ["-3+1", "-2"], ["-(2+3)", "-5"], ["2^-1", "0,5"], ["1.234,56+1", "1235,56"], ["1.234.567+1", "1234568"],
+    ["1000*1000", "1000000"], ["0,1+0,2", "0,3"], ["1000000,1-1000000", "0,1"], ["1/3", "0,3333333333"], ["0*-1", "0"],
+  ]) assert.equal(da(t), r, t);
+});
+
+test("conta: nome, número solto, conta pela metade e divisão por zero não viram resultado", async () => {
+  const { conta, escreve } = await import("../web/desk/conta.js");
+  for (const t of [
+    "", "7-Zip", "3D Viewer", "Half-Life 2", "Windows 11", "x", "2x", "12", "-5", "(5)", "50%", "1,5", "12*", "(2+3", "2+3)", "2 3+1",
+    "1,2,3+1", "1.23,4+1", "5 de 10", "1/0", "1/(2-2)", "0^-1", "(-8)^(1/3)", "9^9^9", "1e3+1", "alert(1)", "(".repeat(5000),
+  ]) assert.equal(conta(t), null, t.slice(0, 40));
+  assert.equal(escreve(-1e-12), "0");
+});
