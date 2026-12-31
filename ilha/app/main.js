@@ -139,6 +139,36 @@ function icone() {
   return nativeImage.createFromBitmap(b, { width: n, height: n });
 }
 
+// capa do YouTube: o Windows entrega uma miniatura de 150x83. A Mesa sabe qual e o video, e a grande vem do proprio YouTube
+let titulo = null, grande = null, vezCapa = 0;
+function chegouDoWindows(m) {
+  if (MESA && m.tipo === 'capa') {
+    if (!m.dados) titulo = grande = null; // mudou a faixa
+    else if (grande !== null && grande === titulo) return; // a boa ja esta na tela
+  }
+  win.webContents.send('windows', m);
+  if (MESA && m.tipo === 'musica' && m.titulo && m.titulo !== titulo) { titulo = m.titulo; grande = null; buscarCapa(titulo); }
+}
+async function buscarCapa(t) {
+  const n = ++vezCapa, pega = u => fetch(u, { signal: AbortSignal.timeout(4000) });
+  for (let i = 0; i < 4 && n === vezCapa; i++) { // a extensao do navegador as vezes percebe o video novo depois do Windows
+    try {
+      const v = await (await pega('http://127.0.0.1:8070/ilha/video')).json();
+      if (/^[\w-]{11}$/.test(v.id) && v.titulo.trim() === t.trim()) for (const tam of ['maxresdefault', 'hq720', 'mqdefault']) {
+        const r = await pega(`https://i.ytimg.com/vi/${v.id}/${tam}.jpg`);
+        if (!r.ok) continue;
+        const img = nativeImage.createFromBuffer(Buffer.from(await r.arrayBuffer()));
+        if (img.isEmpty()) continue;
+        if (n !== vezCapa || titulo !== t || win.isDestroyed()) return;
+        grande = t;
+        const boa = img.getSize().height > 480 ? img.resize({ height: 480, quality: 'best' }) : img;
+        return win.webContents.send('windows', { tipo: 'capa', dados: boa.toJPEG(92).toString('base64'), app: '' });
+      }
+    } catch {}
+    await new Promise(ok => setTimeout(ok, 1500));
+  }
+}
+
 async function ligarAjudante() {
   if (ajudante || saindo) return;
   let exe;
@@ -149,7 +179,7 @@ async function ligarAjudante() {
   ajudante.stdin.write(`ilha ${win.getNativeWindowHandle().readBigInt64LE()}\n`); // ele confere se a ilha esta mesmo por cima
   ajudante.stderr.on('data', d => console.error('[ajudante]', String(d)));
   readline.createInterface({ input: ajudante.stdout }).on('line', l => {
-    try { if (!win.isDestroyed()) win.webContents.send('windows', JSON.parse(l)); } catch {}
+    try { if (!win.isDestroyed()) chegouDoWindows(JSON.parse(l)); } catch {}
   });
   ajudante.on('exit', () => { ajudante = null; if (!saindo) setTimeout(ligarAjudante, 3000); });
 }

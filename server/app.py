@@ -1570,6 +1570,15 @@ async def noru_pulso(req: Request):  # o mesmo pulso do teclado, empurrado na ho
                              headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
 
 
+@setup.get("/ilha/video")
+async def ilha_video(req: Request):
+    """Qual vídeo do YouTube está tocando, pra ilha buscar a miniatura grande (a do Windows tem 150×83)."""
+    if not from_this_pc(req):
+        return Response(status_code=404)
+    st = widget_state()
+    return {"id": st["yt"], "titulo": st["title"]}
+
+
 @setup.get("/noru/capa")
 async def noru_capa(req: Request):  # a mesma de /art, com CORS: o app 3D é uma página de arquivo
     item = next(iter(media.art.values()), None)  # media guarda só a capa atual
