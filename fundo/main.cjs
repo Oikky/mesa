@@ -45,13 +45,17 @@ const SetWindowLongPtrW = u.func("intptr_t SetWindowLongPtrW(intptr_t, int, intp
 const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)");
 const GetWindowRect = u.func("bool GetWindowRect(intptr_t, _Out_ RECT *)");
 
-/** Janela que segura os ícones (Progman, ou um WorkerW em Windows mais velhos): a camada da área de trabalho. */
+const DEZ = Number(require("node:os").release().split(".")[2]) < 22000;
+/** Janela que segura os ícones (Progman, ou um WorkerW em Windows mais velhos): a camada da área de trabalho.
+ *  No Windows 10 o Win+D passa os ícones do Progman pra um WorkerW que cobre ele, e na volta devolve: lá a camada é a própria
+ *  janela dos ícones, e as telas vão junto (presas no Progman, ficava tudo preto por até 2 s). */
 function desktopLayer() {
-  const progman = FindWindowW("Progman", null);
-  if (FindWindowExW(progman, 0, "SHELLDLL_DefView", null)) return progman;
+  const progman = FindWindowW("Progman", null), icones = Number(FindWindowExW(progman, 0, "SHELLDLL_DefView", null));
+  if (icones) return DEZ ? icones : progman;
   let found = 0;
   EnumWindows((h) => {
-    if (FindWindowExW(h, 0, "SHELLDLL_DefView", null)) { found = h; return false; }
+    const i = Number(FindWindowExW(h, 0, "SHELLDLL_DefView", null));
+    if (i) { found = DEZ ? i : h; return false; }
     return true;
   }, 0);
   return found;  // 0: o Explorer ainda está subindo (login)
