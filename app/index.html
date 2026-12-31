@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; media-src blob: mediastream:">
+<title>Ilha Flutuante</title>
+<link rel="stylesheet" href="ilha.css">
+</head>
+<body>
+<div id="isl" data-st="repouso">
+  <span class="ear l"></span><span class="ear r"></span>
+  <div class="glass">
+    <canvas id="vidro" width="190" height="85"></canvas>
+    <div class="amb"></div>
+    <div class="tinta"></div>
+    <button class="v repouso" data-abrir aria-label="Abrir a ilha">
+      <span class="esq"><span class="capa mini"></span><span class="eq"><i></i><i></i><i></i></span></span>
+      <span class="clock hora"></span>
+      <span class="data"></span>
+    </button>
+    <div class="v mouse">
+      <button class="faixa" data-abrir aria-label="Abrir a ilha"><span class="capa media"></span><span class="tt"><b class="titulo"></b><span class="artista"></span></span></button>
+      <button class="mid" data-abrir aria-label="Abrir a ilha"><span class="clock hora"></span><span class="data"></span></button>
+      <div class="ctr"></div>
+    </div>
+    <div class="v aberta">
+      <div class="cab"><span class="data-longa"></span><span class="clock hora"></span></div>
+      <div class="capa grande"></div>
+      <div class="tt"><b class="titulo"></b><span class="artista"></span></div>
+      <div class="ctr"></div>
+      <div class="prog"><div class="onda"><svg viewBox="0 0 640 18"><path/></svg></div><input type="range" min="0" value="0" aria-label="Posição da música"></div>
+      <div class="tempo"><span id="t1"></span><span id="t2"></span></div>
+    </div>
+  </div>
+</div>
+<script src="ilha.js"></script>
+</body>
+</html>
