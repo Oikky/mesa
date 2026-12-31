@@ -60,7 +60,7 @@ git clone https://github.com/luizgubatera10/ilha-flutuante "$HOME\Ilha Flutuante
 | `Instalar.bat` | Prepara tudo de novo e pergunta se a ilha abre com o Windows |
 | `Instalar Ilha Flutuante (do zero).bat` | Instala num PC novo; é o único que precisa mandar para alguém |
 
-Com o botão direito na ilha dá para trocar o tema, silenciar as notificações, ligar ou desligar o início com o Windows, ou fechar.
+Com o botão direito na ilha dá para trocar o tema, silenciar as notificações, ligar o **Movimento máximo** (as barrinhas da música acompanham a velocidade do monitor e gastam um pouco mais), ligar ou desligar o início com o Windows, ou fechar.
 
 ## O que já funciona
 
@@ -72,6 +72,10 @@ Com o botão direito na ilha dá para trocar o tema, silenciar as notificações
 - Lista de aparelhos Bluetooth, para conectar, desconectar e parear novos
 - Central de controle: modo avião, luz noturna, assistente de foco e hotspot (com o nome e a senha na setinha), com atalhos para capturar a tela, projetar, transmitir, compartilhar, localização, VPN, som e configurações
 - Carga da bateria, em notebooks
+- O volume aparece na ilha quando muda pelas teclas ou por outro programa (em notebooks, o brilho também), e a roda do mouse em cima dela aumenta e abaixa
+- Aba Tempo: conta para trás, mostra o que falta com a ilha fechada e avisa quando acaba
+- Ponto laranja com o microfone em uso e verde com a câmera, como no iPhone; com a ilha aberta, o nome do programa
+- Contagem e fogos na virada do ano
 - Volume, Wi-Fi, Bluetooth e brilho do monitor principal (se ele aceitar comandos do PC)
 - Notificações do Windows: aparecem na ilha quando chegam, com aba própria e botão de silenciar
 - Inicia junto com o Windows

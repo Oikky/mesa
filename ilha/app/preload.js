@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('ilha', {
   aoSilencio: f => ipcRenderer.on('silencio', (_e, s) => f(s)),
   avisosWindows: () => ipcRenderer.send('avisos-windows'),
   aoEstilo: f => ipcRenderer.on('estilo', (_e, k) => f(k)),
+  aoMaximo: f => ipcRenderer.on('maximo', (_e, m) => f(m)),
   foco: s => ipcRenderer.send('foco', s),
   redesWindows: () => ipcRenderer.send('redes-windows'),
   abrir: k => ipcRenderer.send('abrir', k),

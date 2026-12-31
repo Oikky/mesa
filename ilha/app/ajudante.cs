@@ -70,6 +70,7 @@ static class Ajudante {
       if (volta % 5 == 2 || Avisos.Lendo && Balao.Esconder()) Tente(() => Avisos.Ler(T, Enviar));
       if (volta % 10 == 0) Tente(LerRadios);
       if (volta % 10 == 4) Tente(() => Enviar("botoes", Controles.Ler(), false));
+      if (volta % 10 == 6) Tente(() => Enviar("uso", Uso.Ler(T)));
       volta++;
     }
   }
@@ -201,13 +202,15 @@ static class Ajudante {
   }
   static readonly IEnum disp = (IEnum)new Enumerador();
   static void Volume(Action<IVol> f) {
-    IDisp d; if (disp.GetDefaultAudioEndpoint(0, 1, out d) != 0) { Enviar("volume", "\"nivel\":null"); return; }
+    IDisp d; if (disp.GetDefaultAudioEndpoint(0, 1, out d) != 0) { Tente(() => Saida.Seguir(null, null)); Enviar("volume", "\"nivel\":null"); return; }
+    Tente(() => Saida.Seguir(d, MandarVolume));
     object o; var id = typeof(IVol).GUID; d.Activate(ref id, 23, IntPtr.Zero, out o);
     try { f((IVol)o); } finally { Marshal.ReleaseComObject(o); Marshal.ReleaseComObject(d); }
   }
   static void LerVolume() {
-    Volume(x => { float v; bool q; x.GetMasterVolumeLevelScalar(out v); x.GetMute(out q); Enviar("volume", "\"nivel\":" + Math.Round(v * 100) + ",\"mudo\":" + B(q)); });
+    Volume(x => { int a = Saida.Avisos; float v; bool q; x.GetMasterVolumeLevelScalar(out v); x.GetMute(out q); if (a == Saida.Avisos) MandarVolume(v, q); }); // chegou aviso no meio: ele ja mandou o valor novo
   }
+  static void MandarVolume(float v, bool q) { Enviar("volume", "\"nivel\":" + Math.Round(v * 100) + ",\"mudo\":" + B(q) + ",\"saida\":" + Saida.Vez); }
 
   /* ---------- brilho do monitor principal (DDC/CI), em fio proprio porque o monitor responde devagar ---------- */
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Fisico { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string nome; }
@@ -227,6 +230,7 @@ static class Ajudante {
     bool tem = false;
     for (int i = 0; i < 3 && !tem; i++) { try { tem = monitor(h => GetMonitorBrightness(h, out min, out at, out max)) && max > min; } catch { } if (!tem) Thread.Sleep(400); }
     Enviar("brilho", tem ? "\"nivel\":" + Math.Round((at - min) * 100.0 / (max - min)) : "\"nivel\":null");
+    Tente(() => Painel.Seguir(v => Enviar("painel", "\"nivel\":" + v)));
     while (true) {
       int x = brilhos.Take(), y; while (brilhos.TryTake(out y)) x = y; // so o ultimo pedido importa
       if (tem) Tente(() => monitor(h => SetMonitorBrightness(h, min + (uint)Math.Round(x * (max - min) / 100.0))));
