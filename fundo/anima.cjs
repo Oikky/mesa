@@ -45,6 +45,13 @@ function abrir() {
     win.setAlwaysOnTop(true);
     win.setIgnoreMouseEvents(true);
     win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => !win.isDestroyed() && win.loadURL(url), 500); });
+    // o processo da página caiu: a janela continua viva; sai da tela (esconder a deixaria branca) e carrega de novo
+    win.webContents.on("render-process-gone", () => {
+      if (win.isDestroyed()) return;
+      f.pronta = false;
+      guarda(f);
+      setTimeout(() => !win.isDestroyed() && win.loadURL(url), 500);
+    });
     win.webContents.on("did-start-loading", () => { f.pronta = false; });
     win.webContents.on("ipc-message", (_e, canal) => { if (canal === "anima-pronta") f.pronta = true; });
     win.loadURL(url);

@@ -99,7 +99,13 @@ function abrir() {
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.loadURL(URL);
   dentro = aberta = false;
-  win.webContents.on("did-finish-load", () => win.webContents.send("barra-ver", aberta));
+  // página recarregada esqueceu o destaque da manete e o mouse: sem zerar, a barra nunca mais desce
+  win.webContents.on("did-finish-load", () => {
+    dentro = naManete = false;
+    win.setIgnoreMouseEvents(true, { forward: aberta });
+    win.webContents.send("barra-ver", aberta);
+  });
+  win.webContents.on("render-process-gone", () => setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500));
   win.showInactive();
   encostar(screen.getPrimaryDisplay().bounds);
 }
@@ -137,7 +143,7 @@ function noIniciar() {
   const p = OpenProcess(0x1000, false, pid[0]);
   const ok = p && QueryName(p, 0, nome, n);
   if (p) CloseHandle(p);
-  iniciar = Boolean(ok) && /\\(StartMenuExperienceHost|SearchHost)\.exe$/i.test(nome.toString("utf16le", 0, n[0] * 2));
+  iniciar = Boolean(ok) && /\\(StartMenuExperienceHost|SearchHost|SearchApp)\.exe$/i.test(nome.toString("utf16le", 0, n[0] * 2));
   return iniciar;
 }
 

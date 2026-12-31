@@ -23,6 +23,10 @@ if (!app.requestSingleInstanceLock()) app.exit(0);  // a Mesa chama de novo a ca
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 // as telas dividem um processo (são a mesma página): menos troca de contexto e uns 50 MB a menos
 app.commandLine.appendSwitch("process-per-site");
+// com o servidor fora, o Electron avisa cada tentativa de carregar (2x por segundo por janela) e o log crescia sem parar.
+// O aviso sai de dentro dele, por process.emitWarning: um .catch no loadURL não cala
+const avisa = process.emitWarning.bind(process);
+process.emitWarning = (aviso, ...resto) => { if (!/^Failed to load URL: .* ERR_CONNECTION_REFUSED$/.test(aviso)) avisa(aviso, ...resto); };
 const u = koffi.load("user32.dll");
 const texto = (n) => koffi.array("char16", n, "String");
 const DISPLAY = koffi.struct("DISPLAY_DEVICEW", { cb: "uint32", nome: texto(32), placa: texto(128), marcas: "uint32", id: texto(128), chave: texto(128) });

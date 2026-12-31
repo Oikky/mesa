@@ -293,7 +293,7 @@ const mudou = koffi.register((_g, ev, h, obj, filho) => {
   if (ev === 0xA) { movendo = h; return; }  // alguém pegou uma janela com o mouse, pra mover ou puxar a borda
   if (ev === 0xB) { movendo = 0; return separa(); }
   if (obj || filho || !h || daPilula.has(h)) return;
-  if (ev === 3) { frente = h; ordem = true; for (const j of jan.values()) if (j.forte !== (j.h === h ? 1 : .5)) anima.add(j); }
+  if (ev === 3) { frente = h; ordem = true; for (const j of jan.values()) if (j.posta && j.forte !== (j.h === h ? 1 : .5)) anima.add(j); }
   // fechando, escondendo ou minimizando: sai na hora; aparecendo: olha com calma, fora do aviso
   if ([0x8001, 0x8003, 0x8017, 0x16].includes(ev)) { const j = jan.get(h); if (j) ev === 0x8001 ? larga(j) : some(j); } else if (!ver.has(h)) ver.set(h, ev === 0x8002);
 }, koffi.pointer(AVISO));
