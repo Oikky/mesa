@@ -20,6 +20,7 @@ function connect() {
   ws.onopen = () => { retry = 0; setLink(true); guRta(true); };
   ws.onclose = (e) => {
     setLink(false);
+    freeze();
     if (e.code === 4401) return askPair();  // notebook não conhece este tablet
     setTimeout(connect, Math.min(4000, 400 * 2 ** retry++));
   };
@@ -48,6 +49,14 @@ function connect() {
     else if (msg.t === "toast") toast(msg.d);
     else if (msg.t === "rta") rtaLevels(msg.d);
   };
+}
+
+// sem o notebook o tempo não anda, o vídeo não toca e os medidores caem; na volta o servidor reenvia
+function freeze() {
+  if (media.playing) renderMedia({ ...media, position: currentPos(), playing: false });
+  renderVideo(null);
+  for (const s of strips.values()) s.target = 0;
+  rtaLevels([0, 0, 0]);
 }
 
 // pareamento: o código vai pro /pair, que devolve um cookie (vale pro /ws e pras imagens)
@@ -538,6 +547,8 @@ function bindHold(s) {
       sortStart(s, st.x);
     }
     sortMove(e.clientX);
+    // mudar o canal de lugar no DOM solta a captura do dedo: pega de novo
+    if (!h.hasPointerCapture(st.id)) try { h.setPointerCapture(st.id); } catch { /* dedo já saiu */ }
   });
   const end = (e) => {
     clearTimeout(timer);
@@ -552,6 +563,8 @@ function bindHold(s) {
   };
   h.addEventListener("pointerup", end);
   h.addEventListener("pointercancel", end);
+  // perdeu o dedo sem "soltar" chegar (o filho que tinha a captura implícita não conta)
+  h.addEventListener("lostpointercapture", (e) => { if (e.target === h && !h.hasPointerCapture(e.pointerId)) end(e); });
 }
 
 const liveKids = (box) => [...box.children].filter((el) => !el.classList.contains("is-leaving"));
@@ -1143,7 +1156,7 @@ function colorOf(url, lo = 70, hi = 185) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.onload = () => {
-    let c = null;
+    let c;
     try {
       const cv = document.createElement("canvas");
       cv.width = cv.height = 24;
@@ -1297,7 +1310,7 @@ function syncVideo() {
   if (!yt.ready || !p?.getPlayerState) return;
   const S = YT.PlayerState;
   const st = p.getPlayerState();
-  const want = videoMatches() && !video.ad && document.visibilityState === "visible";
+  const want = videoMatches() && !video.ad && clockEl.hidden && document.visibilityState === "visible"; // o Clock cobre o vídeo
   if (!want) {
     if (st === S.PLAYING || st === S.BUFFERING) p.pauseVideo();
     return;
@@ -1307,6 +1320,8 @@ function syncVideo() {
   if (yt.id !== video.id) {
     yt.id = video.id;
     yt.live = null;
+    clearTimeout(yt.liveTimer); // a espera do vídeo anterior engolia o PLAYING deste
+    yt.liveTimer = 0;
     yt.lastSeek = now;
     p.loadVideoById({ videoId: video.id, startSeconds: exp + (video.playing ? 0.4 : 0) });
     return;
@@ -2940,6 +2955,7 @@ function setGuTab(tab) {
   clockEl.hidden = !(gu && tab === "clock");
   guTabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gu === tab)));
   guRta();
+  syncVideo();
   if (!clockEl.hidden) {
     guClock();
     guMedia();
@@ -3146,7 +3162,7 @@ portrait.addEventListener("change", () => setLayout(layoutId));
 // Dois dedos: arrastar pra cima ou dois toques rápidos alternam A <-> B. O aparelho sobe junto com
 // os dedos e a troca anima. Não conta se um dedo começou num controle (dá pra mexer dois faders juntos).
 {
-  const CONTROLS = ".track, .pan, .knob, .lcd-bar, .hslider, input, .strip-name, .sg, .rail-q";
+  const CONTROLS = ".track, .pan, .knob, .lcd-bar, .hslider, input, .strip-name, .sg, .rail-q, .ck-tr";
   let g = null, dy = 0, raf = 0, lastTap = 0;
   const avg = (t, k) => [...t].reduce((s, x) => s + x[k], 0) / t.length;
   const shade = document.createElement("div");
