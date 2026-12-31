@@ -69,7 +69,7 @@ Com o botão direito na ilha dá para trocar o tema, silenciar as notificações
 - Data e hora
 - Música que está tocando no Windows: capa, cores, andamento e botões
 - Lista de redes Wi-Fi, com senha para as novas
-- Central de controle: modo avião, luz noturna, assistente de foco e hotspot, com atalhos para capturar a tela, projetar, transmitir, compartilhar, localização, VPN, som e configurações
+- Central de controle: modo avião, luz noturna, assistente de foco e hotspot (com o nome e a senha na setinha), com atalhos para capturar a tela, projetar, transmitir, compartilhar, localização, VPN, som e configurações
 - Carga da bateria, em notebooks
 - Volume, Wi-Fi, Bluetooth e brilho do monitor principal (se ele aceitar comandos do PC)
 - Notificações do Windows: aparecem na ilha quando chegam, com aba própria e botão de silenciar

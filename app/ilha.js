@@ -18,7 +18,7 @@ function estado(s) {
   const sumida = janela === 'telacheia', escondida = janela === 'maximizada' && parado;
   isl.classList.toggle('escondida', escondida);
   isl.classList.toggle('sumida', sumida);
-  if (parado) { fecharSenha(); if (pagina === 'redes') aba('controles'); }
+  if (parado) { fecharSenha(); if (pagina === 'redes' || pagina === 'hotspot') aba('controles'); }
   // parte da janela que recebe o mouse
   ilha.area(sumida || isl.classList.contains('aquecendo') ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
   vidro(!sumida && !escondida);
@@ -32,12 +32,12 @@ ilha.aoMouse(d => {
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
-const PAGINAS = ['musica', 'controles', 'redes', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
+const PAGINAS = ['musica', 'controles', 'redes', 'hotspot', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
   if (pagina === 'redes' && k !== 'redes') fecharSenha();
   pagina = k;
-  const n = PAGINAS.indexOf(k), da = k === 'redes' ? 'controles' : k;
+  const n = PAGINAS.indexOf(k), da = k === 'redes' || k === 'hotspot' ? 'controles' : k;
   $$('.pg').forEach(p => {
     const i = PAGINAS.indexOf(p.dataset.pg);
     p.classList.toggle('atual', i === n); p.classList.toggle('antes', i < n);
@@ -46,6 +46,7 @@ function aba(k) {
   $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
   if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
   if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
+  if (k === 'hotspot' && !isl.classList.contains('aquecendo')) verHotspot();
   if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
 }
 aba('musica');
@@ -191,6 +192,7 @@ ilha.aoWindows(m => {
   else if (m.tipo === 'capa') capa(m.dados, m.app);
   else if (m.tipo === 'radios') radios(m);
   else if (m.tipo === 'redes') { redes = m.lista; $('#procura').hidden = !m.procurando; listar(); }
+  else if (m.tipo === 'hotspot') hotspot(m);
   else if (m.tipo === 'botoes') botoes(m);
   else if (m.tipo === 'avisos') { avisos = m.lista; listarAvisos(); }
   else if (m.tipo === 'icone') { icones[m.app] = m.dados; listarAvisos(); }
@@ -266,6 +268,30 @@ $$('[data-botao]').forEach(b => b.onclick = () => {
   ilha.comando(`botao ${k} ${v}`);
 });
 $$('[data-atalho]').forEach(b => b.onclick = () => { estado('repouso'); setTimeout(ilha.abrir, b.dataset.atalho === 'captura' ? 450 : 0, b.dataset.atalho); });
+
+/* ---------- nome e senha do hotspot ---------- */
+let repetirHs, vistoHs;
+function verHotspot() {
+  clearInterval(repetirHs);
+  repetirHs = setInterval(() => {
+    if (pagina === 'hotspot' && st === 'aberta') return ilha.comando('hotspot');
+    clearInterval(repetirHs); vistoHs = ''; $('#hs-dados').replaceChildren(); // fechou: nao deixa a senha guardada na tela
+  }, 3000);
+  ilha.comando('hotspot');
+}
+function hotspot(m) {
+  if (pagina !== 'hotspot') return;
+  $('#hs-estado').textContent = !m.nome ? '' : !m.ligado ? 'Desligado' : m.aparelhos === 1 ? 'Ligado, 1 aparelho' : `Ligado, ${m.aparelhos} aparelhos`;
+  if (vistoHs === m.nome + '|' + m.senha) return; // nada mudou: nao mexe no "Copiado"
+  vistoHs = m.nome + '|' + m.senha;
+  $('#hs-dados').replaceChildren(...!m.nome ? [el('div', 'vazio', 'Conecte o PC à internet para usar o hotspot.')] : [['Nome', m.nome], ['Senha', m.senha]].map(([t, v]) => {
+    const d = el('div', 'dado'), b = el('button', 'pilula', 'Copiar');
+    b.setAttribute('aria-label', 'Copiar ' + t.toLowerCase());
+    b.onclick = () => { ilha.copiar(v); b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1600); };
+    d.append(el('small', '', t), el('b', '', v), b);
+    return d;
+  }));
+}
 
 /* ---------- redes Wi-Fi ---------- */
 let redes = [], conectando = null, erro = {}, repetir;
@@ -404,7 +430,7 @@ relogio(); musica({ nada: true });
   const e = await ilha.escolhas();
   calar(e.silencio); estilo(e.estilo); listarAvisos();
   await document.fonts.ready;
-  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'hotspot'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
   isl.classList.remove('aquecendo');
   estado('repouso');
 })();

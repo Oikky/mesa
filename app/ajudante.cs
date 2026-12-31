@@ -76,6 +76,7 @@ static class Ajudante {
   static void Executar(string c) {
     if (c.StartsWith("aviso ")) { var a = c.Split(' '); Avisos.Comando(a[1], a[2].Split(',').Select(uint.Parse).ToArray()); Avisos.Ler(T, Enviar); return; }
     if (c.StartsWith("botao ")) { var a = c.Split(' '); Fio(() => { Tente(() => Controles.Mudar(a[1], int.Parse(a[2]))); Tente(LerRadios); Tente(() => Enviar("botoes", Controles.Ler() + ",\"pronto\":true", true)); }); return; }
+    if (c == "hotspot") { string d = "\"nome\":null"; Tente(() => d = Controles.DadosHotspot(T)); Enviar("hotspot", d, true); return; }
     if (c == "redes") { Fio(MandarRedes); return; }
     if (c.StartsWith("conectar ")) {
       var q = c.Split(' '); Func<string, string> d = x => Encoding.UTF8.GetString(Convert.FromBase64String(x));

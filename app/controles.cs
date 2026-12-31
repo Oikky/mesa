@@ -38,6 +38,13 @@ static class Controles {
       ",\"bateria\":" + Um(() => { Energia e; return !GetSystemPowerStatus(out e) || (e.marcas & 128) != 0 || e.porcento > 100 ? "null" : e.porcento.ToString(); });
   }
 
+  /// <summary>Nome e senha do hotspot. So e lido quando a pessoa abre a tela dele.</summary>
+  public static string DadosHotspot(Func<string, string> T) {
+    var h = Hotspot(); if (h == null) return "\"nome\":null";
+    var c = h.GetCurrentAccessPointConfiguration();
+    return "\"nome\":" + T(c.Ssid) + ",\"senha\":" + T(c.Passphrase) + ",\"ligado\":" + (h.TetheringOperationalState == TetheringOperationalState.On ? "true" : "false") + ",\"aparelhos\":" + h.ClientCount;
+  }
+
   public static void Mudar(string o, int v) {
     if (o == "foco") Foco().Mudar(Perfil + focos[v]);
     else if (o == "aviao") Aviao().Mudar(v == 1 ? 0 : 1);

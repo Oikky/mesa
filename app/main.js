@@ -1,5 +1,5 @@
 // Programa principal: cria a janela da ilha e conversa com o Windows.
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, desktopCapturer, nativeImage, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, clipboard, desktopCapturer, nativeImage, session } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -21,7 +21,7 @@ else app.whenReady().then(iniciar);
 /* ---------- escolhas guardadas ---------- */
 const ATALHOS = { // telas do proprio Windows
   captura: 'ms-screenclip:', transmitir: 'ms-settings-connectabledevices:devicediscovery', compartilhar: 'ms-settings:crossdevice',
-  local: 'ms-settings:privacy-location', vpn: 'ms-settings:network-vpn', som: 'ms-settings:sound', bateria: 'ms-settings:batterysaver', ajustes: 'ms-settings:'
+  local: 'ms-settings:privacy-location', vpn: 'ms-settings:network-vpn', som: 'ms-settings:sound', hotspot: 'ms-settings:network-mobilehotspot', bateria: 'ms-settings:batterysaver', ajustes: 'ms-settings:'
 };
 const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
 const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
@@ -93,7 +93,7 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|aviso (abrir|tirar|limpar) \d+(,\d+)*|botao (foco [012]|(aviao|luz|hotspot) [01])|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|hotspot|aviso (abrir|tirar|limpar) \d+(,\d+)*|botao (foco [012]|(aviao|luz|hotspot) [01])|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
   ipcMain.on('silencio', (_e, s) => guardar({ silencio: s === true }));
@@ -106,6 +106,7 @@ function iniciar() {
     if (k === 'projetar') spawn(path.join(process.env.SystemRoot, 'System32', 'DisplaySwitch.exe'), { stdio: 'ignore' }).on('error', () => {});
     else if (Object.hasOwn(ATALHOS, k)) shell.openExternal(ATALHOS[k]);
   });
+  ipcMain.on('copiar', (_e, t) => { if (typeof t === 'string' && t.length < 200) clipboard.writeText(t); });
   ipcMain.on('redes-windows', () => shell.openExternal('ms-availablenetworks:'));
   ipcMain.on('avisos-windows', () => shell.openExternal('ms-settings:privacy-notifications'));
   ipcMain.on('menu', () => { // a ilha nao pega foco; o menu precisa dele para fechar ao clicar fora

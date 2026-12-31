@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('ilha', {
   foco: s => ipcRenderer.send('foco', s),
   redesWindows: () => ipcRenderer.send('redes-windows'),
   abrir: k => ipcRenderer.send('abrir', k),
+  copiar: t => ipcRenderer.send('copiar', t),
   menu: () => ipcRenderer.send('menu'),
   tela: () => ipcRenderer.invoke('tela'),
   aoMouse: f => ipcRenderer.on('mouse', (_e, d) => f(d)),

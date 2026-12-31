@@ -121,6 +121,13 @@ button.rede:hover{background:rgb(255 255 255/.12)}
 .senha input:focus{box-shadow:0 0 0 2px var(--accent)}
 .senha button,.vazio button{height:34px;padding:0 13px;border-radius:10px;background:rgb(255 255 255/.14)}.senha button:hover,.vazio button:hover{background:rgb(255 255 255/.24)}
 .senha .ir{background:var(--accent);color:#0b0b0d}.senha .ir:hover{background:#fff}
+/* hotspot */
+.quatro .dupla{grid-template-columns:1fr 32px}.quatro .dupla .tg{padding:0 6px 0 10px;gap:8px}
+.hotspot{grid-template-rows:32px 1fr;gap:10px}
+#hs-dados{display:grid;gap:8px;align-content:start}
+.dado{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;height:54px;padding:0 10px 0 16px;border-radius:14px;background:rgb(255 255 255/.1)}
+.dado small{font-size:12.5px;opacity:.86}.dado b{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text}
+
 /* notificacoes */
 .pilula{display:flex;gap:6px;align-items:center;height:30px;padding:0 12px;border-radius:10px;font-size:12.5px;background:rgb(255 255 255/.1)}.pilula:hover{background:rgb(255 255 255/.2)}
 .pilula svg{width:16px;height:16px}.topo .calar{margin-left:auto}.pilula[aria-pressed=true]{background:var(--accent);color:#0b0b0d}
