@@ -246,7 +246,7 @@ header button.on { background: #fff; color: #0b0b0d; }
 [data-tela="meio"] .w-app { padding: calc(var(--cm) * .25); transition: translate .2s cubic-bezier(.23, 1, .32, 1), scale .2s cubic-bezier(.23, 1, .32, 1); }
 [data-tela="meio"] .w-app:hover { translate: 0 calc(var(--cm) * -.2); }
 
-.w-relogiao .body { display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
+.w-relogiao .body { overflow: visible; display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
 .w-relogiao b { font: 200 min(80cqh, 44cqw)/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .w-relogiao span { letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .45); color: #ffffffa8; }
 
