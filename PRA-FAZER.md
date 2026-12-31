@@ -14,9 +14,7 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [ ] Visual novo na linha da colagem que mandei (retrato em blocos, papel, título espaçado; `config/bloqueio/ideias/furina-colagem.webp`, fora do git): começar por rascunhos, **só depois de eu liberar**.
 - [x] Win+Tab de volta ao antigo; a fila com o disco em quem toca música foi pro Alt+Tab, e a barra ganhou prévia das janelas (29/12/2026). Conferir no uso: tocar no Spotify, e com janela minimizada.
 - [x] Widget "Vistos há pouco" e layout "Vinil" na tela do meio (29/12/2026), pelo botão direito.
-- [ ] **App v18, som do tablet** (30/12/2026): código pronto (`Som.java`: widget "Som do tablet", painel, tecla no menu da Mesa), falta gerar o APK no PC,
-      onde está a chave de assinatura: pôr `18` em `android-widget/VERSION`, `sh build.sh` e commitar o APK junto (VERSION sem o APK novo faz o tablet pedir
-      atualização sem fim). Até lá o tablet usa o app separado "Som do tablet" (`com.mesa.som`, mesmo painel): desinstalar quando a v18 entrar.
+- [x] **App v18, som do tablet** (31/12/2026): APK gerado e no git; os tablets oferecem a atualização. Instalada a v18, desinstalar o app separado "Som do tablet" (`com.mesa.som`).
 - [ ] Som do tablet no aparelho: "Trocar saída" abre a janela do Android? Mutar o microfone vale numa call? (só testado em Android simulado)
 - [ ] App v17 (28/12/2026), Mesa por dentro do app: conferir trocar imagem de pad (escolher arquivo) e renomear canal (teclado).
 - [ ] Teclado K617 na cor da música (13/12): cor do fundo pulsando nos graves (botão na capa troca pro desenho); EQ do teclado no botão ao lado: testar o "ouvir"; conferir no teclado (ritmo,
