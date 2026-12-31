@@ -58,6 +58,8 @@ import tecla  # noqa: E402
 import appicon  # noqa: E402
 import bloqueio  # noqa: E402
 import desk  # noqa: E402
+import contagem  # noqa: E402
+import notas  # noqa: E402
 import jogos  # noqa: E402
 import tablet  # noqa: E402
 from certs import DIR as CERT_DIR, ensure_certs, lan_ips  # noqa: E402
@@ -1010,6 +1012,7 @@ async def serve_client(ws: WebSocket):
                         await asyncio.to_thread(system_action, a)
                 elif t == "deskSave":
                     desk.save(msg.get("tela"), msg.get("items"))
+                    await to_desk("contagem", contagem.estado())  # entrou ou saiu o widget: as telas sabem se vai ter fogos
                 elif t == "luzes" and ws in desk_clients:
                     if desk.luzes(msg.get("modo")):
                         await to_desk("luzes", msg["modo"])
@@ -1110,6 +1113,14 @@ async def serve_client(ws: WebSocket):
                 elif t == "tarefa" and ws in desk_clients:
                     pcstats.marcar(msg.get("i"), msg.get("feita"))
                     await to_desk("tarefas", pcstats.tarefas())
+                elif t == "contagem" and ws in desk_clients:
+                    if contagem.guarda(msg.get("nome"), msg.get("quando")):
+                        await to_desk("contagem", contagem.estado())
+                elif t == "notas" and ws in desk_clients:
+                    if notas.grava(msg.get("texto"), msg.get("v")):
+                        await to_desk("notas", notas.estado())
+                    else:  # outra tela escreveu antes: quem mandou junta os dois e manda de novo
+                        await envia(ws, json.dumps({"t": "notas", "d": notas.estado()}))
                 elif t == "padSave":
                     pads.upsert(msg["d"])  # o watcher avisa todo mundo
                 elif t == "update":
@@ -1567,6 +1578,8 @@ async def desk_ws(ws: WebSocket):
     desk_clients.add(ws)
     try:
         await envia(ws, json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
+        await envia(ws, json.dumps({"t": "contagem", "d": contagem.estado()}))
+        await envia(ws, json.dumps({"t": "notas", "d": notas.estado()}))
         if weather_now:
             await envia(ws, json.dumps({"t": "clima", "d": weather_now}))
         await envia(ws, json.dumps({"t": "jogos", "d": await asyncio.to_thread(prateleira)}))
@@ -1620,6 +1633,14 @@ async def ilha_video(req: Request):
         return Response(status_code=404)
     st = widget_state()
     return {"id": st["yt"], "titulo": st["title"]}
+
+
+@setup.get("/ilha/estado")
+async def ilha_estado(req: Request):
+    """O clima que a Mesa já tem na memória, pra ilha não perguntar de novo pra internet."""
+    if not from_this_pc(req):
+        return Response(status_code=404)
+    return {"clima": pcstats.pra_ilha(weather_now, time.strftime("%H:%M"))}
 
 
 @setup.get("/noru/capa")

@@ -399,3 +399,57 @@ test("barra da música: no leve muda a largura; nos outros desliza inteira, e pa
   barra();
   assert.deepEqual(i.style, { width: "80%", transform: "", willChange: "" });
 });
+
+test("contagem: quanto falta, a virada na hora exata e o Ano Novo seguinte", async () => {
+  const { partes, situacao } = await import("../web/desk/contagem.js");
+  const em = (...d) => situacao({ nome: null, quando: null, tem: true }, +new Date(...d)), zero = +new Date(2027, 0, 1);
+  assert.deepEqual(em(2026, 11, 31, 23, 59, 45), { fase: "conta", nome: "Ano Novo · 2027", alvo: zero, falta: 15 });
+  assert.equal(situacao({}, zero - 1).falta, 1);  // o zero só chega na hora exata
+  assert.deepEqual(situacao({}, zero), { fase: "festa", nome: "Feliz 2027!", alvo: zero, falta: 0 });
+  assert.equal(em(2027, 0, 1, 0, 59, 59).fase, "festa");
+  assert.deepEqual([em(2027, 0, 1, 1).fase, em(2027, 0, 1, 1).nome, em(2027, 0, 1, 1).alvo], ["conta", "Ano Novo · 2028", +new Date(2028, 0, 1)]);
+  assert.deepEqual(partes(3725), [["01", "hora"], ["02", "min"], ["05", "seg"]]);
+  assert.deepEqual(partes(366 * 86400 + 60), [["366", "dias"], ["00", "horas"], ["01", "min"], ["00", "seg"]]);
+  assert.deepEqual(partes(86400)[0], ["01", "dia"]);
+  assert.deepEqual(partes(0), [["00", "seg"]]);
+});
+
+test("contagem: data escolhida conta, festeja uma hora e depois já foi, sem número negativo", async () => {
+  const { situacao } = await import("../web/desk/contagem.js");
+  const d = { nome: "Viagem", quando: "2027-02-10T08:30" }, alvo = +new Date(2027, 1, 10, 8, 30);
+  assert.deepEqual(situacao(d, alvo - 90_500), { fase: "conta", nome: "Viagem", alvo, falta: 91 });
+  assert.deepEqual(situacao(d, alvo + 3599e3), { fase: "festa", nome: "Viagem", alvo, falta: 0 });
+  assert.deepEqual(situacao(d, alvo + 3600e3), { fase: "foi", nome: "Viagem", alvo, falta: 0 });
+  assert.equal(situacao(d, +new Date(2028, 0, 1)).fase, "foi");  // não vira o Ano Novo
+});
+
+test("fogos: abrem no zero, cabem no tempo e nunca passam do teto de faíscas", async () => {
+  const { DURA, TETO, acesas, roteiro } = await import("../web/desk/fogos.js");
+  for (let s = 0; s < 300; s++) {
+    const show = roteiro(s);
+    assert.equal(show[0].t, 0);
+    for (const b of show) assert.ok(b.t < DURA && b.x > 0 && b.x < 1 && acesas(show, b.t) <= TETO, `show ${s}, ${b.t} s`);
+  }
+  assert.deepEqual(roteiro(7), roteiro(7));
+  assert.notDeepEqual(roteiro(7), roteiro(8));
+});
+
+test("notas: duas telas escrevendo juntas, nada some nem dobra", async () => {
+  const { aplica, cruza, mudanca } = await import("../web/desk/notas.js");
+  const junta = (base, meu, deles) => cruza([mudanca(base, meu)], [mudanca(base, deles)])[1].reduce(aplica, meu);
+  assert.equal(junta("um dois", "um e dois", "um dois três"), "um e dois três");
+  assert.equal(junta("um dois três", "um três", "UM dois três"), "UM três");
+  assert.equal(junta("", "meu", "deles"), "deles\nmeu");  // no mesmo lugar ficam os dois
+  assert.equal(junta("lista:", "lista: gelo", "lista: pão"), "lista: pão gelo");
+  assert.equal(junta("igual", "igual", "outro"), "outro");
+  assert.equal(junta("igual", "meu", "igual"), "meu");
+  assert.deepEqual(mudanca("a😀b", "a😁b"), [1, 3, "😁"]);  // nunca corta um emoji
+  // sorteado: aplicar as minhas depois das de fora dá no mesmo que as de fora depois das minhas
+  let n = 1;
+  const r = (max) => (n = (n * 16807) % 2147483647) % max, texto = (max, letras) => Array.from({ length: r(max) }, () => letras[r(letras.length)]).join("");
+  const mexe = (t, q) => Array.from({ length: q }, () => { const i = r(t.length + 1), m = [i, i + r(t.length - i + 1), texto(4, "XYZ ")]; t = aplica(t, m); return m; });
+  for (let k = 0; k < 5000; k++) {
+    const t = texto(14, "abc \n"), ms = mexe(t, 1 + r(4)), fs = mexe(t, 1 + r(4)), [ms2, fs2] = cruza(ms, fs);
+    assert.equal([...ms, ...fs2].reduce(aplica, t), [...fs, ...ms2].reduce(aplica, t));
+  }
+});

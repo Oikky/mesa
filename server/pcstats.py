@@ -84,6 +84,21 @@ def weather(city):
         return {"erro": "Sem internet"}
 
 
+# códigos WMO do Open-Meteo: até qual vai cada ícone
+CEU = ((1, "sun"), (2, "cloud-sun"), (3, "cloud"), (48, "cloud-fog"), (67, "cloud-rain"), (77, "snowflake"), (82, "cloud-rain"),
+       (86, "snowflake"), (99, "cloud-lightning"))
+
+
+def pra_ilha(d, hora):
+    """O clima já lido, do jeito que a ilha espera: {graus, icone, codigo}; None sem leitura. `hora` = "HH:MM"."""
+    if not d or "temp" not in d:
+        return None
+    icone = next((i for ate, i in CEU if d["code"] <= ate), "cloud")
+    if not d["nasce"] <= hora < d["poe"]:
+        icone = {"sun": "moon", "cloud-sun": "cloud"}.get(icone, icone)
+    return {"graus": d["temp"], "icone": icone, "codigo": d["code"]}
+
+
 def _raw():
     try:
         data = json.loads(TAREFAS.read_text(encoding="utf-8"))

@@ -8,6 +8,8 @@ import note, { gavetaEnergia } from "./note.js";
 import { appWidget } from "./apps.js";
 import { jogos } from "./jogos.js";
 import { fila } from "./fila.js";
+import contagem, { festeja } from "./contagem.js";
+import notas from "./notas.js";
 import { editar } from "./editar.js";
 import { vinil } from "./vinil.js";
 import { manete } from "./manete.js";
@@ -15,7 +17,7 @@ import { cobre, fluidez } from "./relogio.js";
 import { desliza, dicas, fechaOpcoes } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
-const WIDGETS = { ...meio, ...som, ...note };
+const WIDGETS = { ...meio, ...som, ...note, contagem, notas };
 const GRID = { meio: [34, 18], note: [17, 8], direita: [29, 15] };
 const MIN = [3, 2];
 const tela = new URLSearchParams(location.search).get("tela") in SCREENS
@@ -157,7 +159,7 @@ function apps() {
 const SIZE = {
   cartao: [6, 9], relogiao: [9, 5], calendario: [6, 6], baterias: [14, 6], relogio: [6, 6], noru: [8, 8], mixer: [15, 8], vinil: [10, 8],
   saidas: [15, 3], eq: [10, 3], pads: [6, 4], fila: [9, 4], call: [10, 4], clima: [7, 3], pc: [8, 3], tarefas: [7, 5], vistos: [6, 6],
-  rede: [8, 3], energia: [8, 2],
+  rede: [8, 3], energia: [8, 2], contagem: [9, 4], notas: [7, 6],
 };
 const DESC = {
   cartao: "Hora, o que toca, controles e baterias num cartão só.", relogiao: "Só a hora, bem grande, e a data.",
@@ -169,6 +171,7 @@ const DESC = {
   clima: "Temperatura agora, máxima e mínima.", pc: "Processador, vídeo e memória.", tarefas: "Lista do dia, pra ir marcando.",
   rede: "Velocidade da internet e espaço nos discos.", energia: "Bloquear, reiniciar e desligar segurando.",
   vistos: "Os últimos vídeos que tocaram no PC; toque pra ver de novo.",
+  contagem: "Quanto falta pro Ano Novo ou pra uma data sua, com fogos na virada.", notas: "Um papel pra escrever, igual em todas as telas.",
 };
 // prévias da galeria: o widget de verdade, encolhido. Montou uma vez, fica guardado pra próxima
 const previas = new Map();  // id -> { def, el, body }
@@ -290,6 +293,7 @@ function onMessage(msg) {
   if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);
   if (msg.t === "pads") apps();
+  if (msg.t === "contagem") festeja(msg.d);
   for (const w of live.values()) w.def.on?.[msg.t]?.(msg.d, w.body, ctx);
   cena?.def.on[msg.t]?.(msg.d, cena.el, ctx);
   if (vendo) for (const w of previas.values()) if (w.el.isConnected) w.def.on?.[msg.t]?.(msg.d, w.body, w.ctx);
