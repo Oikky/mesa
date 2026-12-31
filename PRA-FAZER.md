@@ -3,7 +3,7 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
-- [ ] **Ramo `gu/fluidez-e-ideias`, do Gu (31/12/2026), pra ver e juntar na `main`**: consertos em toda a Mesa e na Ilha (o que era cada um está nos commits), Fluidez no botão direito do fundo
+- [x] **Ramo `gu/fluidez-e-ideias`, do Gu, junto na `main` (31/12/2026)**: consertos em toda a Mesa e na Ilha (o que era cada um está nos commits), Fluidez no botão direito do fundo
       ("leve" continua o padrão), widgets Contagem (fogos no Ano Novo) e Notas, conta na busca da tela de apps, e as novidades da Ilha. Nada muda sozinho nas telas de ninguém.
 - [ ] Depois de juntar, recarregar a extensão (1.6.3) em `edge://extensions`; F5 nas abas.
 - [ ] Conferir no uso (só testado no Windows 10, sem bateria e sem manete): cápsula, "Terminal" e notificações da barra no Windows 11; PIN e desligar pela manete; mixer depois de reiniciar o som.
