@@ -132,6 +132,7 @@ const energia = {
       b.innerHTML = icon(ic);
       b.append(h("span", "", label));
       if (a !== "lock") b.title = "Segure pra confirmar";
+      if (a !== "lock") b.setAttribute("data-no-drag", "");  // segurar aqui não abre o menu do widget (editar.js)
       if (a !== "lock") b.append(h("small", "dim", "segure"));
       if (a === "lock") b.addEventListener("click", () => ctx.send({ t: "system", a }));
       else {

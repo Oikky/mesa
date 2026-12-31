@@ -2,7 +2,7 @@
 // lugar da grade enquanto está escolhido (botão direito no fundo > Mudar o layout).
 import { appWidget } from "./apps.js";
 import { pintaSelo, texto, volta } from "./ceu.js";
-import { vitrola } from "./meio.js";
+import { posicao, vitrola } from "./meio.js";
 import { cada } from "./relogio.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 import { poeVideos } from "./vistos.js";
@@ -36,7 +36,7 @@ export const vinil = {
       if (b) ctx.send({ t: "media", a: b.dataset.a });
     });
     // sem música, o centro do disco vira o relógio de dia e noite
-    let sol = {}, st = {}, video = null, at = 0, gap = 0, src = "";
+    let sol = {}, st = {}, video = null, gap = 0, src = "";
     const capa = coverKeeper((url) => {
       if (url === src) return;
       src = url;
@@ -63,12 +63,11 @@ export const vinil = {
     };
     el.clima = (d) => { sol = d || {}; ceu(); };
     const anda = () => {
-      const dur = st.duration || 0, pos = Math.min(dur, (st.position || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
+      const dur = st.duration || 0, pos = posicao(st, performance.now());
       $(toca, ".bar i").style.width = dur ? `${(pos / dur) * 100}%` : "0";
     };
     el.media = (d) => {
       st = d || {};
-      at = performance.now();
       clearTimeout(gap);
       // entre uma faixa e outra vem um "nada tocando" de um instante: não some o cartão por isso
       if (st.title || toca.hidden) pinta(); else gap = setTimeout(pinta, 2500);

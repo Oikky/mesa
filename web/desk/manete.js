@@ -86,13 +86,17 @@ export function manete({ alvos, inicio, camadas = [], volta, sai, botoes = {}, d
       segurado = mira;
     }
     if (!segurado) return;
-    const [clientX, clientY] = meio(segurado.getBoundingClientRect()), em = { bubbles: true, cancelable: true, button: 0, clientX, clientY };
-    segurado.dispatchEvent(new PointerEvent(desce ? "pointerdown" : "pointerup", em));
-    segurado.dispatchEvent(new MouseEvent(desce ? "mousedown" : "mouseup", em));
+    mexe(desce);
     if (desce) return;
     const el = segurado;
     segurado = null;
     if (el.isConnected && el === mira) abrindo(el, () => el.click());
+  }
+
+  function mexe(desce) {
+    const [clientX, clientY] = meio(segurado.getBoundingClientRect()), em = { bubbles: true, cancelable: true, button: 0, clientX, clientY };
+    segurado.dispatchEvent(new PointerEvent(desce ? "pointerdown" : "pointerup", em));
+    segurado.dispatchEvent(new MouseEvent(desce ? "mousedown" : "mouseup", em));
   }
 
   /** Faz algo que pode abrir um menu por cima: se abriu, já cai nele. */
@@ -107,7 +111,11 @@ export function manete({ alvos, inicio, camadas = [], volta, sai, botoes = {}, d
 
   function recebe({ b, d }) {
     if (b === "zera") { onde = null; b = "some"; }
-    if (b === "some") { segurado = null; return aponta(null); }
+    if (b === "some") {
+      if (segurado) mexe(false);  // solta sem clicar: senão o "segure pra desligar" disparava depois
+      segurado = null;
+      return aponta(null);
+    }
     if (b === "entra") return entra();
     if (b === "a") return aperta(d);
     if (!d) return;

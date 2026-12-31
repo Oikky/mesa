@@ -9,13 +9,18 @@ const DAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sáb
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const pad2 = (n) => String(n).padStart(2, "0");
 
+/** Segundos da música em `agora`; `em` = quando a mensagem chegou (main.js). */
+export const posicao = (st, agora) => Math.min(st.duration || 0, (st.position || 0) + (st.playing ? (agora - (st.em ?? agora)) / 1000 : 0));
+
 // o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
 const VOLTA = 26000;  // ms por volta: devagar de propósito (na velocidade de verdade, 1,8 s, cansava)
 /** `liso`: disco grande, a cada quadro do monitor (até 60 por segundo); no passo das telas a beirada dele andava aos pulinhos. */
 export function vitrola(selo, liso = false) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
-  let grau = 0, vel = 0, de = 0, alvo = 0, t0 = 0;
+  let grau = 0, vel = 0, de = 0, alvo = 0, t0 = 0, fora = false;
   const passo = (dt, agora) => {
+    // cartão removido ou prévia fechada: para; o próximo aviso com ele de volta na página rearma
+    if (!selo.isConnected) { fora = true; return false; }
     const p = Math.min(1, Math.max(0, (agora - t0) / 1800));
     vel = de + (alvo - de) * p * (2 - p);
     grau = (grau + (vel * dt * 360) / VOLTA) % 360;
@@ -23,7 +28,8 @@ export function vitrola(selo, liso = false) {
     return alvo > 0 || p < 1;
   };
   return (tocando) => {
-    if (Number(tocando) === alvo) return;
+    if (Number(tocando) === alvo && !(fora && selo.isConnected)) return;
+    fora = false;
     alvo = Number(tocando); de = vel; t0 = performance.now();
     (liso ? quadros : vive)(passo);
   };
@@ -60,7 +66,7 @@ const cartao = {
       const b = e.target.closest("[data-a]");
       if (b) ctx.send({ t: "media", a: b.dataset.a });
     });
-    let st = {}, at = 0, video = null, shown = null, src = "", gap = 0;
+    let st = {}, video = null, shown = null, src = "", gap = 0;
     const cover = coverKeeper((url) => {
       if (url === src) return;
       src = url;
@@ -92,7 +98,6 @@ const cartao = {
     };
     el.set = (d) => {
       st = d || {};
-      at = performance.now();
       clearTimeout(gap);
       // entre uma faixa e outra vem um "nada tocando" de um instante: não pisca o cartão por isso
       if (!st.title && shown) gap = setTimeout(show, 2500);
@@ -103,8 +108,7 @@ const cartao = {
       el.querySelectorAll(".hh").forEach((x) => { x.textContent = pad2(now.getHours()); });
       el.querySelectorAll(".mm").forEach((x) => { x.textContent = pad2(now.getMinutes()); });
       $(el, ".date").textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`.toUpperCase();
-      const dur = st.duration || 0;
-      const pos = Math.min(dur, (st.position || 0) + (st.playing ? (performance.now() - at) / 1000 : 0));
+      const dur = st.duration || 0, pos = posicao(st, performance.now());
       $(el, ".bar i").style.width = dur ? `${(pos / dur) * 100}%` : "0";
       $(el, ".nums").firstChild.textContent = dur ? clock(pos) : "";
       $(el, ".nums").lastChild.textContent = dur ? clock(dur) : "";

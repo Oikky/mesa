@@ -282,6 +282,8 @@ function onMessage(msg) {
   if (msg.t === "layout") return trocaLayout(msg.d);
   if (msg.t === "luzes") return luz.modo(msg.d);
   if (msg.t === "luz") { cobre(Boolean(msg.d.para)); return luz.chegou(msg.d); }
+  // o tempo da música conta da chegada: a mensagem é repetida pra quem monta depois
+  if (msg.t === "media" && msg.d) msg.d.em = performance.now();
   if (!["lvl", "sinal", "panel", "padResult"].includes(msg.t)) last[msg.t] = msg.d;
   if (tela === "direita") fila(msg, ctx);
   if (msg.t === "media") bg.media(msg.d);

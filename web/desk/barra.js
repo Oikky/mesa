@@ -110,6 +110,7 @@ nav.addEventListener("mousedown", (e) => {
     b.style.translate = `${x - x0}px`;
   };
   const move = (ev) => {
+    if (!(ev.buttons & 1)) return solta();  // soltou fora da janela: o mouseup não chegou
     x = ev.clientX;
     if (!mexeu && Math.abs(x - x0) < 8) return;
     if (!mexeu) {
@@ -225,8 +226,15 @@ function claro(v) {
 }
 const tempo = (s, m = Math.round(s / 60)) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
 function pintaBateria() {
-  estado.hidden = !bate;
-  if (!bate) return;
+  // é o único jeito de abrir o painel rápido: PC sem bateria fica com o botão, só com o ícone
+  estado.hidden = !bate && ctl.wifi == null && ctl.bt == null;
+  if (!bate) {
+    estado.classList.remove("fraca");
+    estado.innerHTML = icon(ctl.aviao ? "plane" : ctl.wifi || ctl.bt == null ? "wifi" : "bluetooth");
+    estado.title = "Wi-Fi e Bluetooth";
+    $(painel, ".carga span").textContent = "";
+    return;
+  }
   const { pct, charging, falta } = bate, w = Math.max(1.5, (pct / 100) * 14).toFixed(1);
   estado.classList.toggle("fraca", pct <= 20 && !charging);
   estado.innerHTML = `${ctl.aviao ? icon("plane") : ctl.wifi === false ? "" : icon("wifi")}<svg class="pilha" viewBox="0 0 26 14"><rect x=".75" y=".75" width="20.5" height="12.5" rx="3.6"/><path d="M23.6 4.8v4.4"/><rect class="cheia" x="4" y="4" width="${w}" height="6" rx="1.4"/></svg>${charging ? icon("zap") : ""}`;

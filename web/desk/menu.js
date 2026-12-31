@@ -62,7 +62,7 @@ const liso = (t) => t.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N} -]|[\
 const doBotao = (j) => ({ id: /^\d+$/.test(j.id) ? doJogo(j.id) : j.id, nome: j.nome, jogo: j.id, capa: j.capa, tem: j.tem });
 let feita = "";  // o que está desenhado na estante: não refaz 150 capas à toa
 /** A biblioteca: instalados em cima, o resto embaixo (o clique oferece instalar). */
-function desenhaEstante(q) {
+function desenhaEstante(q, novo) {
   const chave = JSON.stringify([q, dados.barra, biblioteca]);
   if (chave === feita) return;
   feita = chave;
@@ -84,15 +84,17 @@ function desenhaEstante(q) {
   };
   const partes = [...grupo("Instalados", acha.filter((j) => j.tem)), ...grupo("Pra instalar", acha.filter((j) => !j.tem))];
   estante.replaceChildren(...(partes.length ? partes : [h("p", "", "Nenhum jogo com esse nome.")]));
-  estante.scrollTop = 0;
+  if (novo) estante.scrollTop = 0;
 }
 
+let buscado = "", marcado = 0;  // redesenhar (fixar, mensagem "apps") não tira a rolagem do lugar
 function acha() {
-  const q = liso(campo.value.trim());
+  const q = liso(campo.value.trim()), novo = buscado !== `${tudo}:${q}`;
+  buscado = `${tudo}:${q}`;
   $(document, ".tudo").classList.toggle("naestante", tudo === "jogos");
   campo.placeholder = tudo === "jogos" ? "Digite o nome do jogo" : "Digite o nome do app ou jogo";
   main.classList.toggle("achando", tudo === "apps" || (!tudo && Boolean(q)));
-  if (tudo === "jogos") { achados = []; ul.replaceChildren(); return desenhaEstante(q); }
+  if (tudo === "jogos") { achados = []; ul.replaceChildren(); return desenhaEstante(q, novo); }
   if (!tudo && !q) { achados = []; return ul.replaceChildren(); }
   const comeca = (a) => liso(a.nome).startsWith(q), temApp = new Set(dados.apps.map((a) => a.id));
   // procurando, os jogos da biblioteca que não têm atalho no Iniciar entram também, depois dos apps
@@ -105,7 +107,8 @@ function acha() {
     liga(li, a);
     return li;
   }));
-  ul.children[sel]?.scrollIntoView({ block: "nearest" });
+  if (novo || sel !== marcado) ul.children[sel]?.scrollIntoView({ block: "nearest" });
+  marcado = sel;
 }
 
 /** A foto da conta do Windows, a cada vez que abre (pode ter mudado); sem ela ficam as iniciais. */
@@ -168,7 +171,7 @@ window.menu?.ver((aberto) => {
     campo.focus();
   }
   document.body.className = aberto ? "abre" : "fecha";
-  if (!aberto) controle({ b: "zera" });
+  if (!aberto) { fechaOpcoes(); controle({ b: "zera" }); }
   send({ t: "manete", a: "aberto", v: aberto });
 });
 if (!window.menu) { document.body.className = "abre"; hora(); }  // aberta no navegador, pra olhar

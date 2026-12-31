@@ -198,3 +198,56 @@ test("cápsula: acha os botões de quem desenha os seus, e não inventa onde nã
   assert.equal(enxerga(foto([...outro, ...quadro, ...xis]), w, a, 1), null);
   assert.equal(enxerga(foto([]), w, a, 1), null);
 });
+
+import { manete } from "../web/desk/manete.js";
+import { posicao, vitrola } from "../web/desk/meio.js";
+
+test("tempo da música conta de quando a mensagem chegou, mesmo repetida depois", () => {
+  const st = { duration: 100, position: 10, playing: true, em: 1000 };
+  assert.equal(posicao(st, 6000), 15);
+  assert.equal(posicao({ ...st, playing: false }, 6000), 10);
+  assert.equal(posicao(st, 1e9), 100);
+  assert.equal(posicao({}, 5), 0);
+});
+
+test("manete: 'some' com o A apertado solta o botão sem clicar", (t) => {
+  const vistos = [], antes = { ...globalThis };
+  t.after(() => { for (const k of ["addEventListener", "document", "PointerEvent", "MouseEvent"]) globalThis[k] = antes[k]; });
+  const el = {
+    isConnected: true, dataset: {}, classList: { add() {}, remove() {} },
+    checkVisibility: () => true, closest: () => null, matches: () => true, scrollIntoView() {},
+    getBoundingClientRect: () => ({ x: 0, y: 0, width: 10, height: 10 }),
+    dispatchEvent: (e) => vistos.push(e.type), click: () => vistos.push("click"),
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [el] };
+  globalThis.PointerEvent = globalThis.MouseEvent = class { constructor(type) { this.type = type; } };
+  const recebe = manete({ alvos: "button" });
+  recebe({ b: "entra" });
+  recebe({ b: "a", d: true });
+  recebe({ b: "some" });
+  recebe({ b: "a", d: false });
+  assert.deepEqual(vistos, ["pointerdown", "mousedown", "pointerup", "mouseup"]);
+});
+
+test("vitrola para fora da página e rearma quando volta", async (t) => {
+  const espera = () => new Promise((r) => setTimeout(r, 200));
+  const antes = globalThis.matchMedia;
+  let giros = 0;
+  const selo = { isConnected: true, style: { set rotate(v) { giros++; } } };
+  t.after(() => { selo.isConnected = false; globalThis.matchMedia = antes; });  // girando, o teste não acabava
+  globalThis.matchMedia = () => ({ matches: false });
+  const gira = vitrola(selo);
+  gira(true);
+  await espera();
+  assert.ok(giros > 0);
+  selo.isConnected = false;
+  await espera();
+  const parado = giros;
+  await espera();
+  assert.equal(giros, parado);
+  selo.isConnected = true;
+  gira(true);
+  await espera();
+  assert.ok(giros > parado);
+});

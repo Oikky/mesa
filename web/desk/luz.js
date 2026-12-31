@@ -49,7 +49,8 @@ export function luzes(tela) {
   function mostra() {
     if (!daCapa) return;
     const paleta = modo === "tons" ? tonsDaCor(daCapa) : vivas || paletaDaCapa([...daCapa, 255]), novo = paleta.join(";");
-    if (pinta === novo) return;
+    clearTimeout(troca);  // voltou pra cor de antes no meio da troca: a que ia entrar não entra
+    if (pinta === novo) { caixa.style.opacity = 1; return; }
     const desenha = () => {
       pinta = novo;
       els.forEach((el, n) => {
@@ -65,7 +66,6 @@ export function luzes(tela) {
       });
       caixa.style.opacity = 1;
     };
-    clearTimeout(troca);
     if (!pinta) return desenha();
     caixa.style.opacity = 0;  // música nova: apaga, troca a cor e acende
     troca = setTimeout(desenha, 700);
