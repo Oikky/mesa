@@ -102,8 +102,11 @@ export function opcoes(x, y, itens, { acima = false, pe = 8, fim } = {}) {
     if (e.key.startsWith("Arrow")) e.preventDefault();
   };
   const fecha = () => {
-    if (!m.isConnected) return;
-    m.remove();
+    if (!m.isConnected || m.inert) return;
+    const { opacity } = getComputedStyle(m);
+    m.className = "foi";
+    m.inert = true;
+    m.animate({ opacity: [opacity, 0] }, { duration: 120, easing: "ease-out", fill: "forwards" }).onfinish = () => m.remove();
     removeEventListener("mousedown", fora, true);
     removeEventListener("keydown", tecla, true);
     antes?.focus?.();

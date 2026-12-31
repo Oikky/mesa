@@ -13,8 +13,9 @@ const u = koffi.load("user32.dll");
 const SetForegroundWindow = u.func("bool SetForegroundWindow(intptr_t)");
 const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()");
 const keybd_event = u.func("void keybd_event(uint8, uint8, uint32, uintptr_t)");
-/** `nome` é a página (web/desk/<nome>.html), o preload e o começo dos canais de IPC. */
-function tela(nome, aoFechar = () => {}) {
+/** `nome` é a página (web/desk/<nome>.html), o preload e o começo dos canais de IPC; `some`: ms da animação de fechar, e
+ *  `aoSumir` roda quando ela acaba. */
+function tela(nome, { aoFechar = () => {}, aoSumir = () => {}, some = 180 } = {}) {
 const URL = `${DESK}${nome}.html`;
 let win = null, aberto = false, sumir = 0, antes = 0;
 const alca = () => Number(win.getNativeWindowHandle().readBigInt64LE());
@@ -27,7 +28,7 @@ function criar() {
     webPreferences: { spellcheck: false, backgroundThrottling: false, partition: "sobre", preload: path.join(__dirname, `${nome}-preload.cjs`) },
   });
   win.setAlwaysOnTop(true);
-  win.on("blur", () => mostrar(false));
+  win.on("blur", () => { if (GetForegroundWindow() !== alca()) mostrar(false); });  // aviso atrasado, já reaberta: não conta
   win.on("closed", () => { win = null; aberto = false; });
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.loadURL(URL);
@@ -37,11 +38,13 @@ function mostrar(sim) {
   if (!win || sim === aberto) return;
   aberto = sim;
   clearTimeout(sumir);
+  sumir = 0;
   if (sim) {
     // reaberta antes de sumir: a da frente ainda é ela mesma, e guardar isso deixaria a tela escondida com o teclado
     const frente = GetForegroundWindow();
     if (frente !== alca()) antes = frente;
     win.setBounds(screen.getPrimaryDisplay().bounds);
+    win.setIgnoreMouseEvents(false);
     win.show();
     // o Windows só deixa vir pra frente quem "acabou de usar o teclado"; o Alt daqui soltaria o do Alt+Tab, que está apertado
     keybd_event(0xE8, 0, 0, 0);
@@ -50,14 +53,28 @@ function mostrar(sim) {
     win.focus();
   } else {
     aoFechar();
-    sumir = setTimeout(() => {  // tempo da animação de fechar
-    if (!win) return;
-    // fechou pela própria tela (Esc, tecla): o teclado volta pra janela de antes
-    if (GetForegroundWindow() === alca() && antes) SetForegroundWindow(antes);
-    win.hide();
-    }, 180);
+    win.setIgnoreMouseEvents(true);  // sumindo, o clique já é de quem está embaixo
+    sumir = setTimeout(sumiu, some);  // tempo da animação de fechar
   }
   win.webContents.send(`${nome}-ver`, sim);
+}
+
+function sumiu() {
+  sumir = 0;
+  aoSumir();
+  if (!win) return;
+  // fechou pela própria tela (Esc, tecla): o teclado volta pra janela de antes
+  if (GetForegroundWindow() === alca() && antes) SetForegroundWindow(antes);
+  win.hide();
+}
+/** Só uma animação por cima de tudo, sem pegar o teclado nem o mouse: some sozinha. */
+function passa() {
+  if (!win || aberto) return;
+  clearTimeout(sumir);
+  win.setBounds(screen.getPrimaryDisplay().bounds);
+  win.setIgnoreMouseEvents(true);
+  win.showInactive();
+  sumir = setTimeout(sumiu, some);
 }
 
 function ligar() {
@@ -70,7 +87,7 @@ function ligar() {
   tick();
   setInterval(tick, 1000);
 }
-return { ligar, fechar: () => mostrar(false), aberto: () => aberto, janela: () => (win ? alca() : 0) };
+return { ligar, fechar: () => mostrar(false), passa, aberto: () => aberto, janela: () => (win ? alca() : 0) };
 }
 
 const apps = tela("menu");

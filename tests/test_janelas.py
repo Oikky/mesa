@@ -109,3 +109,10 @@ def test_disco_so_na_janela_de_musica_que_toca():
     assert janelas.quem_toca([edge(1, "Coda")], yt, aba("www.youtube.com")) == 1
     assert janelas.quem_toca([edge(1, "Coda"), edge(2, "Mapa")], yt, aba("www.youtube.com")) is None
     assert janelas.quem_toca([edge(1, "Frieren - Crunchyroll")], {**yt, "title": "Frieren"}, aba("www.crunchyroll.com")) is None
+
+
+def test_so_anima_as_janelas_que_aparecem():
+    cheia, meia, solta = (-8, -8, 1928, 1088), (0, 0, 960, 1080), (100, 100, 500, 400)
+    assert janelas.a_mostra([solta, cheia, meia, solta]) == [0, 1]
+    assert janelas.a_mostra([meia, cheia]) == [0, 1]
+    assert janelas.a_mostra([]) == []

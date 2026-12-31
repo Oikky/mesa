@@ -209,23 +209,28 @@ def _app(h, pid, exe):
     return _app_do_processo(pid, exe) if "\\WindowsApps\\" in exe else ""
 
 
+def _na_barra(h):
+    """O Windows poria essa janela na barra dele?"""
+    u = ctypes.windll.user32
+    ex = u.GetWindowLongW(h, -20)
+    if not u.IsWindowVisible(h) or not u.GetWindowTextLengthW(h) or (not ex & 0x40000 and (ex & 0x08000080 or u.GetWindow(h, 4))):  # ferramenta, que não ativa (a própria barra) ou filha
+        return False
+    escondida, classe = wintypes.DWORD(), ctypes.create_unicode_buffer(64)
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(h, 14, ctypes.byref(escondida), 4)
+    u.GetClassNameW(h, classe, 64)
+    return not escondida.value and classe.value not in ("Progman", "WorkerW")
+
+
 def _abertas():
     """As janelas que o Windows poria na barra dele."""
-    u, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+    u = ctypes.windll.user32
     saida = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def cada(h, _):
+        if not _na_barra(h):
+            return True
         n = u.GetWindowTextLengthW(h)
-        ex = u.GetWindowLongW(h, -20)
-        if not u.IsWindowVisible(h) or not n or (not ex & 0x40000 and (ex & 0x08000080 or u.GetWindow(h, 4))):  # ferramenta, que não ativa (a própria barra) ou filha
-            return True
-        escondida = wintypes.DWORD()
-        dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(escondida), 4)
-        classe = ctypes.create_unicode_buffer(64)
-        u.GetClassNameW(h, classe, 64)
-        if escondida.value or classe.value in ("Progman", "WorkerW"):
-            return True
         pid = wintypes.DWORD()
         u.GetWindowThreadProcessId(h, ctypes.byref(pid))
         titulo = ctypes.create_unicode_buffer(n + 1)
@@ -239,6 +244,55 @@ def _abertas():
 
     u.EnumWindows(cada, 0)
     return saida
+
+
+def a_mostra(rects):
+    """Das janelas (a da frente primeiro), os índices das que aparecem: as cobertas pelas da frente ficam de fora."""
+    return [i for i, (a, b, c, d) in enumerate(rects) if not coberto((a, b, c - a, d - b), rects[:i])]
+
+
+def de_pe():
+    """As janelas não minimizadas, a da frente primeiro, e quais delas aparecem: pro Win+D e companhia."""
+    u, hs, rects = ctypes.windll.user32, [], []
+    antes = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cada(h, _):
+        if not u.IsIconic(h) and _na_barra(h):
+            r = wintypes.RECT()
+            u.GetWindowRect(h, ctypes.byref(r))
+            hs.append(h)
+            rects.append((r.left, r.top, r.right, r.bottom))
+        return True
+
+    u.EnumWindows(cada, 0)
+    u.SetThreadDpiAwarenessContext(ctypes.c_void_p(antes))
+    return {"hs": hs, "ve": [hs[i] for i in a_mostra(rects)], "fica": u.GetForegroundWindow()}
+
+
+def atalho(nome):
+    """O que a cápsula faz com esse atalho na janela da frente: (o que, janela), ou None = fica com o Windows."""
+    u = ctypes.windll.user32
+    h, onde = u.GetForegroundWindow(), frente()
+    if onde in ("jogo", "trancado"):
+        return None
+    if nome not in ("desce", "fecha"):
+        return nome, h
+    estilo = u.GetWindowLongW(h, -16)
+    # só janela de programa, com barra de título: Alt+F4 na área de trabalho é o desligar do Windows
+    if onde == "area" or not h or estilo & 0xC00000 != 0xC00000 or not estilo & 0x20000 or not _na_barra(h):
+        return None
+    if nome == "fecha":
+        return nome, h
+    if u.IsZoomed(h):
+        return "solta", h
+    if u.IsWindowArranged(h):  # encaixada num lado: o Windows ainda desce ela pro canto; já no canto de baixo, minimiza
+        r, m = wintypes.RECT(), (wintypes.DWORD * 10)(40)
+        u.GetWindowRect(h, ctypes.byref(r))
+        u.GetMonitorInfoW(u.MonitorFromWindow(h, 2), m)
+        if r.top < ctypes.c_long(m[6]).value + 40:
+            return None
+    return nome, h
 
 
 def listar():
@@ -292,8 +346,8 @@ def abrir(chave):
     else:
         if u.IsIconic(h):
             u.ShowWindow(h, 9)
-        u.keybd_event(0x12, 0, 0, 0)  # o Windows só deixa trazer pra frente quem "acabou de usar o teclado"
-        u.keybd_event(0x12, 0, 2, 0)
+        u.keybd_event(0xE8, 0, 0, 0)  # o Windows só deixa trazer pra frente quem "acabou de usar o teclado" (o Alt abriria o menu do programa)
+        u.keybd_event(0xE8, 0, 2, 0)
         u.SetForegroundWindow(h)
     return False
 

@@ -22,6 +22,8 @@ const APPBAR = koffi.struct("APPBARDATA", { cbSize: "uint32", hWnd: "intptr_t", 
 const SHAppBarMessage = koffi.load("shell32.dll").func("uintptr_t SHAppBarMessage(uint32, _Inout_ APPBARDATA *)");
 const FindWindowExW = u.func("intptr_t FindWindowExW(intptr_t, intptr_t, str16, str16)");
 const ShowWindow = u.func("bool ShowWindow(intptr_t, int)");
+const SetForegroundWindow = u.func("bool SetForegroundWindow(intptr_t)");
+const keybd_event = u.func("void keybd_event(uint8, uint8, uint32, uintptr_t)");
 const GetForegroundWindow = u.func("intptr_t GetForegroundWindow()");
 const GetWindowRect = u.func("bool GetWindowRect(intptr_t, _Out_ BarRect *)");
 const SetWindowPos = u.func("bool SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint)");
@@ -46,7 +48,7 @@ function tray() {
   return 0;
 }
 let win = null, hwnd = 0;
-const minis = require("./miniaturas.cjs")(() => (aberta ? hwnd : 0));  // as prévias das janelas
+const minis = require("./miniaturas.cjs")(() => (win && !win.isDestroyed() ? hwnd : 0));  // as prévias das janelas
 let dentro = false, aberta = false, ate = 0;  // mouse em cima; barra à mostra; até quando fica
 
 let escondeu = false;
@@ -106,6 +108,7 @@ function abrir() {
 
 function fechar() {
   if (win) {
+    minis.solta();
     win.destroy();
     win = null;
   }
@@ -126,7 +129,7 @@ function telaCheia() {
   return r.l <= p.x && r.t <= p.y && r.r >= p.x + p.width && r.b >= p.y + p.height;
 }
 
-let frente = 0, iniciar = false;
+let frente = 0, iniciar = false, antes = "";
 /** O Iniciar (ou a busca dele) está aberto: é o que a tecla Windows faz. */
 function noIniciar() {
   const h = GetForegroundWindow();
@@ -137,14 +140,17 @@ function noIniciar() {
   const p = OpenProcess(0x1000, false, pid[0]);
   const ok = p && QueryName(p, 0, nome, n);
   if (p) CloseHandle(p);
+  const era = iniciar;
   iniciar = Boolean(ok) && /\\(StartMenuExperienceHost|SearchHost)\.exe$/i.test(nome.toString("utf16le", 0, n[0] * 2));
+  if (iniciar && !era) console.log(new Date().toISOString(), "[barra] abriu o Iniciar do Windows, e não a nossa tela; antes na frente:", antes);
+  if (!iniciar) antes = nome.toString("utf16le", 0, n[0] * 2).split("\\").pop();
   return iniciar;
 }
 
 function mostrar(sim) {
   if (sim === aberta) return;
   aberta = sim;
-  if (!sim) { dentro = false; minis.solta(); }
+  if (!sim) { dentro = false; minis.poe([]); }
   // `forward` faz todo movimento do mouse no PC passar por aqui antes: só com a barra à mostra
   win.setIgnoreMouseEvents(true, { forward: sim });
   win.webContents.send("barra-ver", sim);
@@ -172,9 +178,22 @@ function segurando() {
   return segura > 0;
 }
 
+/** Fechou ou minimizou a última janela: o Windows às vezes põe o teclado na barra dele, escondida, em cima do botão Iniciar, e
+ *  o próximo Enter ou espaço abria o Iniciar do nada. Passa pra área de trabalho. */
+function soltaTeclado() {
+  const h = GetForegroundWindow(), nome = Buffer.alloc(128);
+  if (!h || h === solto || nome.toString("utf16le", 0, GetClassNameW(h, nome, 64) * 2) !== "Shell_TrayWnd") { solto = h; return; }
+  keybd_event(0xE8, 0, 0, 0);  // o Windows só deixa trazer pra frente quem "acabou de usar o teclado"
+  keybd_event(0xE8, 0, 2, 0);
+  SetForegroundWindow(FindWindowExW(0, 0, "Progman", null));
+  solto = h;  // uma tentativa por vez
+}
+let solto = 0;
+
 /** O mouse e o Iniciar chamam a barra; sem os dois ela desce. */
 function olhar() {
   if (!win || win.isDestroyed()) return;
+  soltaTeclado();
   const b = screen.getPrimaryDisplay().bounds, m = screen.getCursorScreenPoint();
   const x = Math.abs(m.x - (b.x + b.width / 2)), y = b.y + b.height - m.y;
   const menu = apps.aberto() || palco.aberto() || noIniciar(), cheia = !menu && telaCheia();
@@ -229,4 +248,4 @@ module.exports = function barra() {
   setInterval(tick, 1000);
   setInterval(olhar, 80);
 };
-Object.assign(module.exports, { chama, onde, janela: () => (win && !win.isDestroyed() ? hwnd : 0), recebe: (h) => { if (win && !win.isDestroyed()) win.webContents.send("barra-recebe", h); } });
+Object.assign(module.exports, { chama, onde, doWindows: tray, janela: () => (win && !win.isDestroyed() ? hwnd : 0), recebe: (h) => { if (win && !win.isDestroyed()) win.webContents.send("barra-recebe", h); } });

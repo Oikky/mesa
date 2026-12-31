@@ -303,7 +303,9 @@ async def lifespan(_):
                 lambda: bool(barra_clients),
                 lambda n: asyncio.run_coroutine_threadsafe(abre_barra(janelas.na_posicao(n), tecla=True), loop_menu),
                 lambda: bool(troca_clients) and janelas.frente() != "jogo",  # num jogo o do Windows é mais seguro
-                lambda a, volta: asyncio.run_coroutine_threadsafe(manda_troca(a, volta), loop_menu))
+                lambda a, volta: asyncio.run_coroutine_threadsafe(manda_troca(a, volta), loop_menu),
+                lambda a: janelas.atalho(a) if capsula_clients and desk.CAPSULA.exists() else None,
+                atalho_janela)
     manete.ligar(controle.frente, lambda b, d: asyncio.run_coroutine_threadsafe(controle.botao(b, d), loop_menu),
                  lambda: asyncio.run_coroutine_threadsafe(controle.mudou(), loop_menu))
     bandeja.ligar((ROOT / "config" / "barra.on").exists)
@@ -500,6 +502,20 @@ def anima_janela(a, h):
     for ws in list(capsula_clients):
         asyncio.run_coroutine_threadsafe(ws.send_text(msg), loop)
     return True
+
+
+def atalho_janela(a, h):
+    """Do gancho do teclado (noutra thread): os atalhos de janela, com a animação da cápsula."""
+    if a in ("desce", "solta", "fecha"):
+        anima_janela(a, h)
+    else:
+        asyncio.run_coroutine_threadsafe(manda_todas(a), loop)
+
+
+async def manda_todas(a):
+    msg = json.dumps({"t": "capsula-todas", "a": a, "d": await asyncio.to_thread(janelas.de_pe)})
+    for ws in list(capsula_clients):
+        await ws.send_text(msg)
 
 
 tranca_troca = asyncio.Lock()  # em ordem: o "solta" não pode passar na frente da lista, que demora mais

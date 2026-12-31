@@ -196,7 +196,9 @@ página). Tab/setas escolhem, Enter ou clique vai, Delete/× fecha a janela, Esc
 
 **Alt+Tab** (`fundo/troca.cjs` + `web/desk/troca.*`, 29/12/2026), engolido por `server/tecla.py` (classe `AltTab`): as janelas numa fila, a escolhida maior, todas ao vivo
 (`fundo/miniaturas.cjs`: a página manda o lugar de cada uma a cada quadro). Quem toca música (só app de música, YouTube conta: `janelas.quem_toca`) tem o disco saindo de trás.
-Soltar o Alt vai pra janela, Esc desiste; toque rápido troca sem mostrar a tela. Num jogo, com programa de administrador na frente, ou com a Mesa fora, é o do Windows.
+Animação "Voo" (escolhida por mim entre três, 31/12/2026): cada janela sai de onde está na tela, ou do ícone na barra se minimizada, e pousa na fila; a escolhida voa de volta pro lugar dela (minimizada, quem voa é a foto
+dela, pelo `anima.cjs`). Apertar de novo com a fila fechando reabre de onde cada miniatura está (`ar` em `troca.js`). As miniaturas levam a cápsula junto.
+Soltar o Alt vai pra janela, Esc desiste; no toque rápido a nova vem pra frente na hora e a de antes se desfaz por cima dela, sem a fila (`rapida()`). Num jogo, com programa de administrador na frente, ou com a Mesa fora, é o do Windows.
 **Prévias na barra**: mouse parado num programa aberto mostra as janelas dele ao vivo (clique vai, × fecha), com as mesmas miniaturas.
 
 **Cápsula** (`fundo/capsula-fio.cjs`, ligada pelo `fundo/capsula.cjs`; desenho em `fundo/pilula.cjs`; 29/12/2026): os botões de **cada** janela numa pílula, no lugar dos do
@@ -208,7 +210,13 @@ botões com o mouse apertado: cada pergunta espera o programa, e ela parava no c
 Animações: abrir (desenrola), maximizar, voltar e encaixar são **ao vivo**, na própria thread: o `palco`, uma janela vazia onde o Windows desenha miniaturas de tudo que está no monitor, e a
 janela em tamanho real numa moldura que cresce ou encolhe. Nunca esticar o conteúdo. Vale também pra dois cliques e Win+seta (a do Windows mistura o texto dobrado); voltar do maximizado usa
 uma foto da tela, tirada quando apertam a barra, e pelo teclado é na hora. Minimizar (gota) e fechar (borrada) são foto em WebGL (`fundo/anima.cjs` + `web/desk/anima.*`): a gota entra por
-**trás do ícone do programa na barra**, cruzando de monitor se precisar (duas folhas), e o ícone dá um pulinho. Falhou ou demorou, vai do jeito comum.
+**trás do ícone do programa na barra**, cruzando de monitor se precisar (uma folha por monitor), e o ícone dá um pulinho. Falhou ou demorou, vai do jeito comum.
+**Nenhuma animação de janela é pulada nem recomeça** (pedido meu, 31/12/2026): pedir o contrário no meio dá meia-volta de onde ela está, guardando a velocidade. Na gota é o "voo" (`voa()`/`vira()` em
+`anima.cjs`, um por janela, vários juntos); no maximizar é o `caminho()` do `capsula-fio.cjs`. Animação nova segue isso.
+Vale pras caixinhas também: as da barra e o menu do botão direito saem pelo caminho em que entraram (CSS com `@starting-style` e `allow-discrete`, nunca só `hidden`), e miniatura some de leve (`miniaturas.cjs`).
+**Atalhos do Windows com animação** (31/12/2026; `atalho()` em `tecla.py` e em `janelas.py`, `todas()` em `anima.cjs`): Win+D, Win+M, Win+Shift+M, Win+Home, Win+↓ e Alt+F4. No D e no M quem esconde e devolve é o
+próprio Windows (ordens 407, 419 e 416 pra barra dele), por baixo das fotos: assim ele guarda a ordem das janelas. Win+↑/←/→ e Win+Shift+←/→ são ao vivo no `muda()`. Em jogo tudo segue do Windows.
+Fechou ou minimizou a última janela, o Windows põe o teclado no botão Iniciar da barra dele, escondida: `soltaTeclado()` em `barra.cjs` tira de lá. Se o Iniciar dele abrir, fica no `logs/fundo.log`.
 Pra trazer janela pra frente usar a tecla 0xE8, nunca o Alt: ele abre o menu do programa e trava ele. Teste com janela: só nas que o próprio teste abriu (pelo processo), nunca
 pelo título (29/12/2026: dois testes fecharam o meu Edge; o Discord com perfil vazio abre uma aba "Discord" no meu navegador). Electron de teste precisa do `CalculateNativeWinOcclusion`
 desligado, como no `main.cjs`. Fechar o app com a thread no meio de uma chamada do Windows derruba com erro: `desliga()` espera ela sair.
