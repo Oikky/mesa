@@ -20,6 +20,7 @@ let st = 'repouso', janela = 'livre', dentro = false, espera;
 function estado(s) {
   clearTimeout(espera);
   clearTimeout(some);
+  if (s === 'aberta' && st !== s && pagina === 'avisos') listarAvisos(); // refaz o "há 5 min"
   st = s;
   if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
   isl.dataset.st = s;
@@ -94,7 +95,7 @@ function aba(k) {
   });
   $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
   if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
-  if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
+  if (k === 'avisos' && st === 'aberta') { isl.classList.remove('novas'); listarAvisos(); }
   if (k === 'hotspot' && !isl.classList.contains('aquecendo')) verHotspot();
   if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
   if (k === 'bluetooth' && !isl.classList.contains('aquecendo')) verAparelhos();
@@ -115,7 +116,7 @@ isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
 function estilo(k) {
   isl.dataset.estilo = k;
   $$('[data-estilo-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.estiloK === k));
-  estado(st);
+  tamanho();
 }
 $$('[data-estilo-k]').forEach(b => b.onclick = () => ilha.estilo(b.dataset.estiloK));
 ilha.aoEstilo(estilo);
@@ -232,7 +233,7 @@ function hsl(h, s, l) {
 let pedido = 0;
 async function capa(b64, app) {
   const n = ++pedido;
-  if (!b64) { setTimeout(() => { if (n === pedido) cores(null); }, 1500); return; } // evita piscar ao trocar de faixa
+  if (!b64) { setTimeout(() => { if (n !== pedido) return; cores(null); $$('#arte i').forEach(i => i.classList.remove('on')); }, 1500); return; } // evita piscar ao trocar de faixa
   const tipo = b64.startsWith('iVBOR') ? 'png' : b64.startsWith('UklGR') ? 'webp' : 'jpeg', img = new Image();
   img.src = `data:image/${tipo};base64,${b64}`;
   try { await img.decode(); } catch { return; }
@@ -266,12 +267,15 @@ ilha.aoWindows(m => {
   else if (m.tipo === 'chegou') chegou(m.lista);
   else if (m.tipo === 'conexao') conexao(m);
   else if (m.tipo === 'volume' || m.tipo === 'brilho') nivel(m);
-  else if (m.tipo === 'janela') { janela = m.estado; estado(janela === 'telacheia' ? 'repouso' : st); }
+  else if (m.tipo === 'janela') { janela = m.estado; if (janela === 'telacheia') estado('repouso'); else tamanho(); } // estado(st) cancelava o fechar pendente
 });
 
 /* ---------- controles ---------- */
 const mexeu = {}; // depois de um toque, ignora por um instante as leituras antigas
+// o ajudante nao repete leitura igual: a que chegou nesse instante e guardada e vale quando o prazo vence
+let lidoRadios, lidoVolume, repoeVolume;
 function radios(m) {
+  lidoRadios = m;
   for (const b of $$('[data-radio]')) {
     const k = b.dataset.radio, on = m[k];
     if (Date.now() < (mexeu[k] || 0)) continue;
@@ -286,9 +290,11 @@ $$('[data-radio]').forEach(b => b.onclick = () => {
   b.setAttribute('aria-pressed', on);
   b.querySelector('small').textContent = on ? 'Ligando…' : 'Desligando…';
   ilha.comando(`${k} ${on ? 'on' : 'off'}`);
+  setTimeout(() => { if (!lidoRadios) return; radios(lidoRadios); if (pagina === 'bluetooth') listarBt(); }, 2600);
 });
 function nivel(m) {
   const l = $(`[data-nivel=${m.tipo}]`), r = l.querySelector('input');
+  if (m.tipo === 'volume') lidoVolume = m;
   if (Date.now() < (mexeu[m.tipo] || 0)) return;
   l.hidden = m.nivel === null;
   if (l.hidden) return;
@@ -317,6 +323,8 @@ $$('[data-nivel]').forEach(l => {
   const mandar = () => { ultimo = Date.now(); ilha.comando(`${k} ${r.value}`); };
   r.oninput = () => {
     cancelAnimationFrame(andando[k]); mexeu[k] = Date.now() + 900; pintar(l); clearTimeout(resto);
+    // so o volume: o brilho e lido uma vez, ao abrir, e voltaria ao valor velho
+    if (k === 'volume') { clearTimeout(repoeVolume); repoeVolume = setTimeout(() => { if (lidoVolume) nivel(lidoVolume); }, 950); }
     if (Date.now() - ultimo > 60) mandar(); else resto = setTimeout(mandar, 60);
   };
   l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));

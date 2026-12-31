@@ -24,9 +24,9 @@ static class Avisos {
       if (o.RequestAccessAsync().Fim(20000) != UserNotificationListenerAccessStatus.Allowed) { enviar("avisos", "\"lista\":null", false); return; }
       ouvinte = o;
     }
-    var todos = ouvinte.GetNotificationsAsync(NotificationKinds.Toast).Fim().OrderByDescending(x => x.CreationTime).Take(40).ToList();
+    var todos = ouvinte.GetNotificationsAsync(NotificationKinds.Toast).Fim().OrderByDescending(x => x.CreationTime).ToList();
     var lista = new List<string>(); var novos = new List<string>();
-    foreach (var n in todos) {
+    foreach (var n in todos.Take(40)) { // manda so 40; "vistos" guarda todos, senao um antigo que sobe na lista parece novo
       string app = "Windows", id = "", titulo = "", texto = "";
       try {
         app = n.AppInfo.DisplayInfo.DisplayName; id = n.AppInfo.AppUserModelId;

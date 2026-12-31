@@ -82,10 +82,11 @@ function iniciar() {
 
   // o mouse atravessa a janela, menos em cima da ilha
   setInterval(() => {
-    if (!area || win.isDestroyed()) return;
+    if (win.isDestroyed()) return;
     const m = screen.getCursorScreenPoint(), b = win.getBounds();
     const x = m.x - b.x, y = m.y - b.y;
-    const agora = x >= area.x && x < area.x + area.w && y >= 0 && y < area.y + area.h;
+    // sem area (tela cheia) o mouse volta a atravessar, mesmo se estava em cima
+    const agora = !!area && x >= area.x && x < area.x + area.w && y >= 0 && y < area.y + area.h;
     if (agora === dentro) return;
     dentro = agora;
     win.setIgnoreMouseEvents(!dentro);
