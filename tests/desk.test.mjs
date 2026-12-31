@@ -467,3 +467,21 @@ test("notas: duas telas escrevendo juntas, nada some nem dobra", async () => {
     assert.equal([...ms, ...fs2].reduce(aplica, t), [...fs, ...ms2].reduce(aplica, t));
   }
 });
+
+test("notas: digitou e apagou antes de salvar, e o que vem depois ainda é salvo", async (t) => {
+  const { default: notas } = await import("../web/desk/notas.js"), nomes = ["localStorage", "document", "addEventListener"], antes = nomes.map((k) => Object.getOwnPropertyDescriptor(globalThis, k));
+  t.after(() => nomes.forEach((k, i) => { delete globalThis[k]; if (antes[i]) Object.defineProperty(globalThis, k, antes[i]); }));
+  Object.assign(globalThis, { localStorage: { getItem: () => null, removeItem() {} }, document: { addEventListener() {} }, addEventListener() {} });
+  const m = mundo(t, 60), campo = { value: "", addEventListener(tipo, f) { this[tipo] = f; } }, el = { closest: () => null, querySelector: () => campo };
+  let salvo = "";
+  const responde = () => el.chega({ texto: salvo, v: `versão de ${salvo}` });  // a versão sai do texto, como no notas.py
+  notas.mount(el, { send(d) { salvo = d.texto; setTimeout(responde, 5); } });
+  responde();
+  for (const texto of ["x", ""]) { campo.value = texto; campo.input(); }
+  m.passa(1000);
+  campo.value = "oi";
+  campo.input();
+  m.passa(1000);
+  assert.equal(salvo, "oi");
+  assert.equal(m.pendentes(), 0);  // e não fica reenviando
+});

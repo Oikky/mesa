@@ -74,7 +74,8 @@ export default {
 
     el.chega = (d) => {
       if (compondo) { guardadas.push(d); return; }
-      if (d.v === v) return;
+      // digitou e apagou antes de salvar: o meu volta com a mesma versão, e sem reconhecer ele nada mais seria salvo
+      if (d.v === v && d.texto !== saindo?.texto) return;
       anota();
       if (d.texto === saindo?.texto) {  // é o meu voltando: o campo pode já estar na frente
         minhas.splice(0, saindo.n);
