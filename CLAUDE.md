@@ -52,7 +52,7 @@ Não desligue antivírus nem outra proteção para instalar. Se algo for bloquea
 
 - `app/main.js`: janela, menu, atalhos e a lista de comandos permitidos para o ajudante. Comando novo precisa entrar nessa lista.
 - `app/index.html`, `ilha.css`, `ilha.js`: a parte visual. `app/preload.js`: ponte entre as duas.
-- `app/*.cs`: o ajudante (volume, brilho, música, Wi-Fi, notificações, botões). Troca linhas JSON com o `main.js`. `app/compilar.js` monta sozinho quando um `.cs` muda, com o compilador do .NET que já vem no Windows: só aceita C# 5.
+- `app/*.cs`: o ajudante (volume, brilho, música, Wi-Fi, Bluetooth, notificações, botões). Troca linhas JSON com o `main.js`. `app/compilar.js` monta sozinho quando um `.cs` muda, com o compilador do .NET que já vem no Windows: só aceita C# 5.
 - Não há testes automáticos. Rode a ilha para conferir.
 - Os `.bat` só levam texto sem acento e terminam as linhas em CRLF.
 - Não teste modo avião, hotspot ou desligar o Wi-Fi sem avisar: derruba a internet da pessoa.

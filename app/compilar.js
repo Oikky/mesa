@@ -1,7 +1,7 @@
 // Monta o ajudante com o compilador C# que ja vem no Windows. So refaz se o codigo mudou.
 const { execFile } = require('child_process'), fs = require('fs'), path = require('path');
 module.exports = () => new Promise((ok, erro) => {
-  const cs = ['ajudante.cs', 'redes.cs', 'avisos.cs', 'controles.cs', 'topo.cs'].map(f => path.join(__dirname, f)), pasta = path.join(__dirname, 'gerado'), exe = path.join(pasta, 'ajudante.exe');
+  const cs = ['ajudante.cs', 'redes.cs', 'avisos.cs', 'controles.cs', 'topo.cs', 'bluetooth.cs'].map(f => path.join(__dirname, f)), pasta = path.join(__dirname, 'gerado'), exe = path.join(pasta, 'ajudante.exe');
   if (fs.existsSync(exe) && cs.every(f => fs.statSync(exe).mtimeMs >= fs.statSync(f).mtimeMs)) return ok(exe);
   fs.mkdirSync(pasta, { recursive: true });
   // com a ilha aberta o arquivo fica preso, mas o Windows deixa mudar o nome dele

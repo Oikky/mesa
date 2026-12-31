@@ -21,7 +21,7 @@ else app.whenReady().then(iniciar);
 /* ---------- escolhas guardadas ---------- */
 const ATALHOS = { // telas do proprio Windows
   captura: 'ms-screenclip:', transmitir: 'ms-settings-connectabledevices:devicediscovery', compartilhar: 'ms-settings:crossdevice',
-  local: 'ms-settings:privacy-location', vpn: 'ms-settings:network-vpn', som: 'ms-settings:sound', hotspot: 'ms-settings:network-mobilehotspot', bateria: 'ms-settings:batterysaver', ajustes: 'ms-settings:'
+  local: 'ms-settings:privacy-location', vpn: 'ms-settings:network-vpn', som: 'ms-settings:sound', hotspot: 'ms-settings:network-mobilehotspot', bateria: 'ms-settings:batterysaver', bluetooth: 'ms-settings:bluetooth', ajustes: 'ms-settings:'
 };
 const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
 const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
@@ -93,7 +93,7 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|hotspot|aviso (abrir|tirar|limpar) \d+(,\d+)*|botao (foco [012]|(aviao|luz|hotspot) [01])|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|hotspot|aparelhos|procurar|aparelho (conectar|desconectar|parear) [A-Za-z0-9+/=]+|aviso (abrir|tirar|limpar) \d+(,\d+)*|botao (foco [012]|(aviao|luz|hotspot) [01])|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
   ipcMain.on('silencio', (_e, s) => guardar({ silencio: s === true }));

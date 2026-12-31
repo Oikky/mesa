@@ -121,6 +121,7 @@ button.rede:hover{background:rgb(255 255 255/.12)}
 .senha input:focus{box-shadow:0 0 0 2px var(--accent)}
 .senha button,.vazio button{height:34px;padding:0 13px;border-radius:10px;background:rgb(255 255 255/.14)}.senha button:hover,.vazio button:hover{background:rgb(255 255 255/.24)}
 .senha .ir{background:var(--accent);color:#0b0b0d}.senha .ir:hover{background:#fff}
+#bt-novos{margin-left:auto}.lista .parte{padding:10px 12px 2px;font-size:12px;opacity:.86}
 /* hotspot */
 .quatro .dupla{grid-template-columns:1fr 32px}.quatro .dupla .tg{padding:0 6px 0 10px;gap:8px}
 .hotspot{grid-template-rows:32px 1fr;gap:10px}

@@ -70,7 +70,7 @@
       </div>
       <div class="pg controles" data-pg="controles">
         <div class="dupla"><button class="tg" data-radio="wifi"><svg><use href="#wifi"/></svg><span><b>Wi-Fi</b><small></small></span></button><button class="abre" data-ir="redes" aria-label="Escolher a rede Wi-Fi" title="Escolher a rede"><svg><use href="#seta"/></svg></button></div>
-        <button class="tg" data-radio="bluetooth"><svg><use href="#bt"/></svg><span><b>Bluetooth</b><small></small></span></button>
+        <div class="dupla"><button class="tg" data-radio="bluetooth"><svg><use href="#bt"/></svg><span><b>Bluetooth</b><small></small></span></button><button class="abre" data-ir="bluetooth" aria-label="Escolher o aparelho Bluetooth" title="Escolher o aparelho"><svg><use href="#seta"/></svg></button></div>
         <div class="quatro"><button class="tg" data-botao="aviao"><svg><use href="#aviao"/></svg><span><b>Modo avião</b><small></small></span></button><button class="tg" data-botao="luz"><svg><use href="#luz"/></svg><span><b>Luz noturna</b><small></small></span></button><button class="tg" data-botao="foco"><svg><use href="#foco"/></svg><span><b>Foco</b><small></small></span></button><div class="dupla"><button class="tg" data-botao="hotspot"><svg><use href="#hotspot"/></svg><span><b>Hotspot</b><small></small></span></button><button class="abre" data-ir="hotspot" aria-label="Ver o nome e a senha do hotspot" title="Ver o nome e a senha"><svg><use href="#seta"/></svg></button></div></div>
         <div class="sl" data-nivel="volume"><button aria-label="Silenciar" title="Silenciar"><svg><use href="#vol"/></svg></button><input type="range" aria-label="Volume"><output></output></div>
         <div class="sl" data-nivel="brilho"><span><svg><use href="#sol"/></svg></span><input type="range" aria-label="Brilho do monitor"><output></output></div>
@@ -79,6 +79,10 @@
       <div class="pg redes" data-pg="redes">
         <div class="topo"><button data-ir="controles" aria-label="Voltar aos controles"><svg><use href="#seta"/></svg></button><b>Redes Wi-Fi</b><small id="procura">Procurando…</small></div>
         <div class="lista" id="lista-redes"></div>
+      </div>
+      <div class="pg redes" data-pg="bluetooth">
+        <div class="topo"><button data-ir="controles" aria-label="Voltar aos controles"><svg><use href="#seta"/></svg></button><b>Bluetooth</b><button class="pilula" id="bt-novos">Procurar novos</button></div>
+        <div class="lista" id="lista-bt"></div>
       </div>
       <div class="pg hotspot" data-pg="hotspot">
         <div class="topo"><button data-ir="controles" aria-label="Voltar aos controles"><svg><use href="#seta"/></svg></button><b>Hotspot</b><small id="hs-estado"></small><button class="pilula" data-atalho="hotspot">Mudar no Windows</button></div>

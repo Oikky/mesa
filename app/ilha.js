@@ -1,6 +1,7 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
 const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32], aviso: [460, 76, 26] };
+const DENTRO = ['redes', 'bluetooth', 'hotspot']; // telas que abrem pela setinha dos controles
 let pagina = 'musica', digitando = null, avisos = [], some;
 let st = 'repouso', janela = 'livre', dentro = false, espera;
 
@@ -10,7 +11,7 @@ function estado(s) {
   clearTimeout(some);
   st = s;
   if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
-  const [w, h0, r] = TAM[s], h = s !== 'aberta' ? h0 : pagina === 'controles' ? 356 : pagina === 'redes' || pagina === 'avisos' && avisos?.length > 2 ? 370 : h0;
+  const [w, h0, r] = TAM[s], h = s !== 'aberta' ? h0 : pagina === 'controles' ? 356 : pagina === 'redes' || pagina === 'bluetooth' || pagina === 'avisos' && avisos?.length > 2 ? 370 : h0;
   if (s === 'aberta') raiz.setProperty('--alt', h + 'px');
   raiz.setProperty('--w', w + 'px'); raiz.setProperty('--h', h + 'px'); raiz.setProperty('--r', r + 'px');
   isl.dataset.st = s;
@@ -18,7 +19,7 @@ function estado(s) {
   const sumida = janela === 'telacheia', escondida = janela === 'maximizada' && parado;
   isl.classList.toggle('escondida', escondida);
   isl.classList.toggle('sumida', sumida);
-  if (parado) { fecharSenha(); if (pagina === 'redes' || pagina === 'hotspot') aba('controles'); }
+  if (parado) { fecharSenha(); if (DENTRO.includes(pagina)) aba('controles'); }
   // parte da janela que recebe o mouse
   ilha.area(sumida || isl.classList.contains('aquecendo') ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
   vidro(!sumida && !escondida);
@@ -32,12 +33,12 @@ ilha.aoMouse(d => {
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
-const PAGINAS = ['musica', 'controles', 'redes', 'hotspot', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
+const PAGINAS = ['musica', 'controles', 'redes', 'bluetooth', 'hotspot', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
   if (pagina === 'redes' && k !== 'redes') fecharSenha();
   pagina = k;
-  const n = PAGINAS.indexOf(k), da = k === 'redes' || k === 'hotspot' ? 'controles' : k;
+  const n = PAGINAS.indexOf(k), da = DENTRO.includes(k) ? 'controles' : k;
   $$('.pg').forEach(p => {
     const i = PAGINAS.indexOf(p.dataset.pg);
     p.classList.toggle('atual', i === n); p.classList.toggle('antes', i < n);
@@ -48,6 +49,7 @@ function aba(k) {
   if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
   if (k === 'hotspot' && !isl.classList.contains('aquecendo')) verHotspot();
   if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
+  if (k === 'bluetooth' && !isl.classList.contains('aquecendo')) verAparelhos();
 }
 aba('musica');
 isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
@@ -190,9 +192,12 @@ async function capa(b64, app) {
 ilha.aoWindows(m => {
   if (m.tipo === 'musica') musica(m);
   else if (m.tipo === 'capa') capa(m.dados, m.app);
-  else if (m.tipo === 'radios') radios(m);
+  else if (m.tipo === 'radios') { radios(m); if (pagina === 'bluetooth') listarBt(); }
   else if (m.tipo === 'redes') { redes = m.lista; $('#procura').hidden = !m.procurando; listar(); }
   else if (m.tipo === 'hotspot') hotspot(m);
+  else if (m.tipo === 'aparelhos') { aparelhos = m.lista; listarBt(); }
+  else if (m.tipo === 'novos') { novos = m.lista; buscandoBt = m.procurando; buscouBt = true; listarBt(); }
+  else if (m.tipo === 'aparelho') { mexendoBt = null; recadoBt = { [m.id]: RECADO[m.resultado] }; if (m.resultado === 'ok') novos = novos.filter(a => a.id !== m.id); listarBt(); }
   else if (m.tipo === 'botoes') botoes(m);
   else if (m.tipo === 'avisos') { avisos = m.lista; listarAvisos(); }
   else if (m.tipo === 'icone') { icones[m.app] = m.dados; listarAvisos(); }
@@ -357,6 +362,39 @@ function formulario(r) {
 // clicou em outro programa enquanto digitava a senha: cancela
 addEventListener('blur', () => { if (digitando === null) return; fecharSenha(); if (!dentro) espera = setTimeout(estado, 700, 'repouso'); });
 
+/* ---------- aparelhos Bluetooth ---------- */
+const RECADO = { ligue: 'Ligue o aparelho: ele se conecta sozinho', codigo: 'Pede um código. Clique para parear pelo Windows', falhou: 'Não deu certo. Veja se ele está ligado e por perto' };
+let aparelhos = [], novos = [], buscandoBt = false, buscouBt = false, mexendoBt = null, recadoBt = {}, repetirBt;
+function verAparelhos() {
+  clearInterval(repetirBt);
+  recadoBt = {}; novos = []; buscouBt = buscandoBt;
+  repetirBt = setInterval(() => { if (pagina !== 'bluetooth' || st !== 'aberta') return clearInterval(repetirBt); if (!mexendoBt) ilha.comando('aparelhos'); }, 4000);
+  ilha.comando('aparelhos'); listarBt();
+}
+$('#bt-novos').onclick = () => { buscandoBt = buscouBt = true; ilha.comando('procurar'); listarBt(); };
+function mexerBt(acao, a) { recadoBt = {}; mexendoBt = { id: a.id, acao }; ilha.comando(`aparelho ${acao} ${b64(a.id)}`); listarBt(); }
+function listarBt() {
+  const l = $('#lista-bt'), ligado = $('[data-radio=bluetooth]').getAttribute('aria-pressed') === 'true', b = $('#bt-novos');
+  b.hidden = !ligado; b.disabled = buscandoBt; b.textContent = buscandoBt ? 'Procurando…' : 'Procurar novos';
+  if (!ligado || !aparelhos) return l.replaceChildren(el('div', 'vazio', ligado ? 'O Windows não respondeu. Tente de novo.' : 'Ligue o Bluetooth para ver os aparelhos.'));
+  const topo = l.scrollTop, linha = (a, novo) => {
+    const e = el('button', 'rede' + (a.conectado ? ' on' : '')), t = el('span'), mexe = mexendoBt?.id === a.id && { conectar: 'Conectando…', desconectar: 'Desconectando…', parear: 'Pareando…' }[mexendoBt.acao];
+    t.append(el('b', '', a.nome), el('small', '', mexe || recadoBt[a.id] || (novo ? 'Clique para parear' : a.conectado ? 'Conectado. Clique para desconectar' : a.som ? 'Clique para conectar' : 'Conecta quando você liga ele')));
+    e.append(icone('bt'), t, a.conectado ? icone('certo') : el('i'));
+    e.disabled = !!mexendoBt;
+    e.onclick = () => {
+      if (recadoBt[a.id] === RECADO.codigo) { estado('repouso'); return setTimeout(ilha.abrir, 550, 'bluetooth'); }
+      mexerBt(novo ? 'parear' : a.conectado ? 'desconectar' : 'conectar', a);
+    };
+    return e;
+  };
+  const achados = novos.filter(n => !aparelhos.some(a => a.id === n.id));
+  l.replaceChildren(...aparelhos.map(a => linha(a)),
+    ...!aparelhos.length && !buscouBt ? [el('div', 'vazio', 'Nenhum aparelho pareado. Clique em Procurar novos.')] : [],
+    ...buscouBt ? [el('div', 'parte', achados.length ? 'Por perto' : buscandoBt ? 'Procurando. Deixe o aparelho novo no modo de parear.' : 'Nenhum aparelho novo por perto.')] : [], ...achados.map(a => linha(a, true)));
+  l.scrollTop = topo;
+}
+
 /* ---------- notificacoes ---------- */
 const icones = {};
 let silencio = false;
@@ -431,7 +469,7 @@ relogio(); musica({ nada: true });
   const e = await ilha.escolhas();
   calar(e.silencio); estilo(e.estilo); listarAvisos();
   await document.fonts.ready;
-  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'hotspot'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'bluetooth'], ['aberta', 'hotspot'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
   isl.classList.remove('aquecendo');
   estado('repouso');
 })();

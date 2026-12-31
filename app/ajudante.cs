@@ -81,6 +81,18 @@ static class Ajudante {
     if (c.StartsWith("ilha ")) { ilha = new IntPtr(long.Parse(c.Substring(5))); return; }
     if (c == "hotspot") { string d = "\"nome\":null"; Tente(() => d = Controles.DadosHotspot(T)); Enviar("hotspot", d, true); return; }
     if (c == "redes") { Fio(MandarRedes); return; }
+    if (c == "aparelhos") { Fio(MandarAparelhos); return; }
+    if (c == "procurar") { Fio(ProcurarAparelhos); return; }
+    if (c.StartsWith("aparelho ")) {
+      var a = c.Split(' '); string id = Encoding.UTF8.GetString(Convert.FromBase64String(a[2]));
+      Fio(() => {
+        lock (ligando) {
+          string r = "falhou"; Tente(() => r = a[1] == "conectar" ? Bluetooth.Conectar(id) : a[1] == "parear" ? Bluetooth.Parear(id) : Bluetooth.Desconectar(id));
+          MandarAparelhos(); Enviar("aparelho", "\"id\":" + T(id) + ",\"acao\":" + T(a[1]) + ",\"resultado\":" + T(r), true);
+        }
+      });
+      return;
+    }
     if (c.StartsWith("conectar ")) {
       var q = c.Split(' '); Func<string, string> d = x => Encoding.UTF8.GetString(Convert.FromBase64String(x));
       string rede = d(q[1]), senha = q[2] == "-" ? null : d(q[2]);
@@ -161,6 +173,16 @@ static class Ajudante {
     string l = "null";
     Tente(() => l = "[" + string.Join(",", Wifi.Listar().Select(r => "{\"nome\":" + T(r.Nome) + ",\"sinal\":" + r.Sinal + ",\"acesso\":" + T(r.Tipo) + ",\"salva\":" + B(r.Perfil != "") + ",\"conectada\":" + B(r.Conectada) + "}")) + "]");
     Enviar("redes", "\"lista\":" + l + ",\"procurando\":" + B(procurando), true);
+  }
+
+  static readonly object ligando = new object(), buscando = new object();
+  static string Aparelhos(IEnumerable<Bluetooth.Item> l) { return "[" + string.Join(",", l.Select(i => "{\"id\":" + T(i.Id) + ",\"nome\":" + T(i.Nome) + ",\"conectado\":" + B(i.Conectado) + ",\"som\":" + B(i.Som) + "}")) + "]"; }
+  static void MandarAparelhos() { string l = "null"; Tente(() => l = Aparelhos(Bluetooth.Pareados())); Enviar("aparelhos", "\"lista\":" + l, true); }
+  static void ProcurarAparelhos() {
+    if (!Monitor.TryEnter(buscando)) return; // ja esta procurando
+    string l = "[]";
+    try { Enviar("novos", "\"lista\":[],\"procurando\":true", true); Tente(() => Bluetooth.Procurar(15000, x => { l = Aparelhos(x); Enviar("novos", "\"lista\":" + l + ",\"procurando\":true", true); })); }
+    finally { Enviar("novos", "\"lista\":" + l + ",\"procurando\":false", true); Monitor.Exit(buscando); }
   }
 
   /* ---------- volume ---------- */
