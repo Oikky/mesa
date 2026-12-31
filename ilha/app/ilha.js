@@ -6,7 +6,7 @@ const LISTAS = { redes: '#lista-redes', bluetooth: '#lista-bt', avisos: '#lista-
 // onde pousam a capa [x, y, tamanho, canto] e a hora [x, meio, letra, ancora em %]; x conta do meio da ilha
 const LUGAR = {
   repouso: { arte: [-122, 7, 24, 6], hora: [0, 19, 17, 50] },
-  mouse: { arte: [-220, 9, 38, 9], hora: [98, 28, 18, 100] },
+  mouse: { arte: [-220, 9, 38, 9], hora: [100, 28, 18, 100] },
   aberta: { arte: [-290, 54, 156, 14], hora: [290, 27, 18, 100] }
 };
 const HORA_SEM = { repouso: [-78, 19, 17, 0], mouse: [132, 23, 18, 100] };
@@ -100,6 +100,15 @@ function aba(k) {
   if (k === 'bluetooth' && !isl.classList.contains('aquecendo')) verAparelhos();
 }
 aba('musica');
+// clarao na aba clicada
+isl.addEventListener('pointerdown', e => {
+  const b = e.button === 0 && !calmo.matches && e.target.closest('.abas button');
+  if (!b) return;
+  const f = el('i', 'facho'), r = b.getBoundingClientRect();
+  f.style.left = e.clientX - r.left + 'px'; f.style.top = e.clientY - r.top + 'px';
+  b.append(f);
+  f.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' }).onfinish = () => f.remove();
+});
 isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
 
 /* ---------- estilo ---------- */
@@ -157,26 +166,7 @@ const ICONE = { ant: 'M20 6v12l-8-6zM11 6v12l-8-6z', prox: 'M4 6v12l8-6zM13 6v12
 const des = (i, k = '') => `<svg class="${k}" viewBox="0 0 24 24"><path d="${ICONE[i]}"/></svg>`;
 const bt = (c, d, n, k = '') => `<button class="${k}" data-c="${c}" aria-label="${n}">${d}</button>`;
 $$('.ctr').forEach(e => e.innerHTML = bt('anterior', des('ant'), 'Anterior') + bt('tocar', `<span class="ic">${des('toca', 'toca')}${des('pausa', 'pausa')}</span>`, 'Tocar ou pausar', 'pl') + bt('proxima', des('prox'), 'Próxima'));
-$$('[data-c]').forEach(b => b.onclick = () => {
-  const c = b.parentElement, d = { anterior: -1, proxima: 1 }[b.dataset.c];
-  if (d) facho(c, c.clientWidth * (.5 + d * .2), c.clientHeight / 2, d); // pular: a luz atravessa os botoes para o lado certo
-  ilha.comando(b.dataset.c);
-});
-function facho(dono, x, y, d = 0) {
-  if (calmo.matches) return;
-  const f = el('i', 'facho');
-  f.style.left = x + 'px'; f.style.top = y + 'px';
-  dono.append(f);
-  f.animate(d ? [{ transform: `translateX(${-d * 130}px)`, opacity: 0 }, { opacity: 1, offset: .35 }, { transform: `translateX(${d * 110}px)`, opacity: 0 }]
-    : [{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: d ? 620 : 520, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
-  setTimeout(() => f.remove(), 650);
-}
-isl.addEventListener('pointerdown', e => {
-  const b = e.button === 0 && e.target.closest('.pl,.abas button,.atalhos button,.pilula');
-  if (!b) return;
-  const dono = b.matches('.pl') ? b.parentElement : b, r = dono.getBoundingClientRect();
-  facho(dono, e.clientX - r.left, e.clientY - r.top);
-});
+$$('[data-c]').forEach(b => b.onclick = () => ilha.comando(b.dataset.c));
 $('.onda path').setAttribute('d', 'M0 9' + ' q6 -8 12 0 t12 0'.repeat(28));
 
 const barra = $('.prog input');
@@ -209,7 +199,7 @@ function musica(m) {
 /* ---------- cores da capa ---------- */
 function cores(img) {
   ambiente(img);
-  if (!img) { raiz.setProperty('--luz', 'rgb(90 90 96)'); raiz.setProperty('--brilho', 'rgb(206 208 212)'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
+  if (!img) { raiz.setProperty('--luz', 'rgb(90 90 96)'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
   const n = 24, c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
   c.drawImage(img, 0, 0, n, n);
   const d = c.getImageData(0, 0, n, n).data, faixas = Array.from({ length: 12 }, () => ({ p: 0, x: 0, y: 0, s: 0 }));
@@ -221,11 +211,10 @@ function cores(img) {
     f.p += dl; f.x += Math.cos(a) * dl; f.y += Math.sin(a) * dl; f.s += dl * dl / mx;
   }
   const f = faixas.reduce((a, b) => b.p > a.p ? b : a);
-  if (f.p < 6) { raiz.setProperty('--luz', 'rgb(150 152 156)'); raiz.setProperty('--brilho', 'rgb(206 208 212)'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
+  if (f.p < 6) { raiz.setProperty('--luz', 'rgb(150 152 156)'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
   const h = (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360, s = f.s / f.p;
   raiz.setProperty('--tint', hsl(h, Math.min(.6, s), .11).join(' '));
   raiz.setProperty('--luz', `rgb(${hsl(h, Math.min(.85, Math.max(.5, s)), .42).join(' ')})`);
-  raiz.setProperty('--brilho', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .66).join(' ')})`);
   raiz.setProperty('--accent', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .78).join(' ')})`);
 }
 // capa bem desfocada, desenhada uma vez so por musica
@@ -321,7 +310,6 @@ function andar(l, para) {
 function pintar(l) {
   const r = l.querySelector('input');
   r.style.setProperty('--p', r.value + '%'); l.querySelector('output').textContent = r.value;
-  l.classList.toggle('sob', r.value > 8); l.classList.toggle('cheia', r.value > 92);
 }
 $$('[data-nivel]').forEach(l => {
   const k = l.dataset.nivel, r = l.querySelector('input');
