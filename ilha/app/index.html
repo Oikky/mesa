@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self'; media-src blob: mediastream:">
 <title>Ilha Flutuante</title>
 <link rel="stylesheet" href="ilha.css">
+<link rel="stylesheet" href="novas.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -14,6 +15,7 @@
   <symbol id="tema" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 1.8-2.2-.5-1.500.4-2.800 2-2.800H18a3 3 0 0 0 3-3.200C20.700 7 16.800 3 12 3z"/><circle cx="7.800" cy="11.500" r=".9" fill="currentColor"/><circle cx="11" cy="7.500" r=".9" fill="currentColor"/><circle cx="15.800" cy="8.800" r=".9" fill="currentColor"/></symbol>
   <symbol id="sino" viewBox="0 0 24 24"><path d="M5.500 17v-6.500a6.500 6.500 0 0 1 13 0V17l1.500 1.500H4zM10 21h4"/></symbol>
   <symbol id="quieto" viewBox="0 0 24 24"><path d="M7.200 6.100a6.500 6.500 0 0 1 11.300 4.400V15M18 18.500H4L5.500 17v-6.500c0-.700.100-1.300.300-1.900M10 21h4M3.500 3.500l17 17"/></symbol>
+  <symbol id="cronometro" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.500v4l2.700 1.600M9.500 3h5M12 3v3"/></symbol>
   <symbol id="xis" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
   <symbol id="aviao" viewBox="0 0 24 24"><path d="M10.500 9.500V5a1.500 1.500 0 0 1 3 0v4.500l7 4.500v2l-7-2v4l2 1.500V21l-3.500-1-3.500 1v-1.500l2-1.500v-4l-7 2v-2z"/></symbol>
   <symbol id="luz" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
@@ -43,26 +45,29 @@
     <div id="comum"><div class="voa" id="arte"><i></i><i></i></div><span class="voa clock hora" id="hora"></span></div>
     <button class="v repouso" data-abrir aria-label="Abrir a ilha">
       <span class="esq"><span class="eq"><i></i><i></i><i></i></span></span>
-      <span class="data"></span>
+      <i class="uso"></i><span class="dia"><span class="data"></span><span class="falta"><span class="anel"><span><i></i></span><span><i></i></span><u></u><u></u></span><b></b></span></span>
     </button>
     <div class="v aviso">
       <button class="chegou"><span class="ico"></span><span class="tt"><small></small><b></b><span></span></span></button>
       <button class="calar" aria-label="Silenciar notificações" title="Silenciar notificações"><svg><use href="#quieto"/></svg></button>
     </div>
+    <button class="v nivel" aria-label="Volume"><span class="ic"><svg><use href="#vol"/></svg><svg><use href="#mudo"/></svg><svg><use href="#sol"/></svg></span><span class="barra"><i></i></span><b></b></button>
+    <div class="v fim"><i class="clarao"></i><span class="ico"><svg><use href="#cronometro"/></svg></span><span class="tt"><b>Acabou o tempo</b><span></span></span><button class="pilula">Mais 5 min</button><button class="pilula">Ok</button></div>
+    <div class="v festa"><canvas width="0" height="0"></canvas><i class="clarao"></i><b></b><b></b><span></span></div>
     <div class="v mouse">
-      <button class="faixa" data-abrir aria-label="Abrir a ilha"><span class="tt"><b class="titulo"></b><span class="artista"></span></span><span class="data-longa"></span></button>
+      <button class="faixa" data-abrir aria-label="Abrir a ilha"><span class="tt"><b class="titulo"></b><span class="artista"></span></span><span class="data-longa"></span><span class="clima"></span></button>
       <div class="ctr"></div>
     </div>
     <div class="v aberta" data-aba="musica">
       <div class="cab">
-        <span class="data"></span>
-        <div class="abas"><button data-ir="musica" aria-label="Música"><svg><use href="#nota"/></svg><span><i>Música</i></span></button><button data-ir="controles" aria-label="Controles"><svg><use href="#conf"/></svg><span><i>Controles</i></span></button><button data-ir="avisos" aria-label="Notificações"><svg><use href="#sino"/></svg><span><i>Notificações</i></span></button><button data-ir="tema" aria-label="Tema"><svg><use href="#tema"/></svg><span><i>Tema</i></span></button></div>
+        <div class="lado"><span class="data"></span><span class="clima"></span><small></small></div>
+        <div class="abas"><button data-ir="musica" aria-label="Música"><svg><use href="#nota"/></svg><span><i>Música</i></span></button><button data-ir="controles" aria-label="Controles"><svg><use href="#conf"/></svg><span><i>Controles</i></span></button><button data-ir="tempo" aria-label="Tempo"><svg><use href="#cronometro"/></svg><span><i>Tempo</i></span></button><button data-ir="avisos" aria-label="Notificações"><svg><use href="#sino"/></svg><span><i>Notificações</i></span></button><button data-ir="tema" aria-label="Tema"><svg><use href="#tema"/></svg><span><i>Tema</i></span></button></div>
       </div>
       <div class="paginas">
       <div class="pg musica" data-pg="musica">
         <div class="disco"><i class="capa"></i></div>
         <div class="tt"><b class="titulo"></b><span class="artista"></span></div>
-        <div class="prog"><div class="onda"><svg viewBox="0 0 640 18"><path/></svg></div><input type="range" min="0" value="0" aria-label="Posição da música"></div>
+        <div class="prog"><div class="trilho"><i><span class="onda"><svg viewBox="0 0 640 18"><path/></svg></span></i></div><u></u><input type="range" min="0" value="0" aria-label="Posição da música"></div>
         <div class="tempo"><span id="t1"></span><div class="ctr"></div><span id="t2"></span></div>
       </div>
       <div class="pg controles" data-pg="controles">
@@ -72,6 +77,12 @@
         <div class="sl" data-nivel="volume"><button aria-label="Silenciar" title="Silenciar"><svg><use href="#vol"/></svg></button><input type="range" aria-label="Volume"><output></output></div>
         <div class="sl" data-nivel="brilho"><span><svg><use href="#sol"/></svg></span><input type="range" aria-label="Brilho do monitor"><output></output></div>
         <div class="atalhos"><button data-atalho="captura" title="Capturar um pedaço da tela"><svg><use href="#captura"/></svg>Capturar</button><button data-atalho="projetar" title="Usar outra tela"><svg><use href="#projetar"/></svg>Projetar</button><button data-atalho="transmitir" title="Conectar a uma TV ou caixa sem fio"><svg><use href="#transmitir"/></svg>Transmitir</button><button data-atalho="compartilhar" title="Compartilhar com PCs por perto"><svg><use href="#compartilhar"/></svg>Enviar</button><button data-atalho="local" title="Localização"><svg><use href="#local"/></svg>Localização</button><button data-atalho="vpn" title="VPN"><svg><use href="#vpn"/></svg>VPN</button><button data-atalho="som" title="Escolher a saída de som"><svg><use href="#vol"/></svg>Som</button><button data-atalho="bateria" title="Economia de bateria"><svg><use href="#bateria"/></svg>Bateria</button><button data-atalho="ajustes" title="Todas as configurações do Windows"><svg><use href="#ajustes"/></svg>Ajustes</button></div>
+      </div>
+      <div class="pg crono" data-pg="tempo">
+        <div class="anel"><span><i></i></span><span><i></i></span><u></u><u></u><b class="clock"></b></div>
+        <div class="tt"><b></b><span></span></div>
+        <div class="troca"><div class="prontos"><button class="tg" data-min="5">5 min</button><button class="tg" data-min="10">10 min</button><button class="tg" data-min="25">25 min</button><button class="tg" data-min="50">50 min</button></div><div class="correndo"><button class="tg">+5 min</button><button class="tg">Cancelar</button></div></div>
+        <button class="tg vai"><b></b></button>
       </div>
       <div class="pg redes" data-pg="redes">
         <div class="topo"><button data-ir="controles" aria-label="Voltar aos controles"><svg><use href="#seta"/></svg></button><b>Redes Wi-Fi</b><small id="procura">Procurando…</small></div>
@@ -97,6 +108,12 @@
     </div>
   </div>
 </div>
+<script src="suave.js"></script>
 <script src="ilha.js"></script>
+<script src="nivel.js"></script>
+<script src="tempo.js"></script>
+<script src="uso.js"></script>
+<script src="clima.js"></script>
+<script src="festa.js"></script>
 </body>
 </html>

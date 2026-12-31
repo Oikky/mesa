@@ -53,6 +53,9 @@ Não desligue antivírus nem outra proteção para instalar. Se algo for bloquea
 - `app/main.js`: janela, menu, atalhos e a lista de comandos permitidos para o ajudante. Comando novo precisa entrar nessa lista.
 - `app/index.html`, `ilha.css`, `ilha.js`: a parte visual. `app/preload.js`: ponte entre as duas.
 - `app/*.cs`: o ajudante (volume, brilho, música, Wi-Fi, Bluetooth, notificações, botões). Troca linhas JSON com o `main.js`. `app/compilar.js` monta sozinho quando um `.cs` muda, com o compilador do .NET que já vem no Windows: só aceita C# 5.
+- Cada novidade tem o arquivo dela, com o visual em `app/novas.css`: `nivel.js` + `volume.cs` (volume, brilho e roda do mouse), `tempo.js` (aba Tempo), `uso.js` + `uso.cs` (microfone e câmera), `clima.js` + `clima-mesa.js` (graus, só dentro da Mesa) e `festa.js` (virada do ano). Elas se penduram em `ganchos`, do `ilha.js`.
+- O que anda até um valor usa o `suave.js`: um laço só, no quadro do monitor, que para sozinho. Com a ilha parada nada pode ficar rodando além do que já roda.
+- Para ver a virada do ano sem esperar, abra a ilha com a variável `ILHA_AGORA=2026-12-31T23:59:45`.
 - Não há testes automáticos. Rode a ilha para conferir.
 - Os `.bat` só levam texto sem acento e terminam as linhas em CRLF.
 - Não teste modo avião, hotspot ou desligar o Wi-Fi sem avisar: derruba a internet da pessoa.

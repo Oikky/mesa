@@ -79,12 +79,16 @@ def ensure_certs():
     crt_p, key_p = DIR / "server.crt", DIR / "server.key"
 
     if crt_p.exists() and key_p.exists():
-        cur = x509.load_pem_x509_certificate(crt_p.read_bytes())
-        san = cur.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        have = {str(i) for i in san.get_values_for_type(x509.IPAddress)}
-        fresh = cur.not_valid_after_utc - dt.datetime.now(dt.timezone.utc) > dt.timedelta(days=30)
-        if set(ips) <= have and fresh:
-            return str(crt_p), str(key_p)
+        try:
+            cur = x509.load_pem_x509_certificate(crt_p.read_bytes())
+            par = serialization.load_pem_private_key(key_p.read_bytes(), None).public_key()
+            san = cur.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            have = {str(i) for i in san.get_values_for_type(x509.IPAddress)}
+            fresh = cur.not_valid_after_utc - dt.datetime.now(dt.timezone.utc) > dt.timedelta(days=30)
+            if set(ips) <= have and fresh and par.public_numbers() == cur.public_key().public_numbers():
+                return str(crt_p), str(key_p)
+        except (ValueError, TypeError, x509.ExtensionNotFound) as e:  # cortado no meio (queda de luz): faz outro
+            print("[certs] certificado do servidor não serve:", repr(e))
 
     key = ec.generate_private_key(ec.SECP256R1())
     now = dt.datetime.now(dt.timezone.utc)

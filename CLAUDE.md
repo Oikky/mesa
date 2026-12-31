@@ -127,6 +127,8 @@ toca, pedido meu) e a prateleira de jogos no canto, que sobe com o mouse e abre 
 Botão direito no fundo do meio → "Mudar o layout…" (29/12/2026): troca a tela inteira, à parte dos widgets. "Mesa" é a grade; "Vinil" (`vinil.js`) entra
 no lugar dela sem mexer nas posições (`layout` no `desk.json`; layout novo = `LAYOUTS` em `main.js` e em `desk.py`). A busca dele abre site ou Google
 (`desk.endereco`). Sem música, o centro do disco é o relógio de dia e noite (`ceu.js`, na ideia do do Minecraft, liso; sol e lua pintados, âmbar de dia e azul de noite; nascer e pôr do sol vêm do clima). Widget "Vistos há pouco" (`vistos.js`): últimos vídeos do YouTube, do `history.json`.
+Widgets **Contagem** e **Notas** (31/12/2026, pela galeria, em qualquer tela). `contagem.js`: quanto falta pro Ano Novo ou pra uma data minha (`contagem` no `desk.json`, `server/contagem.py`);
+na virada, fogos em todas as telas (`fogos.js`), se alguma tem o widget. `notas.js`: um texto só, igual em todas (`config/notas.json`); cada tela manda dizendo de que versão partiu, e quem chegou depois junta os dois.
 A da direita é a "Mesa de som" (28/12/2026), na mesma lógica: volume solto e grande, cartões pretos (música, saídas/microfones,
 EQ com dB por faixa e dois cliques = zero), call do Discord em avatares que acendem (só aparece em call) e a fila na gaveta de
 baixo (`fila.js`). Fader (telas do PC e tablet; fixado sempre fica) só pra quem tocou nos últimos 5 min, ou está mutado/no zero (`som` do `audio.py`; `DE_FUNDO` = nunca).
@@ -134,6 +136,8 @@ A do notebook é o "Painel do PC" (29/12/2026): argolas, internet e disco soltos
 bloquear/reiniciar/desligar na gaveta (`gavetaEnergia`). Sinal nos faders e nas saídas da direita: mensagem `sinal`, 12x/s só pra
 ela, tudo que se mexe nas telas usa o `relogio.js` (`vive()`: um passo de 40 ms, no mesmo instante nas três; `requestAnimationFrame` ou
 relógio próprio pesa na placa).
+**Fluidez** (31/12/2026, botão direito no fundo; `fluidez` no `desk.json`): "leve" (o padrão, o passo de 40 ms), "suave" (até 72 quadros por segundo) ou "máxima" (todos os
+do monitor). Por isso o que anda faz a conta pelo tempo que passou (`dt`), nunca por passo. O `cada()` bate na virada certa do segundo: os relógios mudam juntos.
 Número que muda nas telas anda até o valor novo, nunca pula (`anda()` em `note.js`): quero tudo suave, sempre.
 **Luzes do fundo** (29/12/2026, `web/desk/luz.js` + `server/luz.py`): 4 luzes desfocadas na cor da capa atravessam as três telas como um
 desenho só (posição contada no servidor, mensagem `luz` 10x/s); lentas (320 s a 110 s pra atravessar), sentem o clima da música
@@ -188,7 +192,7 @@ guardados em `config/jogos/nomes.json`); reiniciar/desligar só segurando.
 
 Rolar pra baixo (ou descer da prateleira na manete; subir no topo volta) mostra a biblioteca inteira (instalados, depois "Pra instalar": o clique abre a loja, que oferece
 instalar): Steam e Epic, lidas dos arquivos que elas guardam no PC (`server/biblioteca.py`, sem internet nem senha);
-a busca da tela também acha esses jogos. Xbox e outras lojas não entram (instalados, aparecem na lista de apps).
+a busca da tela também acha esses jogos, e faz conta (`conta.js`, sem `eval`: `12*3`, `15% de 200`; Enter copia). Xbox e outras lojas não entram (instalados, aparecem na lista de apps).
 
 **Palco** (`fundo/palco.cjs` + `web/desk/palco.*`), no lugar da Visão de Tarefas: Win+Tab (engolido por `server/tecla.py`)
 abre a lista de janelas com a escolhida grande, ao vivo (miniatura do DWM, desenhada pelo Windows por cima da
@@ -203,7 +207,7 @@ Soltar o Alt vai pra janela, Esc desiste; no toque rápido a nova vem pra frente
 
 **Cápsula** (`fundo/capsula-fio.cjs`, ligada pelo `fundo/capsula.cjs`; desenho em `fundo/pilula.cjs`; 29/12/2026): os botões de **cada** janela numa pílula, no lugar dos do
 programa, solta ou maximizada, sempre à vista (a de trás, apagada). Pedido meu: colada na janela, nunca flutuando nem sumindo. São janelinhas do próprio Windows, sem página, numa thread
-(`Worker`) só delas. Barra comum do Windows: o Windows mesmo pinta da cor da pílula. Onde ficam os botões: pergunta à janela (`WM_NCHITTEST`), senão ao DWM, senão procura os três desenhos
+(`Worker`) só delas. Barra comum do Windows: o Windows mesmo pinta da cor da pílula (o 10 não deixa escolher a cor: lá ela vai pra versão escura, `escurece()`). Onde ficam os botões: pergunta à janela (`WM_NCHITTEST`), senão ao DWM, senão procura os três desenhos
 na foto do canto (Discord). Sem botão, em tela cheia ou programa de administrador: sem cápsula. Liga com `config/capsula.on` (botão direito no fundo).
 Arrastar: o aviso do Windows de que a janela andou chega meio milésimo depois, então enquanto ela anda a thread olha a posição sem parar (só aí gasta meio núcleo; parada, 0,3%). Nunca medir os
 botões com o mouse apertado: cada pergunta espera o programa, e ela parava no caminho. Puxar pela pílula entrega o arrasto pro Windows (`AttachThreadInput` até soltar).
@@ -228,6 +232,8 @@ as telas e se tira do início do Windows. Não aparece em print: pra ver, abrir 
 A capa e a hora são uma peça só, que viaja entre os tamanhos (`LUGAR` em `ilha.js`); o mouse só abre a versão média se parar nela 0,16 s. As abas são no jeito "Luz" (31/12/2026): cor da capa, nome na escolhida, clarão no clique, e a página troca por desfoque. Só elas: os botões de dentro das páginas ficam como estão (pedido meu). Capa do YouTube: a do Windows tem 150×83, então o `main.js` pergunta o vídeo à Mesa (`/ilha/video`) e baixa a grande. Notificação aparece **só na ilha** (pedido meu): o
 `balao.cs` deixa a janela do balão do Windows transparente enquanto ela está aberta e devolve ao fechar (o `ShowBanner` do registro o Windows não relê). Aviso desenhado pelo próprio programa (Steam, NVIDIA) não passa por aí. Veio por `git subtree`, com o histórico dele; novidade do repositório dela:
 `git subtree pull --prefix=ilha https://github.com/luizgubatera10/ilha-flutuante main`. O `Atualizar.bat` e o `Instalar.bat` de dentro de `ilha/` são só da versão avulsa.
+Novidades de 31/12/2026 (cada uma num arquivo, lista em `ilha/CLAUDE.md`): volume nela quando muda por tecla ou programa, e a roda do mouse em cima dela mexe nele; aba Tempo; ponto do microfone (laranja)
+e da câmera (verde) em uso; graus do clima (`GET /ilha/estado`); contagem e fogos na virada do ano; "Movimento máximo" no botão direito dela (desligado: as barrinhas no passo de 40 ms).
 
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, pede administrador; `config/bloqueio.on`, 29/12/2026): a tela viva (`web/desk/bloqueio.*`) fica **por cima da tela do PIN do Windows**, no
 Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows; mexer o mouse só mostra o campo no disco (pedido meu: nunca cair na do Windows). Falhou qualquer coisa, ou Esc:

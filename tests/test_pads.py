@@ -54,3 +54,18 @@ def test_nomes_de_tecla():
     assert pads.vk_of("f12") == 0x7B
     with pytest.raises(ValueError):
         pads.vk_of("tecla-que-nao-existe")
+
+
+def test_config_com_bom_e_lida(cfg):
+    (cfg / "pads.json").write_text('[{"id": "a", "slot": 0}]', encoding="utf-8-sig")
+    assert pads.load() == [{"id": "a", "slot": 0}]
+
+
+def test_config_quebrada_guarda_copia_e_nao_apaga_imagem(cfg):
+    img = cfg / "pad-images"
+    img.mkdir()
+    (img / "minha.jpg").write_bytes(b"x")
+    (cfg / "pads.json").write_text('[{"id": "a", "bg": "/padimg/minha.jpg"},', encoding="utf-8")
+    pads.upsert({"id": "c"})
+    assert (cfg / "pads.ruim").read_text(encoding="utf-8").startswith('[{"id": "a"')
+    assert (img / "minha.jpg").exists()

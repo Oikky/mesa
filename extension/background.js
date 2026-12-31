@@ -127,6 +127,8 @@ async function sendReport() {
 }
 
 chrome.tabs.onUpdated.addListener((id, info) => {
+  // saiu do YouTube na mesma aba: o content.js morre sem avisar
+  if (info.url && !/^https:\/\/(www|music)\.youtube\.com\//.test(info.url)) post("/yt", { tab: id, gone: true });
   if ("audible" in info || "mutedInfo" in info || "title" in info || "favIconUrl" in info) {
     link();
     report();

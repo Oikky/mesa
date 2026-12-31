@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
-const TAM = { repouso: [272, 38, 17], mouse: [460, 56, 22], aberta: [620, 232, 30], aviso: [460, 76, 26] };
+const TAM = { repouso: [272, 38, 17], mouse: [460, 56, 22], aberta: [620, 232, 30], aviso: [460, 76, 26], nivel: [300, 46, 20], fim: [460, 76, 26], festa: [230, 134, 34] };
 const TAM_SEM = { repouso: [184, 38, 17], mouse: [300, 46, 20] }; // sem musica ela encolhe para o que tem a mostrar
 const LISTAS = { redes: '#lista-redes', bluetooth: '#lista-bt', avisos: '#lista-avisos' };
 // onde pousam a capa [x, y, tamanho, canto] e a hora [x, meio, letra, ancora em %]; x conta do meio da ilha
@@ -12,6 +12,8 @@ const LUGAR = {
 const HORA_SEM = { repouso: [-78, 19, 17, 0], mouse: [132, 23, 18, 100] };
 const calmo = matchMedia('(prefers-reduced-motion:reduce)');
 const DENTRO = ['redes', 'bluetooth', 'hotspot']; // telas que abrem pela setinha dos controles
+const SAIR = { mouse: 280, aberta: 700, aviso: 1500 }; // quanto espera para recolher sem o mouse; os outros estados fecham sozinhos
+const ganchos = { estado: [], minuto: [] }; // quem quer saber quando a ilha muda de estado ou o minuto vira (nivel.js, tempo.js, festa.js)
 let pagina = 'musica', digitando = null, avisos = [], some;
 let mus = { nada: true }, base = 0, arrastando = false;
 let st = 'repouso', janela = 'livre', dentro = false, espera;
@@ -20,12 +22,14 @@ let st = 'repouso', janela = 'livre', dentro = false, espera;
 function estado(s) {
   clearTimeout(espera);
   clearTimeout(some);
+  if (s === 'aberta' && st !== s && pagina === 'avisos') listarAvisos(); // refaz o "há 5 min"
   st = s;
   if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
   isl.dataset.st = s;
   if (s === 'repouso') { fecharSenha(); if (DENTRO.includes(pagina)) aba('controles'); }
   tamanho();
   tempo();
+  ganchos.estado.forEach(f => f());
 }
 // altura da ilha aberta: a do que tem dentro
 function altura() {
@@ -62,27 +66,28 @@ function tamanho() {
 }
 // barrinhas da musica: no passo de 40 ms das telas da Mesa. Animacao de CSS desenha todo quadro do monitor, o dia todo
 const eq = $$('.eq i');
-let batida = 0;
+let batida = 0, maximo = false; // maximo: "Movimento máximo", no botao direito
 function pular() {
   const vai = st === 'repouso' && mus.tocando && !isl.matches('.escondida,.sumida,.aquecendo') && !calmo.matches;
-  if (!vai) { clearTimeout(batida); batida = 0; eq.forEach(e => { e.style.transform = ''; }); return; }
+  if (!vai) { clearTimeout(batida); cancelAnimationFrame(-batida); batida = 0; if (st === 'repouso') eq.forEach(e => { e.style.transform = ''; }); return; }
   if (!batida) bater();
 }
 function bater() {
   const t = performance.now() / 1000;
   eq.forEach((e, i) => { e.style.transform = `scaleY(${(.6 + .24 * Math.sin(t * (5.1 + i * 1.7) + i * 2) + .15 * Math.sin(t * (8.3 - i) + i)).toFixed(3)})`; });
-  batida = setTimeout(bater, 40 - Date.now() % 40);
+  batida = maximo ? -requestAnimationFrame(bater) : setTimeout(bater, 40 - Date.now() % 40); // negativo = quadro, para saber qual cancelar
 }
+ilha.aoMaximo(m => { maximo = m; });
 ilha.aoMouse(d => {
   dentro = d;
   clearTimeout(espera);
   if (d) clearTimeout(some);
   if (d && st === 'repouso') espera = setTimeout(estado, 160, 'mouse');
-  if (!d && st !== 'repouso' && !digitando) espera = setTimeout(estado, st === 'aberta' ? 700 : st === 'aviso' ? 1500 : 280, 'repouso');
+  if (!d && SAIR[st] && !digitando) espera = setTimeout(estado, SAIR[st], 'repouso');
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
-const PAGINAS = ['musica', 'controles', 'redes', 'bluetooth', 'hotspot', 'avisos', 'tema'];
+const PAGINAS = ['musica', 'controles', 'tempo', 'redes', 'bluetooth', 'hotspot', 'avisos', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
   if (pagina === 'redes' && k !== 'redes') fecharSenha();
@@ -94,7 +99,7 @@ function aba(k) {
   });
   $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
   if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
-  if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
+  if (k === 'avisos' && st === 'aberta') { isl.classList.remove('novas'); listarAvisos(); }
   if (k === 'hotspot' && !isl.classList.contains('aquecendo')) verHotspot();
   if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
   if (k === 'bluetooth' && !isl.classList.contains('aquecendo')) verAparelhos();
@@ -115,7 +120,7 @@ isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
 function estilo(k) {
   isl.dataset.estilo = k;
   $$('[data-estilo-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.estiloK === k));
-  estado(st);
+  tamanho();
 }
 $$('[data-estilo-k]').forEach(b => b.onclick = () => ilha.estilo(b.dataset.estiloK));
 ilha.aoEstilo(estilo);
@@ -169,18 +174,21 @@ $$('.ctr').forEach(e => e.innerHTML = bt('anterior', des('ant'), 'Anterior') + b
 $$('[data-c]').forEach(b => b.onclick = () => ilha.comando(b.dataset.c));
 $('.onda path').setAttribute('d', 'M0 9' + ' q6 -8 12 0 t12 0'.repeat(28));
 
-const barra = $('.prog input');
+const barra = $('.prog input'), risco = $$('.trilho i,.prog u');
+const andamento = suave(x => risco.forEach(e => { e.style.transform = `translateX(${(x - 1) * 100}%)`; }), 90, .0004);
+const onde = () => Math.min(mus.dur, mus.pos + (mus.tocando ? (performance.now() - base) / 1000 : 0)), parte = () => onde() / mus.dur;
+let aVista = false;
 function tempo() {
-  if (arrastando || !mus.dur || st !== 'aberta' || pagina !== 'musica') return;
-  const p = Math.min(mus.dur, mus.pos + (mus.tocando ? (performance.now() - base) / 1000 : 0));
-  barra.max = Math.round(mus.dur); barra.value = p; mostrar(p);
+  if (!mus.dur || st !== 'aberta' || pagina !== 'musica') { aVista = false; andamento.para(); return; }
+  if (arrastando) return;
+  barra.max = Math.round(mus.dur); barra.value = onde(); mostrar(onde());
+  if (!aVista) andamento.pula(parte()); // acabou de abrir: ja no lugar
+  aVista = true;
+  if (mus.tocando) andamento.segue(parte); else andamento.vai(parte());
 }
-function mostrar(p) {
-  $('.prog').style.setProperty('--pp', p / mus.dur * 100 + '%');
-  $('#t1').textContent = mmss(p); $('#t2').textContent = '-' + mmss(mus.dur - p);
-}
-barra.oninput = () => { arrastando = true; mostrar(+barra.value); };
-barra.onchange = () => { ilha.comando('ir ' + Math.round(barra.value)); mus.pos = +barra.value; base = performance.now(); setTimeout(() => arrastando = false, 1200); };
+function mostrar(p) { texto('#t1', mmss(p)); texto('#t2', '-' + mmss(mus.dur - p)); }
+barra.oninput = () => { arrastando = true; mostrar(+barra.value); andamento.vai(barra.value / mus.dur); };
+barra.onchange = () => { ilha.comando('ir ' + Math.round(barra.value)); mus.pos = +barra.value; base = performance.now(); if (mus.tocando) andamento.segue(parte); setTimeout(() => arrastando = false, 1200); };
 
 const mexe = (s, de, ms) => { if (!calmo.matches) $$(s).forEach(e => e.animate([de, {}], { duration: ms, easing: 'cubic-bezier(.23,1,.32,1)' })); };
 function musica(m) {
@@ -232,7 +240,7 @@ function hsl(h, s, l) {
 let pedido = 0;
 async function capa(b64, app) {
   const n = ++pedido;
-  if (!b64) { setTimeout(() => { if (n === pedido) cores(null); }, 1500); return; } // evita piscar ao trocar de faixa
+  if (!b64) { setTimeout(() => { if (n !== pedido) return; cores(null); $$('#arte i').forEach(i => i.classList.remove('on')); }, 1500); return; } // evita piscar ao trocar de faixa
   const tipo = b64.startsWith('iVBOR') ? 'png' : b64.startsWith('UklGR') ? 'webp' : 'jpeg', img = new Image();
   img.src = `data:image/${tipo};base64,${b64}`;
   try { await img.decode(); } catch { return; }
@@ -266,12 +274,15 @@ ilha.aoWindows(m => {
   else if (m.tipo === 'chegou') chegou(m.lista);
   else if (m.tipo === 'conexao') conexao(m);
   else if (m.tipo === 'volume' || m.tipo === 'brilho') nivel(m);
-  else if (m.tipo === 'janela') { janela = m.estado; estado(janela === 'telacheia' ? 'repouso' : st); }
+  else if (m.tipo === 'janela') { janela = m.estado; if (janela === 'telacheia') estado('repouso'); else tamanho(); } // estado(st) cancelava o fechar pendente
 });
 
 /* ---------- controles ---------- */
 const mexeu = {}; // depois de um toque, ignora por um instante as leituras antigas
+// o ajudante nao repete leitura igual: a que chegou nesse instante e guardada e vale quando o prazo vence
+let lidoRadios, lidoVolume, repoeVolume;
 function radios(m) {
+  lidoRadios = m;
   for (const b of $$('[data-radio]')) {
     const k = b.dataset.radio, on = m[k];
     if (Date.now() < (mexeu[k] || 0)) continue;
@@ -286,9 +297,11 @@ $$('[data-radio]').forEach(b => b.onclick = () => {
   b.setAttribute('aria-pressed', on);
   b.querySelector('small').textContent = on ? 'Ligando…' : 'Desligando…';
   ilha.comando(`${k} ${on ? 'on' : 'off'}`);
+  setTimeout(() => { if (!lidoRadios) return; radios(lidoRadios); if (pagina === 'bluetooth') listarBt(); }, 2600);
 });
 function nivel(m) {
   const l = $(`[data-nivel=${m.tipo}]`), r = l.querySelector('input');
+  if (m.tipo === 'volume') lidoVolume = m;
   if (Date.now() < (mexeu[m.tipo] || 0)) return;
   l.hidden = m.nivel === null;
   if (l.hidden) return;
@@ -317,6 +330,8 @@ $$('[data-nivel]').forEach(l => {
   const mandar = () => { ultimo = Date.now(); ilha.comando(`${k} ${r.value}`); };
   r.oninput = () => {
     cancelAnimationFrame(andando[k]); mexeu[k] = Date.now() + 900; pintar(l); clearTimeout(resto);
+    // so o volume: o brilho e lido uma vez, ao abrir, e voltaria ao valor velho
+    if (k === 'volume') { clearTimeout(repoeVolume); repoeVolume = setTimeout(() => { if (lidoVolume) nivel(lidoVolume); }, 950); }
     if (Date.now() - ultimo > 60) mandar(); else resto = setTimeout(mandar, 60);
   };
   l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));
@@ -508,7 +523,7 @@ function coube() { if (st === 'aberta' && LISTAS[pagina]) tamanho(); } // a list
 function chegou(lista) {
   if (st === 'aberta' && pagina === 'avisos') return; // ja esta vendo
   isl.classList.add('novas');
-  if (silencio || st === 'aberta' || janela === 'telacheia') return;
+  if (silencio || ['aberta', 'fim', 'festa'].includes(st) || janela === 'telacheia') return;
   const a = lista[0], v = $('.chegou');
   pintarIcone(v.querySelector('.ico'), a.dono);
   v.querySelector('small').textContent = a.app + (lista.length > 1 ? `, e mais ${lista.length - 1}` : '');
@@ -540,6 +555,7 @@ function relogio() {
   texto('.hora', f({ hour: '2-digit', minute: '2-digit' }));
   texto('.data', f({ weekday: 'short' }).replace('.', '') + ', ' + d.getDate() + ' ' + f({ month: 'short' }).replace('.', ''));
   texto('.data-longa', f({ weekday: 'long', day: 'numeric', month: 'long' }));
+  ganchos.minuto.forEach(f => f());
 }
 setInterval(relogio, 500);
 relogio(); musica({ nada: true });
@@ -548,9 +564,9 @@ relogio(); musica({ nada: true });
 (async () => {
   const z = ms => new Promise(r => setTimeout(r, ms));
   const e = await ilha.escolhas();
-  calar(e.silencio); estilo(e.estilo); listarAvisos();
+  calar(e.silencio); estilo(e.estilo); maximo = e.maximo === true; listarAvisos();
   await document.fonts.ready;
-  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'bluetooth'], ['aberta', 'hotspot'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'tempo'], ['aberta', 'redes'], ['aberta', 'bluetooth'], ['aberta', 'hotspot'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['nivel', 'musica'], ['fim', 'musica'], ['festa', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
   isl.classList.remove('aquecendo');
   estado('repouso');
 })();

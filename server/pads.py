@@ -15,6 +15,7 @@ Ações:
 import ctypes
 import json
 import os
+import shutil
 import threading
 import time
 from ctypes import wintypes
@@ -42,14 +43,19 @@ _lock = threading.Lock()
 
 def load():
     try:
-        pads = json.loads(PATH.read_text(encoding="utf-8"))
-        if isinstance(pads, list):
-            return pads
+        pads = json.loads(PATH.read_text(encoding="utf-8-sig"))
+        if not isinstance(pads, list):
+            raise ValueError("não é uma lista")
+        return pads
     except FileNotFoundError:
         save(DEFAULT)
         return list(DEFAULT)
     except Exception as e:
         print("[pads] config inválida:", repr(e))
+        try:  # o próximo salvar escreve por cima: guarda o que estava lá
+            shutil.copyfile(PATH, PATH.with_suffix(".ruim"))
+        except OSError as erro:
+            print("[pads] não deu pra copiar:", repr(erro))
     return []
 
 
@@ -90,6 +96,8 @@ def move(src, dst):
 
 def clean_images(pads=None):
     """Apaga fundos enviados pelo tablet que nenhum pad usa mais."""
+    if PATH.with_suffix(".ruim").exists():  # tem config pra recuperar: as imagens dela ficam
+        return
     used = {Path(p["bg"]).name for p in (pads or load()) if str(p.get("bg", "")).startswith("/padimg/")}
     for f in IMAGES.glob("*") if IMAGES.exists() else []:
         if f.name not in used:

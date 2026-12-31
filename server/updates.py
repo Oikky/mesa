@@ -18,14 +18,17 @@ def _git(*args, timeout=30):
 
 
 def behind():
-    """Quantos commits novos tem no remoto (0 se não for repositório git, sem internet etc.)."""
+    """Quantos commits novos tem no remoto (0 se não for repositório git, sem internet etc.; 1 se a última parou no meio)."""
     if not (ROOT / ".git").exists():
         return 0
     try:
         if _git("fetch", "--quiet") is None:
             return 0
+        if _git("rev-list", "--count", "@{u}..HEAD") != "0":  # commit próprio: o --ff-only nunca passaria
+            return 0
         n = _git("rev-list", "--count", "HEAD..@{u}")
-        return int(n) if n and n.isdigit() else 0
+        # o Atualizar.bat deixa o arquivo quando as dependências falham: a tecla fica no tablet pra tentar de novo
+        return int(n) if n and n != "0" and n.isdigit() else int((ROOT / "logs" / "atualizando.txt").exists())
     except (OSError, subprocess.SubprocessError):
         return 0
 

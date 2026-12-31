@@ -1,25 +1,29 @@
 // Tela do PC e do dia.
-import { larga, vive } from "./relogio.js";
+import { fluidez, larga, vive } from "./relogio.js";
 import { $, h, icon, ring } from "./ui.js";
 
-// os números andam até o valor novo, nunca pulam
+// os números andam até o valor novo, nunca pulam. `vao`: o mínimo em ms entre duas pinturas (texto não precisa de todo quadro)
 const calmo = matchMedia("(prefers-reduced-motion: reduce)");
-function anda(o, alvo, pinta) {
+function anda(o, alvo, pinta, vao = 0) {
   const de = o.v ?? alvo, t0 = performance.now();
+  let pintou = 0;
   if (o.passo) larga(o.passo);
   o.passo = (_, agora = performance.now()) => {
     const p = calmo.matches || Math.abs(alvo - de) < 1 ? 1 : Math.min(1, Math.max(0, agora - t0) / 1300);
     o.v = de + (alvo - de) * (p * p * (3 - 2 * p));
-    pinta(o.v);
+    if (p === 1 || agora - pintou >= vao) { pintou = agora; pinta(o.v); }
     return p < 1;
   };
   if (o.passo()) vive(o.passo);
 }
 
+// o arco é desenho, não transform: nos modos lisos só refaz quando a ponta anda o bastante pra ver (uns 0,3 px)
 const gira = (r, v) => anda(r, v, (x) => {
-  const n = String(Math.round(x)), num = $(r, "b").firstChild;
-  if (num.data !== n) num.data = n;
-  $(r, "circle.on").setAttribute("stroke-dasharray", `${x.toFixed(2)} 100`);
+  const n = String(Math.round(x)), arco = (fluidez() === "leve" ? x : Math.round(x * 25) / 25).toFixed(2);
+  r.num ??= $(r, "b").firstChild;
+  r.on ??= $(r, "circle.on");
+  if (r.num.data !== n) r.num.data = n;
+  if (r.arco !== arco) r.on.setAttribute("stroke-dasharray", `${r.arco = arco} 100`);
 });
 
 const pc = {
@@ -72,8 +76,8 @@ const rede = {
         el.net.append(h("small", "dim", "Internet"), h("span"), h("span"));
       }
       const [, desce, sobe] = el.net.children;
-      anda(desce, down, (v) => troca(desce, `↓ ${rate(v)}`));
-      anda(sobe, up, (v) => troca(sobe, `↑ ${rate(v)}`));
+      anda(desce, down, (v) => troca(desce, `↓ ${rate(v)}`), 33);
+      anda(sobe, up, (v) => troca(sobe, `↑ ${rate(v)}`), 33);
       el.replaceChildren(el.net, ...d.discos.map((x) => meter(x.nome, x.pct, `${x.livre} GB livres`)));
     },
   },
@@ -132,6 +136,7 @@ const energia = {
       b.innerHTML = icon(ic);
       b.append(h("span", "", label));
       if (a !== "lock") b.title = "Segure pra confirmar";
+      if (a !== "lock") b.setAttribute("data-no-drag", "");  // segurar aqui não abre o menu do widget (editar.js)
       if (a !== "lock") b.append(h("small", "dim", "segure"));
       if (a === "lock") b.addEventListener("click", () => ctx.send({ t: "system", a }));
       else {

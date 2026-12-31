@@ -66,6 +66,11 @@ li img.capa { aspect-ratio: 1; object-fit: cover; }
 li { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 14px; cursor: pointer; }
 li img { width: 28px; height: 28px; border-radius: 23%; }
 li span { flex: 1; }
+/* a conta: resultado grande no lugar do nome, o que foi digitado em cinza do lado */
+li > .ic { width: 28px; height: 28px; flex: none; }
+li.conta span { display: flex; align-items: baseline; gap: 12px; min-width: 0; white-space: nowrap; }
+li.conta b { font-size: 24px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+li.conta small { font-size: 13px; color: #ffffff8c; overflow: hidden; text-overflow: ellipsis; }
 li.mira { background: #e0714a33; outline-offset: -3px; }
 .app.mira { background: #ffffff14; }
 li.sel { background: #e0714a33; }

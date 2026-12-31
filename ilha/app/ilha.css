@@ -4,9 +4,9 @@
 @property --luz{syntax:"<color>";inherits:true;initial-value:rgb(90 90 96)}
 :root{--tint:0 0 0;--accent:#fff;--capa:none;--w:272px;--h:38px;--r:17px;
   --num:Bahnschrift,"Segoe UI",sans-serif;--txt:Inter,"Segoe UI",sans-serif;--sai:cubic-bezier(.23,1,.32,1);
-  /* molas de verdade: a viva passa um tiquinho do ponto ao crescer, a calma encosta sem balançar */
-  --viva:linear(0,0.05,0.166,0.31,0.458,0.593,0.709,0.804,0.877,0.931,0.968,0.993,1.008,1.016,1.02,1.02,1.018,1.015,1.012,1.009,1.007,1.005,1.003,1.002,1.001,1,1);
-  --calma:linear(0,0.057,0.18,0.321,0.455,0.573,0.671,0.75,0.812,0.86,0.896,0.924,0.944,0.96,0.971,0.979,0.985,0.989,0.992,0.994,0.996,0.997,0.998,0.999,0.999,0.999,1)}
+  /* molas de verdade: a viva passa um tiquinho do ponto ao crescer, a calma encosta sem balançar. 64 passos: um por quadro ate em monitor de 120 Hz */
+  --viva:linear(0,0.0092,0.0341,0.0713,0.1176,0.1704,0.2275,0.2871,0.3476,0.4077,0.4665,0.5231,0.5771,0.6279,0.6753,0.7191,0.7593,0.7958,0.8288,0.8583,0.8845,0.9076,0.9277,0.9452,0.9602,0.973,0.9837,0.9926,0.9999,1.0057,1.0103,1.0138,1.0164,1.0182,1.0193,1.0198,1.0199,1.0196,1.019,1.0182,1.0173,1.0162,1.015,1.0138,1.0126,1.0114,1.0103,1.0092,1.0081,1.0071,1.0062,1.0053,1.0046,1.0039,1.0032,1.0027,1.0022,1.0017,1.0013,1.001,1.0007,1.0005,1.0003,1.0001,1);
+  --calma:linear(0,0.011,0.0398,0.0809,0.1302,0.1845,0.2413,0.2987,0.3554,0.4103,0.4629,0.5126,0.5591,0.6024,0.6424,0.6791,0.7127,0.7433,0.771,0.7961,0.8188,0.8391,0.8574,0.8737,0.8883,0.9013,0.9129,0.9232,0.9323,0.9404,0.9476,0.954,0.9596,0.9645,0.9689,0.9727,0.9761,0.9791,0.9817,0.984,0.986,0.9878,0.9893,0.9907,0.9919,0.9929,0.9938,0.9946,0.9953,0.9959,0.9964,0.9969,0.9973,0.9976,0.998,0.9982,0.9985,0.9987,0.9988,0.999,0.9991,0.9992,0.9993,0.9994,1)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:transparent;user-select:none}
@@ -180,10 +180,13 @@ button.rede:hover{background:rgb(255 255 255/.12)}
 .m2 i{position:absolute;inset:-16px;background:var(--capa) center/cover;filter:blur(12px) brightness(.72) saturate(1.4)}
 .m2::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgb(255 255 255/.26),transparent 34%,rgb(255 255 255/.1) 60%,transparent)}
 
-.prog{position:relative;height:18px;--pp:0%}
-.prog::before{content:"";position:absolute;left:var(--pp);right:0;top:8px;height:2.5px;border-radius:2px;background:rgb(255 255 255/.32)}
-.prog::after{content:"";position:absolute;left:calc(var(--pp) - 2px);top:1px;width:4px;height:16px;border-radius:2px;background:#fff}
-.onda{position:absolute;inset:0 auto 0 0;width:var(--pp);overflow:hidden;color:var(--accent)}
+/* a onda (o que ja tocou) e o risco do que falta deslizam juntos dentro do trilho; o pino vai por fora, para nao ser cortado nas pontas */
+.prog{position:relative;height:18px}
+.trilho{position:absolute;inset:0;overflow:hidden}
+.trilho i,.prog u{position:absolute;inset:0;transform:translateX(-100%);will-change:transform}
+.trilho i::before{content:"";position:absolute;left:100%;width:100%;top:8px;height:2.5px;border-radius:2px;background:rgb(255 255 255/.32)}
+.prog u::after{content:"";position:absolute;left:calc(100% - 2px);top:1px;width:4px;height:16px;border-radius:2px;background:#fff}
+.onda{position:absolute;inset:0;overflow:hidden;color:var(--accent)}
 .onda svg{width:640px;height:18px;stroke-width:2.6;stroke-linecap:round;animation:onda 1.3s linear infinite}
 .onda svg{animation-play-state:paused}[data-st=aberta]:not(.parada) .atual .onda svg{animation-play-state:running}
 @keyframes onda{to{transform:translateX(-24px)}}
@@ -197,7 +200,6 @@ button.rede:hover{background:rgb(255 255 255/.12)}
 [data-estilo=mesa] .disco{display:block}
 [data-estilo=mesa]:not(.sem) .musica{padding-left:248px}
 [data-estilo=mesa].sem .disco{display:none}
-[data-estilo=mesa] .onda svg{display:none}
-[data-estilo=mesa] .onda{top:7px;bottom:auto;height:5px;border-radius:3px;background:#fff}
-[data-estilo=mesa] .prog::before{top:7px;height:5px;left:0;background:rgb(255 255 255/.2)}
-[data-estilo=mesa] .prog::after{display:none}
+[data-estilo=mesa] .trilho{inset:7px 0 auto;height:5px;border-radius:3px;background:rgb(255 255 255/.2)}
+[data-estilo=mesa] .trilho i{border-radius:3px;background:#fff}
+[data-estilo=mesa] .onda,[data-estilo=mesa] .trilho i::before,[data-estilo=mesa] .prog u{display:none}

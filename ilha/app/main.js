@@ -4,6 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const compilar = require('./compilar');
+const clima = require('./clima-mesa');
 const readline = require('readline');
 
 const MESA = Number(process.env.MESA_PAI); // aberta pela Mesa (fundo/ilha.cjs): e ela quem liga e desliga a ilha
@@ -26,13 +27,14 @@ const ATALHOS = { // telas do proprio Windows
 };
 const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
 const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
-let escolhas = { estilo: 'mesa', iniciar: null, silencio: false };
+let escolhas = { estilo: 'mesa', iniciar: null, silencio: false, maximo: false };
 function guardar(novas) {
   Object.assign(escolhas, novas);
   fs.writeFileSync(arquivo(), JSON.stringify(escolhas));
   tray?.setContextMenu(menu());
   if (novas.estilo) win.webContents.send('estilo', escolhas.estilo);
   if ('silencio' in novas) win.webContents.send('silencio', escolhas.silencio);
+  if ('maximo' in novas) win.webContents.send('maximo', escolhas.maximo);
 }
 function iniciarComWindows(sim) {
   app.setLoginItemSettings({ openAtLogin: sim, name: 'Ilha Flutuante', path: process.execPath, args: app.isPackaged ? [] : [path.join(__dirname, '..')] });
@@ -43,6 +45,7 @@ function menu() {
     ...Object.entries(ESTILOS).map(([k, n]) => ({ label: 'Estilo: ' + n, type: 'radio', checked: escolhas.estilo === k, click: () => guardar({ estilo: k }) })),
     { type: 'separator' },
     { label: 'Silenciar notificações', type: 'checkbox', checked: escolhas.silencio, click: i => guardar({ silencio: i.checked }) },
+    { label: 'Movimento máximo', type: 'checkbox', checked: escolhas.maximo, click: i => guardar({ maximo: i.checked }) },
     ...MESA ? [] : [{ label: 'Iniciar com o Windows', type: 'checkbox', checked: !!escolhas.iniciar, click: i => iniciarComWindows(i.checked) }],
     { type: 'separator' },
     { label: 'Fechar a ilha', click: () => MESA ? app.exit(10) : app.quit() }
@@ -55,7 +58,7 @@ function posicionar() {
 }
 
 function iniciar() {
-  try { const e = JSON.parse(fs.readFileSync(arquivo(), 'utf8')); if (ESTILOS[e.estilo]) escolhas.estilo = e.estilo; if (typeof e.iniciar === 'boolean') escolhas.iniciar = e.iniciar; escolhas.silencio = e.silencio === true; } catch {}
+  try { const e = JSON.parse(fs.readFileSync(arquivo(), 'utf8')); if (ESTILOS[e.estilo]) escolhas.estilo = e.estilo; if (typeof e.iniciar === 'boolean') escolhas.iniciar = e.iniciar; escolhas.silencio = e.silencio === true; escolhas.maximo = e.maximo === true; } catch {}
   // a pagina so pode usar a captura da tela (para o vidro); todo o resto e negado
   session.defaultSession.setPermissionRequestHandler((_w, p, ok) => ok(p === 'display-capture'));
 
@@ -78,19 +81,25 @@ function iniciar() {
     win.setIgnoreMouseEvents(true);
   });
   win.webContents.on('did-finish-load', ligarAjudante);
+  if (MESA) win.webContents.once('did-finish-load', () => clima(m => { if (!win.isDestroyed()) win.webContents.send('windows', m); }));
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, posicionar);
 
-  // o mouse atravessa a janela, menos em cima da ilha
-  setInterval(() => {
-    if (!area || win.isDestroyed()) return;
+  // o mouse atravessa a janela, menos em cima da ilha. Perto dela olha toda hora, para responder no ato
+  let perto = false;
+  const olhar = () => {
+    setTimeout(olhar, perto ? 8 : 40); // marca o proximo antes: um erro aqui nao para o laco
+    if (win.isDestroyed()) return;
     const m = screen.getCursorScreenPoint(), b = win.getBounds();
     const x = m.x - b.x, y = m.y - b.y;
-    const agora = x >= area.x && x < area.x + area.w && y >= 0 && y < area.y + area.h;
+    perto = !!area && x > area.x - 140 && x < area.x + area.w + 140 && y < area.y + area.h + 140;
+    // sem area (tela cheia) o mouse volta a atravessar, mesmo se estava em cima
+    const agora = !!area && x >= area.x && x < area.x + area.w && y >= 0 && y < area.y + area.h;
     if (agora === dentro) return;
     dentro = agora;
     win.setIgnoreMouseEvents(!dentro);
     win.webContents.send('mouse', dentro);
-  }, 30);
+  };
+  olhar();
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
@@ -98,7 +107,7 @@ function iniciar() {
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
   ipcMain.on('silencio', (_e, s) => guardar({ silencio: s === true }));
-  ipcMain.handle('escolhas', () => escolhas);
+  ipcMain.handle('escolhas', () => ({ ...escolhas, agora: process.env.ILHA_AGORA })); // agora: so para testar a virada do ano (festa.js)
   ipcMain.on('foco', (_e, sim) => { // so para digitar a senha do Wi-Fi
     win.setFocusable(!!sim); win.setSkipTaskbar(true);
     if (sim) win.focus();

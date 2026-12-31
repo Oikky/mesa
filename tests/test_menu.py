@@ -1,3 +1,5 @@
+import pytest
+
 import menu
 import tecla
 
@@ -68,3 +70,16 @@ def test_alt_tab_segura_escolhe_e_nao_gruda():
     a.tecla(TAB, True, True, sim)  # o soltar do Alt se perdeu (Ctrl+Alt+Del): o Tab volta a ser do programa
     a.tecla(TAB, False, True, sim)
     assert a.tecla(TAB, True, False, sim) == (None, False)
+
+
+def test_fixar_troca_de_uma_vez(tmp_path, monkeypatch):
+    monkeypatch.setattr(menu, "CONFIG", tmp_path / "apps.json")
+    menu.fixar("a")
+
+    def corta(self, *a, **k):
+        self.write_bytes(b"{")
+        raise OSError("queda")
+    monkeypatch.setattr(type(menu.CONFIG), "write_text", corta)
+    with pytest.raises(OSError):
+        menu.fixar("z")
+    assert menu.fixos() == ["a"]

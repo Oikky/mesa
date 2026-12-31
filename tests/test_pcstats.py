@@ -1,3 +1,7 @@
+import http.client
+
+import pytest
+
 import pcstats
 
 
@@ -27,3 +31,11 @@ def test_tarefas_quebradas_nao_derrubam(tmp_path, monkeypatch):
     pcstats.TAREFAS.write_text("{quebrado", encoding="utf-8")
     assert pcstats.tarefas() == []
     assert pcstats.TAREFAS.read_text(encoding="utf-8") == "{quebrado"  # não apaga o que a pessoa escreveu
+
+
+@pytest.mark.parametrize("erro", [http.client.IncompleteRead(b""), TypeError()])
+def test_clima_com_resposta_estranha_nao_mata_a_tarefa(monkeypatch, erro):
+    def falha(*_):
+        raise erro
+    monkeypatch.setattr(pcstats, "_get", falha)
+    assert pcstats.weather("Aqui") == {"erro": "Sem internet"}

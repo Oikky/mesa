@@ -153,6 +153,7 @@ def _rodar(frente, avisa, mudou):
                 mouse.solta()
                 mudou()
         if not ligadas:
+            mouse.solta()  # desligou segurando o A, e a procura viu antes da leitura
             time.sleep(1)
             continue
         botoes, eixos = 0, (0, 0, 0, 0)

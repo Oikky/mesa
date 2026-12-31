@@ -29,7 +29,7 @@ VELHOS = {"direita": _items([("mixer", 2, 0, 15, 8), ("vinil", 17, 0, 10, 8), ("
           "note": _items([("clima", 1, 0, 7, 3), ("pc", 8, 0, 8, 3), ("tarefas", 1, 3, 7, 5), ("rede", 8, 3, 8, 3),
                           ("energia", 8, 6, 8, 2)])}
 
-WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru", "vinil", "pads", "fila", "energia", "vistos"}  # os de fora do padrão entram pela galeria
+WIDGETS = {i["id"] for itens in DEFAULT.values() for i in itens} | {"noru", "vinil", "pads", "fila", "energia", "vistos", "contagem", "notas"}  # os de fora do padrão entram pela galeria
 
 
 def known_id(tela, ident):
@@ -73,6 +73,17 @@ def luzes(modo):
     return True
 
 
+FLUIDEZ = ("leve", "suave", "maxima")  # ritmo do que se mexe: passo de 40 ms, até 72 por segundo, ou todo quadro do monitor
+
+
+def fluidez(modo):
+    """Guarda o ritmo das telas; devolve se valeu."""
+    if modo not in FLUIDEZ:
+        return False
+    _grava({**load(), "fluidez": modo})
+    return True
+
+
 LAYOUTS = ("mesa", "vinil")  # tela do meio: os widgets, ou uma cena inteira no lugar deles
 
 
@@ -107,7 +118,9 @@ def endereco(texto):
 
 def _grava(data):
     PATH.parent.mkdir(exist_ok=True)
-    PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp = PATH.with_suffix(".tmp")  # troca de uma vez: queda no meio não corta o arquivo
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(PATH)
 
 
 def load():
@@ -127,8 +140,10 @@ def load():
         # tela esvaziada de propósito fica vazia; lixo que sobrou vazio volta ao padrão
         out[t] = items if valid(t, items) and (items or telas.get(t) == []) else default
     city = data.get("cidade")
-    return {"telas": out, "cidade": city if isinstance(city, str) else "",
+    escolha = {"contagem": data["contagem"]} if isinstance(data.get("contagem"), dict) else {}  # quem confere é o contagem.py
+    return {**escolha, "telas": out, "cidade": city if isinstance(city, str) else "",
             "luzes": data["luzes"] if data.get("luzes") in LUZES else LUZES[0],
+            "fluidez": data["fluidez"] if data.get("fluidez") in FLUIDEZ else FLUIDEZ[0],
             "layout": data["layout"] if data.get("layout") in LAYOUTS else LAYOUTS[0]}
 
 

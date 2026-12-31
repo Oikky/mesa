@@ -1,5 +1,6 @@
 """Tela do PC e do dia: uso da máquina, clima (Open-Meteo) e tarefas."""
 import ctypes
+import http.client
 import json
 import time
 import urllib.parse
@@ -79,8 +80,23 @@ def weather(city):
         return {"cidade": p["name"], "temp": round(d["current"]["temperature_2m"]), "code": d["current"]["weather_code"],
                 "max": round(d["daily"]["temperature_2m_max"][0]), "min": round(d["daily"]["temperature_2m_min"][0]),
                 "nasce": d["daily"]["sunrise"][0][-5:], "poe": d["daily"]["sunset"][0][-5:]}
-    except (OSError, ValueError, KeyError, IndexError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError):
         return {"erro": "Sem internet"}
+
+
+# códigos WMO do Open-Meteo: até qual vai cada ícone
+CEU = ((1, "sun"), (2, "cloud-sun"), (3, "cloud"), (48, "cloud-fog"), (67, "cloud-rain"), (77, "snowflake"), (82, "cloud-rain"),
+       (86, "snowflake"), (99, "cloud-lightning"))
+
+
+def pra_ilha(d, hora):
+    """O clima já lido, do jeito que a ilha espera: {graus, icone, codigo}; None sem leitura. `hora` = "HH:MM"."""
+    if not d or "temp" not in d:
+        return None
+    icone = next((i for ate, i in CEU if d["code"] <= ate), "cloud")
+    if not d["nasce"] <= hora < d["poe"]:
+        icone = {"sun": "moon", "cloud-sun": "cloud"}.get(icone, icone)
+    return {"graus": d["temp"], "icone": icone, "codigo": d["code"]}
 
 
 def _raw():
@@ -96,7 +112,9 @@ def _raw():
 
 def _write(data):
     TAREFAS.parent.mkdir(exist_ok=True)
-    TAREFAS.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = TAREFAS.with_suffix(".tmp")  # troca de uma vez: queda no meio não corta o arquivo
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(TAREFAS)
 
 
 def tarefas():

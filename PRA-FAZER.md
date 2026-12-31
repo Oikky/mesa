@@ -3,6 +3,10 @@
 Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
+- [ ] **Ramo `gu/fluidez-e-ideias`, do Gu (31/12/2026), pra ver e juntar na `main`**: consertos em toda a Mesa e na Ilha (o que era cada um está nos commits), Fluidez no botão direito do fundo
+      ("leve" continua o padrão), widgets Contagem (fogos no Ano Novo) e Notas, conta na busca da tela de apps, e as novidades da Ilha. Nada muda sozinho nas telas de ninguém.
+- [ ] Depois de juntar, recarregar a extensão (1.6.3) em `edge://extensions`; F5 nas abas.
+- [ ] Conferir no uso (só testado no Windows 10, sem bateria e sem manete): cápsula, "Terminal" e notificações da barra no Windows 11; PIN e desligar pela manete; mixer depois de reiniciar o som.
 - [x] Claude do projeto no git (`.claude/`: skills, agentes, plugins e regras; 31/12/2026), pro Gu trabalhar com o mesmo contexto. Pasta padrão agora é `C:\Mesa`.
 - [x] A Mesa do dono também foi pra `C:\Mesa` (31/12/2026). A pasta velha (`Downloads\Mesa Tablet`) ficou de reserva, sem os `.on`: apagar quando o dono disser.
 - [ ] Dono: no Edge, remover a extensão antiga e carregar `C:\Mesa\extension`; F5 nas abas.

@@ -30,6 +30,12 @@ function criar() {
   win.setAlwaysOnTop(true);
   win.on("blur", () => { if (GetForegroundWindow() !== alca()) mostrar(false); });  // aviso atrasado, já reaberta: não conta
   win.on("closed", () => { win = null; aberto = false; });
+  // o processo da página caiu (é um só pras telas "sobre"): a janela continua viva e sem isso nada a recarrega
+  win.webContents.on("render-process-gone", () => {
+    if (!win || win.isDestroyed()) return;
+    mostrar(false);
+    setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500);
+  });
   win.webContents.on("did-fail-load", (_e, code) => { if (code !== -3) setTimeout(() => win && !win.isDestroyed() && win.loadURL(URL), 500); });
   win.loadURL(URL);
 }

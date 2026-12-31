@@ -51,3 +51,5 @@ config/capsula.on
 config/ilha.on
 config/apps.json
 config/apps-lista.json
+config/notas.json
+config/notas.ruim

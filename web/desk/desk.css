@@ -246,7 +246,7 @@ header button.on { background: #fff; color: #0b0b0d; }
 [data-tela="meio"] .w-app { padding: calc(var(--cm) * .25); transition: translate .2s cubic-bezier(.23, 1, .32, 1), scale .2s cubic-bezier(.23, 1, .32, 1); }
 [data-tela="meio"] .w-app:hover { translate: 0 calc(var(--cm) * -.2); }
 
-.w-relogiao .body { display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
+.w-relogiao .body { overflow: visible; display: flex; flex-direction: column; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 2px 30px #000a; }
 .w-relogiao b { font: 200 min(80cqh, 44cqw)/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .w-relogiao span { letter-spacing: .3em; text-transform: uppercase; font-size: calc(var(--cm) * .45); color: #ffffffa8; }
 
@@ -432,3 +432,68 @@ header button.on { background: #fff; color: #0b0b0d; }
 .telas .previa { height: auto; aspect-ratio: 16 / 9; border-radius: calc(var(--cm) * .4); background: linear-gradient(150deg, rgb(var(--cor, 196 83 47) / .5), #0b0a0b 75%); }
 .telas .mini { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .telas [aria-pressed="true"] { border-color: #fff; }
+
+/* ---- contagem regressiva: da família do relógio grande, algarismos finos com o nome miúdo em cima ---- */
+.w-contagem .body { isolation: isolate; display: grid; place-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.w-contagem .body > * { grid-area: 1 / 1; }
+.w-contagem b { margin: 0; }  /* na galeria, o .cartaz mexe em todo <b> */
+.w-contagem :is(.ct-linha, .ct-dez, .ct-viva) { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 200; line-height: 1; }
+.ct-conta { max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: min(6cqh, calc(var(--cm) * .6)); transition: opacity .18s ease-out, scale .18s ease-out; }
+.ct-nome { position: relative; max-width: 88cqw; font-size: clamp(9px, min(8cqh, 6cqw), calc(var(--cm) * .45)); letter-spacing: .3em; text-transform: uppercase; color: #ffffffa8; transition: color .15s ease; }
+.ct-nome span { display: block; margin-right: -.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-nome.longo { letter-spacing: .1em; }
+.ct-nome svg { position: absolute; left: calc(100% + 1em); top: 50%; translate: 0 -50%; opacity: 0; transition: opacity .15s ease; }
+.ct-nome:is(:hover, :focus-visible) { color: #fff; }
+.ct-nome:is(:hover, :focus-visible) svg { opacity: 1; }
+.ct-linha { display: flex; gap: .36em; font-size: min(calc(86cqw / var(--n, 4)), 52cqh); pointer-events: none; }  /* a letra é mais alta que a linha: cobria o clique no nome */
+.ct-u { display: grid; grid-template-columns: repeat(5, auto); }
+.dg { position: relative; width: .56em; height: 1em; }
+.dg b { position: absolute; inset: 0; font-weight: inherit; }
+.ct-linha small { font: 400 clamp(8px, .15em, calc(var(--cm) * .5))/1.2 Inter, system-ui, sans-serif; color: #ffffff8c; }
+.ct-u small { grid-column: 1 / -1; justify-self: center; width: 0; display: flex; justify-content: center; white-space: nowrap; margin-top: .5em; }
+/* cartão em pé: um grupo embaixo do outro */
+.w-contagem { container: contagem / size; }
+@container contagem (max-aspect-ratio: 4/5) {
+  [data-fase="conta"] .ct-linha { flex-direction: column; align-items: center; gap: .12em; font-size: min(calc(78cqw / (var(--d, 2) * .56)), calc(72cqh / (var(--g, 3) * 1.38))); }
+}
+/* já passou: o nome em cima, a data embaixo */
+[data-fase="foi"] > .ct-conta .ct-linha { flex-direction: column; align-items: center; gap: .16em; font-size: min(24cqw, 40cqh); }
+[data-fase="foi"] .ct-linha b { font-weight: inherit; }
+[data-fase="foi"] .ct-linha small { font-size: clamp(9px, 7cqh, calc(var(--cm) * .5)); text-wrap: balance; }
+/* os 10 últimos e a virada: tomam o cartão */
+.ct-luz { z-index: -1; width: 100%; height: 100%; opacity: 0; background: radial-gradient(closest-side, rgb(var(--cor, 196 83 47) / .8), transparent); }
+.ct-dez { display: none; position: absolute; left: 50%; top: 50%; font-size: min(118cqh, 78cqw); translate: -50% -56%; transform-origin: 50% 56%; }
+[data-fase="dez"] > .ct-dez { display: block; }
+[data-fase="dez"] > .ct-luz { opacity: .4; }
+:is([data-fase="dez"], [data-fase="festa"]) > .ct-conta { opacity: 0; scale: .9; }
+.ct-viva { display: none; max-width: 94cqw; text-wrap: balance; line-height: 1.12; translate: 0 -.04em;
+  font-size: max(min(88cqw / var(--l1, 6), 60cqh), min(88cqw / var(--l2, 99), 38cqh), min(88cqw / var(--l3, 99), 26cqh), min(88cqw / var(--l4, 99), 20cqh), min(88cqw / var(--l5, 99), 16cqh)); }
+[data-fase="festa"] > .ct-viva { display: block; }
+[data-fase="festa"] > .ct-luz { opacity: .75; }
+/* o formulário no lugar dela; cartão pequeno cresce por cima dos vizinhos */
+.w:has(> .ct-aberto) { z-index: 3; }
+.body.ct-aberto { min-width: calc(var(--cm) * 11.5); min-height: calc(var(--cm) * 7); background: #0b0d11; }
+.ct-aberto > :not(.ct-form) { visibility: hidden; }
+.ct-form { width: calc(var(--cm) * 10); display: grid; gap: calc(var(--cm) * .4); font-size: calc(var(--cm) * .5); animation: abre .2s cubic-bezier(.23, 1, .32, 1); }
+.ct-form div { display: flex; gap: calc(var(--cm) * .3); }
+.ct-form input { flex: 1; min-width: 0; height: 2.6em; padding: 0 .9em; border: 1px solid #ffffff2b; border-radius: calc(var(--cm) * .35); background: #ffffff0d; color: #fff; font: inherit; color-scheme: dark; user-select: text; }
+.ct-form input:focus { border-color: #fff; outline: 0; }
+.ct-form input.falta { border-color: #ffb3a8; }
+.ct-form input::placeholder { color: #ffffff80; }
+.ct-form ::-webkit-calendar-picker-indicator { display: none; }  /* o calendário do navegador abriria fora do lugar */
+.ct-form button { padding: .55em 1.1em; border-radius: 2em; background: #ffffff14; }
+.ct-form button:hover { background: #ffffff2b; }
+.ct-form button.on { background: #fff; color: #0b0b0d; font-weight: 600; }
+.ct-form button:last-child { margin-left: auto; background: none; color: #ffffffa8; }
+.ct-form button:last-child:hover { color: #fff; }
+.fogos { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.w-contagem:has(> [data-fase="festa"]) { z-index: 2; }  /* a mensagem por cima dos fogos */
+@media (prefers-reduced-motion: reduce) { .ct-conta { transition: none; } .ct-form { animation: none; } }
+
+/* ---- notas: papel preto ---- */
+.w-notas .body { display: flex; flex-direction: column; }
+.w-notas textarea { flex: 1; min-height: 0; resize: none; border: 0; outline: 0; background: none; color: #ffffffe6; font: 400 calc(var(--cm) * .55)/1.5 Inter, system-ui, sans-serif; user-select: text; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent;
+  padding: .5em calc(var(--cm) * .9) .9em; scroll-padding: .5em 0 .9em; mask: linear-gradient(transparent, #000 .5em calc(100% - .9em), transparent); }
+.w-notas textarea::placeholder { color: #ffffff80; }
+.w-notas .body:focus-within { border-color: #ffffff66; }
+[data-tela="note"] .w-notas header { font-size: 1em; letter-spacing: 0; text-transform: none; }  /* como o das tarefas, ali do lado */
