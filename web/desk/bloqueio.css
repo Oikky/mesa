@@ -7,7 +7,7 @@
 html, body { height: 100%; overflow: hidden; background: #000; cursor: none; }
 body { color: #fff; font: 500 max(13px, 1.65vh)/1.3 Inter, sans-serif; user-select: none; }
 .ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#fundo, #ceu, .noite, #grade, .cena { position: fixed; inset: 0; width: 100%; height: 100%; }
+.atras, #fundo, #ceu, .noite, #grade, .cena { position: fixed; inset: 0; width: 100%; height: 100%; }
 #grade { image-rendering: pixelated; }
 .luzes { position: fixed; inset: 0; overflow: hidden; transition: opacity .7s; }
 .luzes canvas { position: absolute; left: 0; top: 0; width: 128px; height: 128px; transform-origin: 0 0; }
@@ -19,10 +19,18 @@ body { color: #fff; font: 500 max(13px, 1.65vh)/1.3 Inter, sans-serif; user-sele
 .alta { position: absolute; top: 12.5vh; left: 0; right: 0; text-align: center; font: 600 38vh/1.12 Antonio, sans-serif; filter: drop-shadow(0 1.6vh 3vh #0a083055); }
 .alta span { display: inline-block; padding: 0 1.4vh; letter-spacing: -.01em; color: transparent; background: linear-gradient(#fffffffa 18%, #ffffffa3 90%) padding-box text; }
 .disco { position: absolute; left: 50%; top: 104vh; width: 113vh; height: 113vh; translate: -50% -50%; border-radius: 50%;
-  background: conic-gradient(from 20deg, transparent 4%, #ffffff21 8%, transparent 14% 50%, #ffffff1a 57%, transparent 64% 82%, #ffffff1f 90%, transparent 97%), repeating-radial-gradient(circle, #0d0b0e 0 3px, #19161b 4px 5px); box-shadow: 0 -2vh 9vh #05051488; }
-.selo { position: absolute; border-radius: 50%; transition: opacity 1s ease; }
+  background: repeating-radial-gradient(circle, #0d0b0e 0 3px, #19161b 4px 5px); box-shadow: 0 -2vh 9vh #05051488; }
+/* o que gira: o selo e umas marcas no vinil (o sulco é igual em toda volta, sem elas não se via girar). A luz fica parada */
+.gira, .reflexo, .risco { position: absolute; inset: 0; border-radius: 50%; }
+.gira { will-change: transform; background: conic-gradient(#fff0 0 3%, #ffffff12 3.4%, #fff0 4.6% 31%, #ffffff10 31.6%, #fff0 33% 58%, #ffffff14 58.5%, #fff0 60% 83%, #ffffff0e 84%, #fff0 86%); }
+.reflexo { background: conic-gradient(from 20deg, transparent 4%, #ffffff21 8%, transparent 14% 50%, #ffffff1a 57%, transparent 64% 82%, #ffffff1f 90%, transparent 97%); mask: radial-gradient(closest-side, #0000 48.6%, #000 49%); }
+/* errou: o vinil risca e o selo perde a cor enquanto o disco volta */
+.risco { opacity: 0; background: repeating-conic-gradient(#fff0 0 5deg, #ffffff3d 7deg, #fff0 11deg 17deg); mask: radial-gradient(closest-side, #0000 49%, #000 60% 93%, #0000 95%); }
+.gira .selo { transition: opacity 1s ease, filter .2s ease; }
+.nega .selo { filter: grayscale(1) brightness(.45); }
+.selo { position: absolute; border-radius: 50%; }
 canvas.selo { inset: 26%; width: 48%; height: 48%; box-shadow: 0 0 0 .35vh #0c0c0e; }
-i.selo { inset: 30.4%; background: rgb(var(--cor, 196 83 47)) center / cover; opacity: 0; will-change: rotate; }
+i.selo { inset: 30.4%; background: rgb(var(--cor, 196 83 47)) center / cover; opacity: 0; }
 i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50%; background: #0c0c0e; }
 .tocando canvas.selo { opacity: 0; } .tocando i.selo { opacity: 1; }
 .disco svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: .6; stroke-linecap: round; }
@@ -68,4 +76,10 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 .canto p { display: flex; align-items: center; gap: .6em; }
 /* a foto: o Windows escreve a hora dele por cima, então só o céu e o disco. Tela do lado: só o céu */
 .foto :is(.dia, .alta, .pin, .numeros, .brilho, .musica, .canto, .disco svg), .lado .cena { display: none; }
+/* a chegada (?chegada, fundo/chegada.cjs): a mesma tela já na área de trabalho, até a Mesa abrir; aí o fundo e a hora viram a ilha */
+.preto { position: fixed; inset: 0; background: #000; opacity: 0; }
+.chegada, .chegada body { background: none; cursor: default; }
+.chegada :is(.canto, .numeros, .bolas, .brilho) { display: none; }
+.chegada .alta span { transform-origin: 0 0; }
+.chegada .vai { transition: stroke-dasharray .6s cubic-bezier(.77, 0, .175, 1); }
 @media (prefers-reduced-motion: reduce) { .pin, .bolas i { animation: none !important; } * { transition: none !important; } }

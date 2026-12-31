@@ -1659,6 +1659,14 @@ async def ilha_estado(req: Request):
     return {"clima": pcstats.pra_ilha(weather_now, time.strftime("%H:%M"))}
 
 
+@setup.get("/telas")
+async def telas_no_ar(req: Request):
+    """Quantas telas do PC já abriram: a chegada (fundo/chegada.cjs) só sai da frente com todas prontas."""
+    if not from_this_pc(req):
+        return Response(status_code=404)
+    return {"telas": len(luz_clients)}
+
+
 @setup.get("/noru/capa")
 async def noru_capa(req: Request):  # a mesma de /art, com CORS: o app 3D é uma página de arquivo
     item = next(iter(media.art.values()), None)  # media guarda só a capa atual

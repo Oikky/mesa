@@ -402,7 +402,9 @@ header button.on { background: #fff; color: #0b0b0d; }
 .vinilzao { --u: min(1vw, 1.78vh); overflow: hidden; }
 .vinilzao .disco { position: absolute; right: calc(var(--u) * -17); top: 50%; width: calc(var(--u) * 62); height: calc(var(--u) * 62); translate: 0 -50%; border-radius: 50%; background: repeating-radial-gradient(circle, #0c0c0e 0 3px, #1b1b1e 3px 4px); box-shadow: 0 0 0 1px #ffffff26, 0 calc(var(--u) * 1) calc(var(--u) * 3) #0009; }
 .vinilzao .disco::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 20deg, transparent, #ffffff14 8%, transparent 17% 50%, #ffffff10 58%, transparent 67%); mask: radial-gradient(circle closest-side, transparent 36%, #000 36%); }
-.vinilzao .selo { position: absolute; inset: 32%; border-radius: 50%; will-change: rotate; background: radial-gradient(circle closest-side, #0b0b0d 6%, transparent 6.6% 58%, #0003 58.4% 59.4%, transparent 59.8% 88%, #0003 88.4% 89.4%, transparent 89.8%), rgb(var(--cor, 196 83 47)); }
+/* marcas no vinil: o sulco é igual em toda volta, e sem elas não se via o disco girar */
+.vinilzao .gira { position: absolute; inset: 0; border-radius: 50%; will-change: rotate; background: conic-gradient(#fff0 0 3%, #ffffff12 3.4%, #fff0 4.6% 31%, #ffffff10 31.6%, #fff0 33% 58%, #ffffff14 58.5%, #fff0 60% 83%, #ffffff0e 84%, #fff0 86%); }
+.vinilzao .selo { position: absolute; inset: 32%; border-radius: 50%; background: radial-gradient(circle closest-side, #0b0b0d 6%, transparent 6.6% 58%, #0003 58.4% 59.4%, transparent 59.8% 88%, #0003 88.4% 89.4%, transparent 89.8%), rgb(var(--cor, 196 83 47)); }
 .vinilzao .selo.capa { background: rgb(var(--cor, 196 83 47)) center / cover; }
 .vinilzao .coluna { position: absolute; left: 6vw; top: 0; bottom: calc(var(--cm) * 1.5); width: 41vw; display: flex; flex-direction: column; justify-content: center; }
 .vinilzao .topo { display: flex; align-items: baseline; gap: calc(var(--u) * 1.4); margin-bottom: calc(var(--u) * 1.8); }

@@ -14,7 +14,7 @@ export const vinil = {
   mount(el, ctx) {
     el.classList.add("vinilzao");
     el.innerHTML = `
-      <div class="disco"><i class="selo"></i><canvas class="ceu" hidden></canvas></div>
+      <div class="disco"><div class="gira"><i class="selo"></i></div><canvas class="ceu" hidden></canvas></div>
       <div class="coluna">
         <div class="topo"><b></b><div><span></span><small></small></div></div>
         <form class="busca">${icon("search")}<input autocomplete="off" maxlength="300" aria-label="Buscar ou abrir um site" placeholder="Buscar ou abrir um site"></form>
@@ -23,7 +23,7 @@ export const vinil = {
       <div class="toca" hidden><div><b class="nome"></b><span class="dim"></span></div>
         <div class="keys"><button data-a="prev" aria-label="Voltar">${icon("skip-back")}</button><button data-a="toggle" aria-label="Tocar ou pausar"></button><button data-a="next" aria-label="Avançar">${icon("skip-forward")}</button></div>
         <div class="bar"><i></i></div></div>`;
-    const busca = $(el, ".busca"), toca = $(el, ".toca"), selo = $(el, ".selo"), gira = vitrola(selo, true);
+    const busca = $(el, ".busca"), toca = $(el, ".toca"), selo = $(el, ".selo"), gira = vitrola($(el, ".gira"), true);  // o disco inteiro, não só o selo
     busca.addEventListener("submit", (e) => {
       e.preventDefault();
       const campo = $(busca, "input");

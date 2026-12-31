@@ -16,8 +16,16 @@ truque serve pra qualquer coisa que mexe no Windows inteiro: serviço, driver, r
 5. **Manete:** um botão por número. Ela é lida direto do aparelho (HID), uma thread só anota os botões e outra escreve no campo.
 6. **Ao ligar o PC** é o mesmo caminho, mas a página vem da cópia guardada em `dados\web`: a Mesa ainda não está no ar.
 
+7. **Deu o PIN certo**, o Windows fecha a área segura na hora, e a nossa tela some junto. Quem segue dali é outra janela, a
+   **chegada** (`fundo/chegada.cjs`, a mesma página com `?chegada`): o app das telas abre ela na área de trabalho assim que o PC
+   tranca, e quando ele destranca ela já está lá. Fica até a Mesa abrir inteira (`aberta()`: servidor com todas as telas, a do
+   meio desenhada, barra e ilha) e vira a ilha. Clique ou Esc pula; no máximo 40 s; jogo em tela cheia não recebe. Ao ligar o PC
+   ela só nasce quando o app das telas abre, um pouco depois do login: até lá aparece o Windows.
+
 | Arquivo | O que é |
 |---|---|
+| `fundo/chegada.cjs` | a janela do PIN certo até a Mesa abrir |
+| `web/desk/toca-discos.js`, `sons.js` | o disco que responde ao PIN, e os sons (feitos na hora, sem arquivo) |
 | `Bloqueio da Mesa.ps1` | compila e instala em `C:\Program Files\Mesa\bloqueio` (pede administrador; `-Remover` desfaz) |
 | `fundo/bloqueio/Vigia.cs` | o serviço e o vigia |
 | `fundo/bloqueio/main.cjs` | a janela em cada monitor |

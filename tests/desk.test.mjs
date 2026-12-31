@@ -485,3 +485,11 @@ test("notas: digitou e apagou antes de salvar, e o que vem depois ainda é salvo
   assert.equal(salvo, "oi");
   assert.equal(m.pendentes(), 0);  // e não fica reenviando
 });
+
+test("toca-discos: errar treme no lugar e volta até o começo, sem pulo", async () => {
+  const { errou } = await import("../web/desk/toca-discos.js");
+  assert.equal(errou(120, 0), 120);
+  assert.equal(errou(120, 1.25), 0);
+  assert.equal(errou(120, 9), 0);
+  for (let t = 0, antes = 120; t < 1.3; t += .004) { const a = errou(120, t); assert.ok(Math.abs(a - antes) < 3.2, `pulo de ${antes} pra ${a} em ${t}`); antes = a; }
+});

@@ -19,6 +19,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
       Discord logado (os ícones do lado dos botões), Steam, Spotify, WhatsApp, Office, jogo em janela.
 - [x] Tela de bloqueio nova (29/12/2026): por cima da do Windows, no Win+L, no "Bloquear" e antes do primeiro login, com o PIN digitado nela. Conferida neste PC, inclusive reiniciando. Se algo
       sair errado a do Windows aparece sozinha (ou Esc), e o motivo fica em `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
+- [x] Bloqueio "Toca-discos" (31/12/2026): o disco responde ao PIN, com som, e depois do PIN certo toca até a Mesa abrir e vira a ilha (`fundo/chegada.cjs`).
+- [ ] Toca-discos: conferir no uso o Win+L (o som sai na tela de bloqueio? tem piscar na troca?) e ligando o PC (quanto do Windows aparece antes da chegada).
 - [x] PIN pela manete na tela de bloqueio (29/12/2026): a sequência de botões do Windows em volta do vinil. Neste PC a manete assumiu e destrancou na primeira (diário, 23:28). Um céu só nos três monitores.
 - [ ] Tela de bloqueio: em 30/12/2026, 11:28, ligando só com o notebook, a placa de vídeo caiu 3 vezes enquanto ela abria ("GPU crashed 34" no diário). Abriu sozinha em 6 s, no modo sem placa. Ver se repete.
 - [ ] Visual novo na linha da colagem que mandei (retrato em blocos, papel, título espaçado; `config/bloqueio/ideias/furina-colagem.webp`, fora do git): começar por rascunhos, **só depois de eu liberar**.

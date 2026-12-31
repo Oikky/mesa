@@ -1,19 +1,24 @@
 // A tela de bloqueio viva: mesmos dados das telas (música, clima, bateria) pelo /ws. Sem música, o céu pintado gira com a
 // hora; com música, o disco leva a capa e o fundo as luzes na cor dela. ?lado=e|d = monitor à esquerda ou à direita do principal, só o fundo (céu ou luzes).
 // ?foto = parada, pra virar a foto de bloqueio do Windows (fundo/ceu.cjs espera o título "pronta").
+// ?chegada = a mesma tela já na área de trabalho, do PIN certo até a Mesa abrir (fundo/chegada.cjs manda pelo `chegada`).
 import { borrao } from "./borrao.js";
 import { paisagem, pinta, pintaSelo, texto, volta } from "./ceu.js";
 import { fundo } from "./fundo.js";
 import { luzes } from "./luz.js";
 import { vitrola } from "./meio.js";
 import { cobre } from "./relogio.js";
+import { paraMusica, sons, tocaMusica } from "./sons.js";
+import { tocaDiscos } from "./toca-discos.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 
-const q = new URLSearchParams(location.search), FOTO = q.has("foto"), LADO = q.get("lado"), raiz = document.documentElement;
+const q = new URLSearchParams(location.search), FOTO = q.has("foto"), LADO = q.get("lado"), CHEGADA = q.has("chegada"), raiz = document.documentElement;
 raiz.classList.toggle("foto", FOTO);
 raiz.classList.toggle("lado", LADO !== null);
+raiz.classList.toggle("chegada", CHEGADA);
 const MAR = .78;  // o céu gira em volta de um ponto na linha do mar: na virada, um astro se põe enquanto o outro nasce
-const tela = $(document, "#ceu"), selo = $(document, "canvas.selo"), capa = $(document, "i.selo"), liso = document.createElement("canvas"), gira = vitrola(capa, true);
+const tela = $(document, "#ceu"), selo = $(document, "canvas.selo"), capa = $(document, "i.selo"), liso = document.createElement("canvas"), gira = vitrola($(document, ".gira"), true);  // tocando, o disco inteiro gira
+const disco = tocaDiscos($(document, ".disco"), $(document, ".gira"), $(document, ".risco"));
 // o nascer e o pôr do sol de antes: ao ligar o PC a Mesa ainda não está no ar pra dizer
 let sol = JSON.parse(localStorage.getItem("sol") || "{}"), st = {}, video = null, at = 0, gap = 0, agora = null, alvo = 0, girando = false, feito = "";
 
@@ -54,23 +59,63 @@ const AVISOS = {
   campo(nome, n) {
     if (campo !== nome) { campo = nome; dica(); }
     raiz.classList.remove("espera");
+    if (n > bolas.children.length) sons.tecla();
+    disco.numeros(Number(n));
     while (bolas.children.length > n) bolas.lastChild.remove();
     while (bolas.children.length < Math.min(n, 24)) bolas.append(h("i"));
     if (n > 0) { raiz.classList.remove("errou"); acorda(); }
     pede();
   },
-  espera() { raiz.classList.add("espera"); },  // conferindo
+  espera() { raiz.classList.add("espera"); if (bolas.children.length) disco.toca(); },  // conferindo
   erro(texto) {
     bolas.replaceChildren();
     frase.textContent = texto;
     frase.classList.toggle("longa", texto.length > 45);
     raiz.classList.remove("espera");
     raiz.classList.add("errou");
+    disco.erro();
+    sons.erro();
     acorda();
   },
   monitor(ligado) { cobre(ligado === "0"); },  // apagado, ninguém vê: nada se mexe
 };
 globalThis.bloqueio = (que, ...v) => AVISOS[que]?.(...v);
+
+const GIRO = "cubic-bezier(.77, 0, .175, 1)", calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const anima = (el, quadros, duration, delay = 0, easing = GIRO) => el.animate(quadros, { duration, delay, easing, fill: "forwards" }).finished;
+/** O disco desce, e o fundo e a hora encolhem até a ilha, no meio do topo da tela. O último quadro é o tamanho dela parada (`TAM` em ilha/app/ilha.js). */
+function viraIlha() {
+  paraMusica();
+  if (LADO !== null || calmo) return anima(document.body, [{ opacity: 1 }, { opacity: 0 }], 500, 0, "ease");
+  sons.sai();
+  const hora = $(document, ".alta span"), r = hora.getBoundingClientRect(), k = 17 / (innerHeight * .38);
+  const largura = st.title ? 272 : 184, borda = innerWidth / 2 - largura / 2, x = st.title ? innerWidth / 2 - r.width * k / 2 : borda + 14;
+  for (const el of document.querySelectorAll(".dia, .pin, .musica")) anima(el, [{ opacity: 0 }], 250, 0, "ease");
+  anima($(document, ".disco"), [{ transform: "none" }, { transform: "translateY(66vh)" }], 750);
+  // tudo num recorte só: um em cada camada, o canvas do fundo ficava inteiro na tela até o fim
+  anima($(document, ".atras"), [{ clipPath: "inset(0px 0px 0px 0px round 0px)" }, { clipPath: `inset(0px ${borda}px ${innerHeight - 38}px ${borda}px round 0px 0px 17px 17px)` }], 900, 130);
+  anima($(document, ".preto"), [{ opacity: 0 }, { opacity: 1 }], 450, 560, "ease");
+  anima(hora, [{ transform: "none" }, { transform: `translate(${x - r.left}px, ${19 - r.height * k / 2 - r.top}px) scale(${k})` }], 900, 60);
+  return anima(document.body, [{ opacity: 1 }, { opacity: 0 }], 160, 1040, "ease");  // a ilha de verdade está embaixo
+}
+if (CHEGADA) {
+  let saindo = null;
+  cobre(true);  // aberta com o PC ainda trancado: espera parada
+  globalThis.chegada = {
+    /** Entrou na conta. `ligando`: o PC acabou de ligar, e a Mesa ainda vai abrir. */
+    toca(ligando) {
+      cobre(false);
+      raiz.classList.add("acordada");
+      frase.textContent = ligando ? "Abrindo a Mesa" : "Oi de novo";
+      if (LADO !== null) return;
+      disco.toca();
+      sons.certo();
+      if (!st.playing) tocaMusica();  // já tem música tocando: só os efeitos
+    },
+    passo(p) { raiz.style.setProperty("--p", p); },
+    sai: () => (saindo ||= viraIlha().then(() => new Promise((ok) => setTimeout(ok, LADO === null ? 1300 : 0)))),  // o último acorde termina
+  };
+}
 
 let mao, comeca;  // `comeca`: já se sabe se tem música. Pintar o céu leva meio segundo, e com ela ninguém vê
 const sabe = new Promise((ok) => { comeca = ok; });
@@ -109,7 +154,7 @@ function bate() {
   poe(".alta span", d.toTimeString().slice(0, 5));
   poe(".dia span", d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace("-feira", ""));
   poe(".dia small", st.title ? "" : texto(c));
-  raiz.style.setProperty("--p", (st.title ? (dur ? pos / dur : 0) : c.v % .5 * 2).toFixed(4));
+  if (!CHEGADA) raiz.style.setProperty("--p", (st.title ? (dur ? pos / dur : 0) : c.v % .5 * 2).toFixed(4));
   alvo = c.v;
   if (!girando) viraCeu();
 }

@@ -240,6 +240,9 @@ Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o
 fica a do Windows até destrancar. **Antes de mexer, ler `docs/tela-de-bloqueio.md`**: como funciona, como testar sem trancar e o que o Windows apronta. Diário: `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
 Roda como SYSTEM naquela pasta: nada dele pode ficar em pasta que programa comum escreve. Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o
 `fundo/bloqueio/Vigia.cs` ou o `main.cjs`: rodar o ps1 de novo.
+**Toca-discos** (31/12/2026, o rascunho A que escolhi; `web/desk/toca-discos.js`, `sons.js`): cada número do PIN empurra o disco inteiro 30°, com som; errou, ele treme, arranha e volta tudo; acertou,
+toca uma musiquinha (menos se já tem música tocando) até a Mesa abrir **inteira**, o disco desce e o fundo com a hora encolhem até virar a ilha. Do PIN certo em diante é outra janela, já na área de
+trabalho: `fundo/chegada.cjs`. Clique ou Esc pula. No layout Vinil o disco inteiro também gira; no cartão, só o selo.
 **Pela manete** (pedido meu: a sequência de botões do Windows, no nosso visual): 1 a 4 no direcional (↑ ← ↓ →), 5 LT, 6 RT, 7 LB, 8 RB, 9 Y, 0 X; B ou ⧉ apaga, ☰ confirma; o número apertado não acende (tem gente
 olhando). Campo de senha (não PIN) fica com o do Windows. Com mais de um monitor o céu é um só: gira em volta do disco, e os do lado mostram a continuação dele, sem morros (`?lado=e|d`). O céu é `ceu.js` +
 `borrao.js` (WebGL); a foto dele (`fundo/ceu.cjs` + `server/bloqueio.py`) é o que aparece ao ligar o PC até a tela abrir.
