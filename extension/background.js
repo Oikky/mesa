@@ -164,5 +164,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   post("/yt", { ...msg, tab });
 });
 
+// Extensão recarregada: o script das abas já abertas fica órfão, e a Mesa parava de saber o vídeo (capa borrada, fila vazia)
+// até o F5. Põe de novo só os nossos; os do mundo da página (MAIN) continuam vivos. Só em "update": na primeira instalação
+// a página não tem os MAIN, e a aba apareceria com um volume que não funciona.
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== "update") return;
+  for (const s of chrome.runtime.getManifest().content_scripts) {
+    if (s.world === "MAIN") continue;
+    for (const t of await chrome.tabs.query({ url: s.matches })) {
+      chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: !!s.all_frames }, files: s.js })
+        .catch(() => { /* aba dormindo ou página que não aceita script */ });
+    }
+  }
+});
+
 link();
 report();
