@@ -28,7 +28,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 [data-estilo=mesa] .tinta{background:radial-gradient(420px 260px at 22% -10%,rgb(var(--luz)/.42),transparent),radial-gradient(420px 240px at 92% 110%,rgb(var(--luz)/.2),transparent),linear-gradient(160deg,rgb(255 255 255/.05),rgb(0 0 0/.3))}
 
 .v{position:absolute;z-index:1;top:0;left:50%;transform:translateX(-50%);opacity:0;visibility:hidden;transition:opacity .12s,visibility .12s}
-[data-st=repouso] .v.repouso,[data-st=mouse] .v.mouse,[data-st=aberta] .v.aberta{opacity:1;visibility:visible;transition:opacity .24s .12s,visibility 0s}
+[data-st=repouso] .v.repouso,[data-st=mouse] .v.mouse,[data-st=aberta] .v.aberta,[data-st=aviso] .v.aviso{opacity:1;visibility:visible;transition:opacity .24s .12s,visibility 0s}
 .clock{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums}
 .capa{background:var(--capa) center/cover;flex:none}
 .sem .capa,.sem .ctr,.sem .eq{visibility:hidden}
@@ -96,10 +96,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .abre:hover{background:rgb(255 255 255/.24)}
 .abre svg{transition:transform .2s}.abre:hover svg{transform:translateX(2px)}
 .controles{row-gap:16px}
-.redes{grid-template-rows:32px 1fr;gap:8px}
+.redes,.avisos{grid-template-rows:32px 1fr;gap:8px}
 .topo{display:flex;gap:8px;align-items:center}
 .topo b{font-size:15px;font-weight:600}.topo small{margin-left:auto;opacity:.86;font-size:12px}
-.topo button{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;transform:rotate(180deg)}.topo button:hover{background:rgb(255 255 255/.14)}
+.topo>button:not(.pilula){width:32px;height:32px;display:grid;place-items:center;border-radius:10px;transform:rotate(180deg)}.topo>button:not(.pilula):hover{background:rgb(255 255 255/.14)}
 .lista{overflow-y:auto;min-height:0;display:grid;gap:2px;align-content:start;margin:0 -6px}
 .lista::-webkit-scrollbar{width:8px}.lista::-webkit-scrollbar-thumb{border-radius:4px;background:rgb(255 255 255/.25)}
 .rede{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;width:100%;min-height:42px;padding:4px 12px;border-radius:12px;line-height:1.25}
@@ -114,6 +114,23 @@ button.rede:hover{background:rgb(255 255 255/.12)}
 .senha input:focus{box-shadow:0 0 0 2px var(--accent)}
 .senha button,.vazio button{height:34px;padding:0 13px;border-radius:10px;background:rgb(255 255 255/.14)}.senha button:hover,.vazio button:hover{background:rgb(255 255 255/.24)}
 .senha .ir{background:var(--accent);color:#0b0b0d}.senha .ir:hover{background:#fff}
+/* notificacoes */
+.pilula{display:flex;gap:6px;align-items:center;height:30px;padding:0 12px;border-radius:10px;font-size:12.5px;background:rgb(255 255 255/.1)}.pilula:hover{background:rgb(255 255 255/.2)}
+.pilula svg{width:16px;height:16px}.topo .calar{margin-left:auto}.pilula[aria-pressed=true]{background:var(--accent);color:#0b0b0d}
+.ico{width:32px;height:32px;border-radius:8px;background:rgb(255 255 255/.12) center/cover;flex:none}
+.av{display:grid;grid-template-columns:1fr 30px;align-items:center;border-radius:12px}.av:hover{background:rgb(255 255 255/.1)}
+.av .corpo{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:center;padding:8px 4px 8px 12px;min-width:0;line-height:1.3}
+.av .tt b{font-size:14px;line-height:1.3}.ico{display:grid;place-items:center}.ico svg{width:18px;height:18px;opacity:.8}
+.av .tt small{display:block;font-size:11.5px;opacity:.86}.av .tt span{font-size:12.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.av .fora{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;opacity:0}.av:hover .fora,.av .fora:focus-visible{opacity:.86}.av .fora:hover{background:rgb(255 255 255/.18)}.fora svg{width:16px;height:16px}
+.v.aviso{width:460px;height:76px;padding:0 12px 0 8px;display:grid;grid-template-columns:1fr 36px;gap:6px;align-items:center}
+.chegou{display:grid;grid-template-columns:40px 1fr;gap:13px;align-items:center;padding:4px 8px;min-width:0;line-height:1.28}.chegou .ico{width:40px;height:40px;border-radius:10px}
+.chegou .tt small{display:block;font-size:11.5px;opacity:.86}.chegou .tt span{font-size:13px}
+.aviso>.calar{width:36px;height:36px;display:grid;place-items:center;border-radius:11px}.aviso>.calar:hover{background:rgb(255 255 255/.16)}
+/* pontinho: chegou algo que voce ainda nao viu */
+.novas .repouso .data::before,.novas [data-ir=avisos]::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.novas .repouso .data::before{margin-right:6px;vertical-align:1px}
+.abas button{position:relative}.novas [data-ir=avisos]::after{position:absolute;top:6px;right:9px}
 .vazio{display:grid;justify-items:center;gap:12px;padding-top:44px;text-align:center}
 .tema{grid-template-columns:1fr 1fr;gap:14px;align-items:center}
 .tema button{display:grid;gap:10px;padding:10px;border-radius:18px;background:rgb(255 255 255/.07);transition:background .2s}

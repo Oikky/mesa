@@ -21,12 +21,13 @@ else app.whenReady().then(iniciar);
 /* ---------- escolhas guardadas ---------- */
 const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
 const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
-let escolhas = { estilo: 'mesa', iniciar: null };
+let escolhas = { estilo: 'mesa', iniciar: null, silencio: false };
 function guardar(novas) {
   Object.assign(escolhas, novas);
   fs.writeFileSync(arquivo(), JSON.stringify(escolhas));
   tray?.setContextMenu(menu());
   if (novas.estilo) win.webContents.send('estilo', escolhas.estilo);
+  if ('silencio' in novas) win.webContents.send('silencio', escolhas.silencio);
 }
 function iniciarComWindows(sim) {
   app.setLoginItemSettings({ openAtLogin: sim, name: 'Ilha Flutuante', path: process.execPath, args: app.isPackaged ? [] : [path.join(__dirname, '..')] });
@@ -36,6 +37,7 @@ function menu() {
   return Menu.buildFromTemplate([
     ...Object.entries(ESTILOS).map(([k, n]) => ({ label: 'Estilo: ' + n, type: 'radio', checked: escolhas.estilo === k, click: () => guardar({ estilo: k }) })),
     { type: 'separator' },
+    { label: 'Silenciar notificações', type: 'checkbox', checked: escolhas.silencio, click: i => guardar({ silencio: i.checked }) },
     { label: 'Iniciar com o Windows', type: 'checkbox', checked: !!escolhas.iniciar, click: i => iniciarComWindows(i.checked) },
     { type: 'separator' },
     { label: 'Fechar a ilha', click: () => app.quit() }
@@ -48,7 +50,7 @@ function posicionar() {
 }
 
 function iniciar() {
-  try { const e = JSON.parse(fs.readFileSync(arquivo(), 'utf8')); if (ESTILOS[e.estilo]) escolhas.estilo = e.estilo; if (typeof e.iniciar === 'boolean') escolhas.iniciar = e.iniciar; } catch {}
+  try { const e = JSON.parse(fs.readFileSync(arquivo(), 'utf8')); if (ESTILOS[e.estilo]) escolhas.estilo = e.estilo; if (typeof e.iniciar === 'boolean') escolhas.iniciar = e.iniciar; escolhas.silencio = e.silencio === true; } catch {}
   // a pagina so pode usar a captura da tela (para o vidro); todo o resto e negado
   session.defaultSession.setPermissionRequestHandler((_w, p, ok) => ok(p === 'display-capture'));
 
@@ -87,15 +89,17 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|aviso (abrir|tirar|limpar) \d+|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
-  ipcMain.handle('qual-estilo', () => escolhas.estilo);
+  ipcMain.on('silencio', (_e, s) => guardar({ silencio: s === true }));
+  ipcMain.handle('escolhas', () => escolhas);
   ipcMain.on('foco', (_e, sim) => { // so para digitar a senha do Wi-Fi
     win.setFocusable(!!sim); win.setSkipTaskbar(true);
     if (sim) win.focus();
   });
   ipcMain.on('redes-windows', () => shell.openExternal('ms-availablenetworks:'));
+  ipcMain.on('avisos-windows', () => shell.openExternal('ms-settings:privacy-notifications'));
   ipcMain.on('menu', () => { // a ilha nao pega foco; o menu precisa dele para fechar ao clicar fora
     win.setFocusable(true); win.focus();
     menu().popup({ window: win, callback: () => win.setFocusable(false) });
@@ -109,7 +113,8 @@ function iniciar() {
 
   tray = new Tray(icone());
   tray.setToolTip('Ilha Flutuante');
-  if (escolhas.iniciar !== false) iniciarComWindows(true); // regrava sempre: a pasta pode ter mudado de lugar
+  if (process.argv.includes('--sem-inicio')) iniciarComWindows(false); // resposta "nao" no instalador
+  else if (escolhas.iniciar !== false || process.argv.includes('--com-inicio')) iniciarComWindows(true); // regrava sempre: a pasta pode ter mudado de lugar
   tray.setContextMenu(menu());
 }
 

@@ -1,14 +1,16 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
-const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32] };
-let pagina = 'musica', digitando = null;
+const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32], aviso: [460, 76, 26] };
+let pagina = 'musica', digitando = null, avisos = [], some;
 let st = 'repouso', janela = 'livre', dentro = false, espera;
 
 /* ---------- estados ---------- */
 function estado(s) {
   clearTimeout(espera);
+  clearTimeout(some);
   st = s;
-  const [w, h0, r] = TAM[s], h = s === 'aberta' && pagina === 'redes' ? 370 : h0;
+  if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
+  const [w, h0, r] = TAM[s], h = s === 'aberta' && (pagina === 'redes' || pagina === 'avisos' && avisos?.length > 2) ? 370 : h0;
   if (s === 'aberta') raiz.setProperty('--alt', h + 'px');
   raiz.setProperty('--w', w + 'px'); raiz.setProperty('--h', h + 'px'); raiz.setProperty('--r', r + 'px');
   isl.dataset.st = s;
@@ -24,12 +26,13 @@ function estado(s) {
 ilha.aoMouse(d => {
   dentro = d;
   clearTimeout(espera);
+  if (d) clearTimeout(some);
   if (d && st === 'repouso') espera = setTimeout(estado, 70, 'mouse');
-  if (!d && st !== 'repouso' && !digitando) espera = setTimeout(estado, st === 'aberta' ? 700 : 280, 'repouso');
+  if (!d && st !== 'repouso' && !digitando) espera = setTimeout(estado, st === 'aberta' ? 700 : st === 'aviso' ? 1500 : 280, 'repouso');
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
-const PAGINAS = ['musica', 'controles', 'redes', 'tema'], ABAS = ['musica', 'controles', 'tema'];
+const PAGINAS = ['musica', 'controles', 'redes', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
   if (pagina === 'redes' && k !== 'redes') fecharSenha();
@@ -42,6 +45,7 @@ function aba(k) {
   $('.abas').style.setProperty('--aba', ABAS.indexOf(da));
   $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
   if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
+  if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
   if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
 }
 aba('musica');
@@ -187,6 +191,9 @@ ilha.aoWindows(m => {
   else if (m.tipo === 'capa') capa(m.dados, m.app);
   else if (m.tipo === 'radios') radios(m);
   else if (m.tipo === 'redes') { redes = m.lista; $('#procura').hidden = !m.procurando; listar(); }
+  else if (m.tipo === 'avisos') { avisos = m.lista; listarAvisos(); }
+  else if (m.tipo === 'icone') { icones[m.app] = m.dados; listarAvisos(); }
+  else if (m.tipo === 'chegou') chegou(m.lista);
   else if (m.tipo === 'conexao') conexao(m);
   else if (m.tipo === 'volume' || m.tipo === 'brilho') nivel(m);
   else if (m.tipo === 'janela') { janela = m.estado; estado(janela === 'telacheia' ? 'repouso' : st); }
@@ -260,7 +267,7 @@ function conexao(m) {
 function fecharSenha() { if (digitando === null) return; digitando = null; ilha.foco(false); listar(); }
 function focar() { ilha.foco(true); setTimeout(() => $('.senha input')?.focus(), 60); }
 function listar() {
-  const l = $('.lista'), campo = $('.senha input');
+  const l = $('#lista-redes'), campo = $('.senha input');
   if (digitando && campo && campo.dataset.rede === digitando && redes?.some(r => r.nome === digitando)) return; // nao apaga o que esta sendo digitado
   if (!redes?.length) {
     const v = el('div', 'vazio', redes ? 'Procurando redes por perto…' : 'Ligue o Wi-Fi para ver as redes.'), b = el('button', '', 'Abrir a lista do Windows');
@@ -296,6 +303,63 @@ function formulario(r) {
 // clicou em outro programa enquanto digitava a senha: cancela
 addEventListener('blur', () => { if (digitando === null) return; fecharSenha(); if (!dentro) espera = setTimeout(estado, 700, 'repouso'); });
 
+/* ---------- notificacoes ---------- */
+const icones = {};
+let silencio = false;
+const pintarIcone = (e, dono) => { e.style.backgroundImage = icones[dono] ? `url("data:image/png;base64,${icones[dono]}")` : ''; e.replaceChildren(...icones[dono] ? [] : [icone('sino')]); };
+function quando(ms) {
+  const d = new Date(ms), h = new Date(), min = Math.round((h - d) / 60000);
+  if (min < 1) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  return d.toDateString() === h.toDateString() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
+}
+function listarAvisos() {
+  const l = $('#lista-avisos');
+  $('#limpar').hidden = !avisos?.length;
+  if (!avisos?.length) {
+    isl.classList.remove('novas');
+    const v = el('div', 'vazio', avisos ? 'Nenhuma notificação por aqui.' : 'O Windows não liberou a leitura das notificações.');
+    if (!avisos) { const b = el('button', '', 'Abrir as configurações'); b.onclick = () => ilha.avisosWindows(); v.append(b); }
+    l.replaceChildren(v);
+  } else {
+    const topo = l.scrollTop;
+    l.replaceChildren(...avisos.map(a => {
+      const e = el('div', 'av'), c = el('button', 'corpo'), i = el('span', 'ico'), t = el('span', 'tt'), x = el('button', 'fora');
+      pintarIcone(i, a.dono);
+      t.append(el('small', '', `${a.app}, ${quando(a.hora)}`), el('b', '', a.titulo || a.app), el('span', '', a.texto));
+      c.append(i, t); c.title = 'Abrir ' + a.app; c.onclick = () => ilha.comando('aviso abrir ' + a.id);
+      x.append(icone('xis')); x.setAttribute('aria-label', 'Tirar'); x.onclick = () => ilha.comando('aviso tirar ' + a.id);
+      e.append(c, x);
+      return e;
+    }));
+    l.scrollTop = topo;
+  }
+  if (st === 'aberta' && pagina === 'avisos') estado('aberta');
+}
+function chegou(lista) {
+  if (st === 'aberta' && pagina === 'avisos') return; // ja esta vendo
+  isl.classList.add('novas');
+  if (silencio || st === 'aberta' || janela === 'telacheia') return;
+  const a = lista[0], v = $('.chegou');
+  pintarIcone(v.querySelector('.ico'), a.dono);
+  v.querySelector('small').textContent = a.app + (lista.length > 1 ? `, e mais ${lista.length - 1}` : '');
+  v.querySelector('b').textContent = a.titulo || a.app;
+  v.querySelector('.tt span').textContent = a.texto;
+  estado('aviso');
+}
+$('.chegou').onclick = () => { estado('aberta'); aba('avisos'); };
+$('#limpar').onclick = () => ilha.comando('aviso limpar 0');
+function calar(s) {
+  silencio = s;
+  const b = $('.topo .calar');
+  b.setAttribute('aria-pressed', s);
+  b.querySelector('span').textContent = s ? 'Silenciadas' : 'Silenciar';
+  $$('.topo .calar use, [data-ir=avisos] use').forEach(u => u.setAttribute('href', s ? '#quieto' : '#sino'));
+  if (s && st === 'aviso') estado(dentro ? 'mouse' : 'repouso');
+}
+$$('.calar').forEach(b => b.onclick = () => ilha.silencio(!silencio));
+ilha.aoSilencio(calar);
+
 /* ---------- relogio ---------- */
 function relogio() {
   const d = new Date(), f = o => d.toLocaleString('pt-BR', o);
@@ -310,9 +374,10 @@ relogio(); musica({ nada: true });
 // aquece: passa por todas as telas uma vez, invisivel, para a placa de video preparar tudo antes do primeiro uso
 (async () => {
   const z = ms => new Promise(r => setTimeout(r, ms));
-  estilo(await ilha.qualEstilo());
+  const e = await ilha.escolhas();
+  calar(e.silencio); estilo(e.estilo); listarAvisos();
   await document.fonts.ready;
-  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'tema'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'avisos'], ['aberta', 'tema'], ['aviso', 'musica'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
   isl.classList.remove('aquecendo');
   estado('repouso');
 })();
