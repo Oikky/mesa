@@ -6,7 +6,7 @@ const LISTAS = { redes: '#lista-redes', bluetooth: '#lista-bt', avisos: '#lista-
 // onde pousam a capa [x, y, tamanho, canto] e a hora [x, meio, letra, ancora em %]; x conta do meio da ilha
 const LUGAR = {
   repouso: { arte: [-122, 7, 24, 6], hora: [0, 19, 17, 50] },
-  mouse: { arte: [-220, 9, 38, 9], hora: [100, 28, 18, 100] },
+  mouse: { arte: [-220, 9, 38, 9], hora: [98, 28, 18, 100] },
   aberta: { arte: [-290, 54, 156, 14], hora: [290, 27, 18, 100] }
 };
 const HORA_SEM = { repouso: [-78, 19, 17, 0], mouse: [132, 23, 18, 100] };
@@ -39,9 +39,10 @@ function altura() {
 function pousar() {
   const l = LUGAR[st], [ax, ay, at, ac] = (l || LUGAR.repouso).arte, [hx, hy, hl, ha] = mus.nada && HORA_SEM[st] || (l || LUGAR.repouso).hora;
   const a = $('#arte').style, t = $('#hora').style, outra = st === 'aberta' && pagina !== 'musica';
-  a.transform = `translate(${ax - (outra ? 36 : 0)}px,${ay}px) scale(${at / 156})`;
+  a.transform = `translate(${ax}px,${ay}px) scale(${at / 156})`;
   a.borderRadius = ac * 156 / at + 'px';
   a.opacity = l && !mus.nada && !outra ? 1 : 0;
+  a.filter = outra ? 'blur(8px)' : 'none'; // some no mesmo desfoque da pagina
   t.transform = `translate(${hx}px,${hy}px) scale(${hl / 26}) translate(-${ha}%,-50%)`;
   t.opacity = l ? 1 : 0;
 }
@@ -81,7 +82,7 @@ ilha.aoMouse(d => {
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
-const PAGINAS = ['musica', 'controles', 'redes', 'bluetooth', 'hotspot', 'avisos', 'tema'], ABAS = ['musica', 'controles', 'avisos', 'tema'];
+const PAGINAS = ['musica', 'controles', 'redes', 'bluetooth', 'hotspot', 'avisos', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
   if (pagina === 'redes' && k !== 'redes') fecharSenha();
@@ -89,9 +90,8 @@ function aba(k) {
   const n = PAGINAS.indexOf(k), da = DENTRO.includes(k) ? 'controles' : k;
   $$('.pg').forEach(p => {
     const i = PAGINAS.indexOf(p.dataset.pg);
-    p.classList.toggle('atual', i === n); p.classList.toggle('antes', i < n);
+    p.classList.toggle('atual', i === n);
   });
-  $('.abas').style.setProperty('--aba', ABAS.indexOf(da));
   $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
   if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
   if (k === 'avisos' && st === 'aberta') isl.classList.remove('novas');
@@ -154,9 +154,29 @@ function quadro() {
 const mmss = x => { x = Math.max(0, Math.floor(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 const texto = (s, t) => $$(s).forEach(e => { if (e.textContent !== t) e.textContent = t; });
 const ICONE = { ant: 'M20 6v12l-8-6zM11 6v12l-8-6z', prox: 'M4 6v12l8-6zM13 6v12l8-6z', pausa: 'M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z', toca: 'M7 4.5v15l12-7.5z' };
-const bt = (c, i, n, k = '') => `<button class="${k}" data-c="${c}" aria-label="${n}"><svg viewBox="0 0 24 24"><path d="${ICONE[i]}"/></svg></button>`;
-$$('.ctr').forEach(e => e.innerHTML = bt('anterior', 'ant', 'Anterior') + bt('tocar', 'pausa', 'Tocar ou pausar', 'pl') + bt('proxima', 'prox', 'Próxima'));
-$$('[data-c]').forEach(b => b.onclick = () => ilha.comando(b.dataset.c));
+const des = (i, k = '') => `<svg class="${k}" viewBox="0 0 24 24"><path d="${ICONE[i]}"/></svg>`;
+const bt = (c, d, n, k = '') => `<button class="${k}" data-c="${c}" aria-label="${n}">${d}</button>`;
+$$('.ctr').forEach(e => e.innerHTML = bt('anterior', des('ant'), 'Anterior') + bt('tocar', `<span class="ic">${des('toca', 'toca')}${des('pausa', 'pausa')}</span>`, 'Tocar ou pausar', 'pl') + bt('proxima', des('prox'), 'Próxima'));
+$$('[data-c]').forEach(b => b.onclick = () => {
+  const c = b.parentElement, d = { anterior: -1, proxima: 1 }[b.dataset.c];
+  if (d) facho(c, c.clientWidth * (.5 + d * .2), c.clientHeight / 2, d); // pular: a luz atravessa os botoes para o lado certo
+  ilha.comando(b.dataset.c);
+});
+function facho(dono, x, y, d = 0) {
+  if (calmo.matches) return;
+  const f = el('i', 'facho');
+  f.style.left = x + 'px'; f.style.top = y + 'px';
+  dono.append(f);
+  f.animate(d ? [{ transform: `translateX(${-d * 130}px)`, opacity: 0 }, { opacity: 1, offset: .35 }, { transform: `translateX(${d * 110}px)`, opacity: 0 }]
+    : [{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: d ? 620 : 520, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+  setTimeout(() => f.remove(), 650);
+}
+isl.addEventListener('pointerdown', e => {
+  const b = e.button === 0 && e.target.closest('.pl,.abas button,.atalhos button,.pilula');
+  if (!b) return;
+  const dono = b.matches('.pl') ? b.parentElement : b, r = dono.getBoundingClientRect();
+  facho(dono, e.clientX - r.left, e.clientY - r.top);
+});
 $('.onda path').setAttribute('d', 'M0 9' + ' q6 -8 12 0 t12 0'.repeat(28));
 
 const barra = $('.prog input');
@@ -174,16 +194,14 @@ barra.onchange = () => { ilha.comando('ir ' + Math.round(barra.value)); mus.pos 
 
 const mexe = (s, de, ms) => { if (!calmo.matches) $$(s).forEach(e => e.animate([de, {}], { duration: ms, easing: 'cubic-bezier(.23,1,.32,1)' })); };
 function musica(m) {
-  const outra = m.titulo !== mus.titulo, virou = !m.tocando !== !mus.tocando;
+  const outra = m.titulo !== mus.titulo;
   mus = m; base = performance.now();
   isl.classList.toggle('sem', !!m.nada);
   isl.classList.toggle('semtempo', !m.dur);
   isl.classList.toggle('parada', !m.tocando);
   texto('.titulo', m.nada ? 'Nada tocando' : m.titulo || 'Sem título');
   texto('.artista', m.nada ? 'Abra uma música ou vídeo' : m.artista || '');
-  $$('.pl path').forEach(p => p.setAttribute('d', ICONE[m.tocando ? 'pausa' : 'toca']));
   if (outra) mexe('.faixa .tt,.musica .tt', { opacity: 0, transform: 'translateX(10px)' }, 280);
-  if (virou) mexe('.pl svg', { transform: 'scale(.7)' }, 180);
   if (m.nada) cores(null);
   tamanho(); tempo();
 }
@@ -191,7 +209,7 @@ function musica(m) {
 /* ---------- cores da capa ---------- */
 function cores(img) {
   ambiente(img);
-  if (!img) { raiz.setProperty('--luz', 'rgb(90 90 96)'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
+  if (!img) { raiz.setProperty('--luz', 'rgb(90 90 96)'); raiz.setProperty('--brilho', 'rgb(206 208 212)'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
   const n = 24, c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
   c.drawImage(img, 0, 0, n, n);
   const d = c.getImageData(0, 0, n, n).data, faixas = Array.from({ length: 12 }, () => ({ p: 0, x: 0, y: 0, s: 0 }));
@@ -203,10 +221,11 @@ function cores(img) {
     f.p += dl; f.x += Math.cos(a) * dl; f.y += Math.sin(a) * dl; f.s += dl * dl / mx;
   }
   const f = faixas.reduce((a, b) => b.p > a.p ? b : a);
-  if (f.p < 6) { raiz.setProperty('--luz', 'rgb(150 152 156)'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
+  if (f.p < 6) { raiz.setProperty('--luz', 'rgb(150 152 156)'); raiz.setProperty('--brilho', 'rgb(206 208 212)'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
   const h = (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360, s = f.s / f.p;
   raiz.setProperty('--tint', hsl(h, Math.min(.6, s), .11).join(' '));
   raiz.setProperty('--luz', `rgb(${hsl(h, Math.min(.85, Math.max(.5, s)), .42).join(' ')})`);
+  raiz.setProperty('--brilho', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .66).join(' ')})`);
   raiz.setProperty('--accent', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .78).join(' ')})`);
 }
 // capa bem desfocada, desenhada uma vez so por musica
@@ -302,6 +321,7 @@ function andar(l, para) {
 function pintar(l) {
   const r = l.querySelector('input');
   r.style.setProperty('--p', r.value + '%'); l.querySelector('output').textContent = r.value;
+  l.classList.toggle('sob', r.value > 8); l.classList.toggle('cheia', r.value > 92);
 }
 $$('[data-nivel]').forEach(l => {
   const k = l.dataset.nivel, r = l.querySelector('input');
