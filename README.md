@@ -6,23 +6,27 @@ Uma ilha flutuante para Windows 10/11, no topo da tela, com relógio, controles 
 
 1. Instale o [Node.js](https://nodejs.org) (só na primeira vez).
 2. Dê dois cliques em `Abrir Ilha.cmd`. Na primeira vez ele baixa o que falta.
-3. Para fechar, clique com o botão direito no ícone da ilha, perto do relógio do Windows, e escolha **Fechar a ilha**.
+3. Clique com o botão direito na ilha para trocar o estilo, ligar ou desligar o início com o Windows, ou fechar.
 
 ## O que já funciona
 
-- Ilha de vidro sempre no topo, com animações
+- Ilha sempre no topo, com animações
+- Dois estilos: Área de trabalho e Vidro
 - Data e hora
 - Música que está tocando no Windows: capa, cores, andamento e botões
+- Volume, Wi-Fi, Bluetooth e brilho do monitor principal (se ele aceitar comandos do PC)
+- Inicia junto com o Windows
 - Esconde-se com janela maximizada e some em tela cheia
 
-O efeito de vidro usa a imagem da tela que está atrás da ilha. Ela é desenhada na hora, não é gravada nem enviada. Por causa disso, a ilha não aparece em prints.
+O estilo Vidro usa a imagem da tela que está atrás da ilha. Ela é desenhada na hora, não é gravada nem enviada. Por causa disso, a ilha não aparece em prints.
 
 ## Próximas etapas
 
-1. Volume, Wi-Fi, Bluetooth e brilho
-2. Rede e bateria (em notebooks)
-3. Notificações e atalhos personalizáveis
-4. Ocultar a barra de tarefas e restaurar ao fechar
-5. Gerar o instalador `.exe`
+1. Notificações e atalhos personalizáveis
+2. Bateria (em notebooks)
+3. Ocultar a barra de tarefas e restaurar ao fechar
+4. Gerar o instalador `.exe`
 
 A pasta `prototipo` guarda a prévia usada para escolher o visual.
+
+Fonte Inter, sob a licença SIL Open Font License (`app/fontes/LICENCA-Inter.txt`).

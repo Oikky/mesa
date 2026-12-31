@@ -2,14 +2,45 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, desktopCapturer, nativeImage, session } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const compilar = require('./compilar');
 const readline = require('readline');
 
 const LARGURA = 760, ALTURA = 340;
+// economia de memoria: rede no mesmo processo, sem recursos que a ilha nao usa
+app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=96 --optimize-for-size');
+
 let win, tray, ajudante, saindo = false;
 let area = null, dentro = false;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(iniciar);
+
+/* ---------- escolhas guardadas ---------- */
+const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
+const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
+let escolhas = { estilo: 'mesa', iniciar: null };
+function guardar(novas) {
+  Object.assign(escolhas, novas);
+  fs.writeFileSync(arquivo(), JSON.stringify(escolhas));
+  tray?.setContextMenu(menu());
+  if (novas.estilo) win.webContents.send('estilo', escolhas.estilo);
+}
+function iniciarComWindows(sim) {
+  app.setLoginItemSettings({ openAtLogin: sim, name: 'Ilha Flutuante', path: process.execPath, args: app.isPackaged ? [] : [`"${path.join(__dirname, '..')}"`] });
+  guardar({ iniciar: sim });
+}
+function menu() {
+  return Menu.buildFromTemplate([
+    ...Object.entries(ESTILOS).map(([k, n]) => ({ label: 'Estilo: ' + n, type: 'radio', checked: escolhas.estilo === k, click: () => guardar({ estilo: k }) })),
+    { type: 'separator' },
+    { label: 'Iniciar com o Windows', type: 'checkbox', checked: !!escolhas.iniciar, click: i => iniciarComWindows(i.checked) },
+    { type: 'separator' },
+    { label: 'Fechar a ilha', click: () => app.quit() }
+  ]);
+}
 
 function posicionar() {
   const b = screen.getPrimaryDisplay().bounds;
@@ -17,13 +48,14 @@ function posicionar() {
 }
 
 function iniciar() {
+  try { const e = JSON.parse(fs.readFileSync(arquivo(), 'utf8')); if (ESTILOS[e.estilo]) escolhas.estilo = e.estilo; if (typeof e.iniciar === 'boolean') escolhas.iniciar = e.iniciar; } catch {}
   // a pagina so pode usar a captura da tela (para o vidro); todo o resto e negado
   session.defaultSession.setPermissionRequestHandler((_w, p, ok) => ok(p === 'display-capture'));
 
   win = new BrowserWindow({
     width: LARGURA, height: ALTURA, show: false, frame: false, transparent: true, resizable: false, movable: false,
     minimizable: false, maximizable: false, skipTaskbar: true, focusable: false, hasShadow: false, title: 'Ilha Flutuante',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false, spellcheck: false }
   });
   posicionar();
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -55,7 +87,13 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|ir \d+)$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off))$/.test(c)) ajudante?.stdin.write(c + '\n');
+  });
+  ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
+  ipcMain.handle('qual-estilo', () => escolhas.estilo);
+  ipcMain.on('menu', () => { // a ilha nao pega foco; o menu precisa dele para fechar ao clicar fora
+    win.setFocusable(true); win.focus();
+    menu().popup({ window: win, callback: () => win.setFocusable(false) });
   });
   ipcMain.handle('tela', async () => {
     const d = screen.getPrimaryDisplay();
@@ -66,7 +104,8 @@ function iniciar() {
 
   tray = new Tray(icone());
   tray.setToolTip('Ilha Flutuante');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Fechar a ilha', click: () => app.quit() }]));
+  if (escolhas.iniciar === null) iniciarComWindows(true); // primeira vez
+  tray.setContextMenu(menu());
 }
 
 function icone() {
@@ -79,10 +118,12 @@ function icone() {
   return nativeImage.createFromBitmap(b, { width: n, height: n });
 }
 
-function ligarAjudante() {
-  if (ajudante) return;
-  const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  ajudante = spawn(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'windows.ps1')], { windowsHide: true });
+async function ligarAjudante() {
+  if (ajudante || saindo) return;
+  let exe;
+  try { exe = await compilar(); } catch (e) { return console.error('Não consegui montar o ajudante:', e.message); }
+  ajudante = spawn(exe, [], { windowsHide: true });
+  ajudante.on('error', e => console.error('[ajudante]', e.message));
   ajudante.stdin.on('error', () => {});
   ajudante.stderr.on('data', d => console.error('[ajudante]', String(d)));
   readline.createInterface({ input: ajudante.stdout }).on('line', l => {

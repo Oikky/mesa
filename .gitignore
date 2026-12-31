@@ -3,6 +3,7 @@ prototipo/local/
 
 # Gerados automaticamente
 node_modules/
+app/gerado/
 dist/
 out/
 *.log

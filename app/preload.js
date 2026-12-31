@@ -2,6 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('ilha', {
   area: a => ipcRenderer.send('area', a),
   comando: c => ipcRenderer.send('comando', c),
+  estilo: k => ipcRenderer.send('estilo', k),
+  qualEstilo: () => ipcRenderer.invoke('qual-estilo'),
+  aoEstilo: f => ipcRenderer.on('estilo', (_e, k) => f(k)),
+  menu: () => ipcRenderer.send('menu'),
   tela: () => ipcRenderer.invoke('tela'),
   aoMouse: f => ipcRenderer.on('mouse', (_e, d) => f(d)),
   aoWindows: f => ipcRenderer.on('windows', (_e, d) => f(d))

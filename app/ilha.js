@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
-const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 236, 32] };
+const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32] };
 let st = 'repouso', janela = 'livre', dentro = false, espera;
 
 /* ---------- estados ---------- */
@@ -15,7 +15,7 @@ function estado(s) {
   isl.classList.toggle('escondida', escondida);
   isl.classList.toggle('sumida', sumida);
   // parte da janela que recebe o mouse
-  ilha.area(sumida ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
+  ilha.area(sumida || isl.classList.contains('aquecendo') ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
   vidro(!sumida && !escondida);
 }
 ilha.aoMouse(d => {
@@ -26,12 +26,36 @@ ilha.aoMouse(d => {
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
+$$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
+function aba(k) {
+  $('.v.aberta').dataset.aba = k;
+  $$('[data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === k));
+}
+aba('musica');
+isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
+
+/* ---------- estilo ---------- */
+function estilo(k) {
+  isl.dataset.estilo = k;
+  $$('[data-estilo-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.estiloK === k));
+  estado(st);
+}
+$$('[data-estilo-k]').forEach(b => b.onclick = () => ilha.estilo(b.dataset.estiloK));
+ilha.aoEstilo(estilo);
+
 /* ---------- vidro: desenha, desfocado, o que esta atras da ilha ---------- */
 const cv = $('#vidro'), g = cv.getContext('2d', { alpha: false }), video = document.createElement('video');
-let fluxo = null, querVidro = false, abrindo = false, tela;
+let fluxo = null, querVidro = false, abrindo = false, tela, esperaVidro;
 video.muted = true;
-async function vidro(on) {
+function vidro(on) {
+  on = on && isl.dataset.estilo === 'vidro';
+  if (on === querVidro) return;
   querVidro = on;
+  clearTimeout(esperaVidro);
+  // liga so depois da animacao, para nao engasgar
+  if (on) esperaVidro = setTimeout(ligarVidro, 520, true); else ligarVidro(false);
+}
+async function ligarVidro(on) {
   if (!on) {
     fluxo?.getTracks().forEach(t => t.stop());
     fluxo = null; video.srcObject = null; cv.classList.remove('on');
@@ -42,18 +66,18 @@ async function vidro(on) {
   try {
     tela = await ilha.tela();
     const f = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: {
-      chromeMediaSource: 'desktop', chromeMediaSourceId: tela.id, maxWidth: 960, maxHeight: 540, maxFrameRate: 15 } } });
+      chromeMediaSource: 'desktop', chromeMediaSourceId: tela.id, maxWidth: 640, maxHeight: 360, maxFrameRate: 12 } } });
     fluxo = f;
     if (querVidro) { video.srcObject = f; await video.play(); video.requestVideoFrameCallback(quadro); }
   } catch (e) { console.error('vidro', e.message); }
   abrindo = false;
-  if (!querVidro) vidro(false);
+  if (!querVidro) ligarVidro(false);
 }
 function quadro() {
   if (!fluxo) return;
   const k = video.videoWidth / tela.largura;
-  g.filter = 'blur(3px)';
-  g.drawImage(video, (tela.largura - 760) / 2 * k, 0, 760 * k, 340 * k, 0, 0, cv.width, cv.height);
+  g.filter = 'blur(3px) brightness(.72) saturate(1.4)';
+  g.drawImage(video, (tela.largura - 760) / 2 * k, 0, 760 * k, 348 * k, 0, 0, cv.width, cv.height);
   cv.classList.add('on');
   video.requestVideoFrameCallback(quadro);
 }
@@ -95,7 +119,8 @@ function musica(m) {
 
 /* ---------- cores da capa ---------- */
 function cores(img) {
-  if (!img) { raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
+  ambiente(img);
+  if (!img) { raiz.setProperty('--luz', '90 90 96'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
   const n = 24, c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
   c.drawImage(img, 0, 0, n, n);
   const d = c.getImageData(0, 0, n, n).data, faixas = Array.from({ length: 12 }, () => ({ p: 0, x: 0, y: 0, s: 0 }));
@@ -107,10 +132,19 @@ function cores(img) {
     f.p += dl; f.x += Math.cos(a) * dl; f.y += Math.sin(a) * dl; f.s += dl * dl / mx;
   }
   const f = faixas.reduce((a, b) => b.p > a.p ? b : a);
-  if (f.p < 6) { raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
+  if (f.p < 6) { raiz.setProperty('--luz', '150 152 156'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
   const h = (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360, s = f.s / f.p;
   raiz.setProperty('--tint', hsl(h, Math.min(.6, s), .11).join(' '));
+  raiz.setProperty('--luz', hsl(h, Math.min(.85, Math.max(.5, s)), .42).join(' '));
   raiz.setProperty('--accent', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .78).join(' ')})`);
+}
+// capa bem desfocada, desenhada uma vez so por musica
+const ga = $('#amb').getContext('2d');
+function ambiente(img) {
+  $('#amb').classList.toggle('on', !!img);
+  if (!img) return;
+  ga.filter = 'blur(9px) saturate(1.5) brightness(.68)';
+  ga.drawImage(img, -20, -40, 136, 124);
 }
 function hsl(h, s, l) {
   const q = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
@@ -138,7 +172,50 @@ async function capa(b64, app) {
 ilha.aoWindows(m => {
   if (m.tipo === 'musica') musica(m);
   else if (m.tipo === 'capa') capa(m.dados, m.app);
+  else if (m.tipo === 'radios') radios(m);
+  else if (m.tipo === 'volume' || m.tipo === 'brilho') nivel(m);
   else if (m.tipo === 'janela') { janela = m.estado; estado(janela === 'telacheia' ? 'repouso' : st); }
+});
+
+/* ---------- controles ---------- */
+const mexeu = {}; // depois de um toque, ignora por um instante as leituras antigas
+function radios(m) {
+  for (const b of $$('[data-radio]')) {
+    const k = b.dataset.radio, on = m[k];
+    if (Date.now() < (mexeu[k] || 0)) continue;
+    b.disabled = on === null;
+    b.setAttribute('aria-pressed', on === true);
+    b.querySelector('small').textContent = on === null ? 'Não encontrado' : !on ? 'Desligado' : k === 'wifi' ? m.rede || 'Ligado, sem conexão' : 'Ligado';
+  }
+}
+$$('[data-radio]').forEach(b => b.onclick = () => {
+  const k = b.dataset.radio, on = b.getAttribute('aria-pressed') !== 'true';
+  mexeu[k] = Date.now() + 2500;
+  b.setAttribute('aria-pressed', on);
+  b.querySelector('small').textContent = on ? 'Ligando…' : 'Desligando…';
+  ilha.comando(`${k} ${on ? 'on' : 'off'}`);
+});
+function nivel(m) {
+  const l = $(`[data-nivel=${m.tipo}]`), r = l.querySelector('input');
+  if (Date.now() < (mexeu[m.tipo] || 0)) return;
+  l.hidden = m.nivel === null;
+  if (l.hidden) return;
+  r.value = m.nivel; pintar(l);
+  if (m.tipo === 'volume') l.querySelector('use').setAttribute('href', m.mudo || !m.nivel ? '#mudo' : '#vol');
+}
+function pintar(l) {
+  const r = l.querySelector('input');
+  r.style.setProperty('--p', r.value + '%'); l.querySelector('output').textContent = r.value;
+}
+$$('[data-nivel]').forEach(l => {
+  const k = l.dataset.nivel, r = l.querySelector('input');
+  let ultimo = 0, resto;
+  const mandar = () => { ultimo = Date.now(); ilha.comando(`${k} ${r.value}`); };
+  r.oninput = () => {
+    mexeu[k] = Date.now() + 900; pintar(l); clearTimeout(resto);
+    if (Date.now() - ultimo > 60) mandar(); else resto = setTimeout(mandar, 60);
+  };
+  l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));
 });
 
 /* ---------- relogio ---------- */
@@ -150,4 +227,15 @@ function relogio() {
   tempo();
 }
 setInterval(relogio, 500);
-relogio(); musica({ nada: true }); estado('repouso');
+relogio(); musica({ nada: true });
+
+// aquece: passa por todas as telas uma vez, invisivel, para a placa de video preparar tudo antes do primeiro uso
+(async () => {
+  const z = ms => new Promise(r => setTimeout(r, ms));
+  estilo(await ilha.qualEstilo());
+  await document.fonts.ready;
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  isl.classList.remove('aquecendo');
+  estado('repouso');
+})();
+
