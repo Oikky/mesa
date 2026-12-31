@@ -29,7 +29,7 @@ function guardar(novas) {
   if (novas.estilo) win.webContents.send('estilo', escolhas.estilo);
 }
 function iniciarComWindows(sim) {
-  app.setLoginItemSettings({ openAtLogin: sim, name: 'Ilha Flutuante', path: process.execPath, args: app.isPackaged ? [] : [`"${path.join(__dirname, '..')}"`] });
+  app.setLoginItemSettings({ openAtLogin: sim, name: 'Ilha Flutuante', path: process.execPath, args: app.isPackaged ? [] : [path.join(__dirname, '..')] });
   guardar({ iniciar: sim });
 }
 function menu() {
@@ -104,7 +104,7 @@ function iniciar() {
 
   tray = new Tray(icone());
   tray.setToolTip('Ilha Flutuante');
-  if (escolhas.iniciar === null) iniciarComWindows(true); // primeira vez
+  if (escolhas.iniciar !== false) iniciarComWindows(true); // regrava sempre: a pasta pode ter mudado de lugar
   tray.setContextMenu(menu());
 }
 
