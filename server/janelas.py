@@ -6,6 +6,7 @@ fixo, tiro ou arrasto alguma coisa.
 import ctypes
 import json
 import os
+import sys
 from functools import lru_cache
 from ctypes import wintypes
 from pathlib import Path
@@ -27,7 +28,8 @@ FIXOS = [
     {"id": "steam", "nome": "Steam", "alvo": r"C:\Program Files (x86)\Steam\steam.exe", "exes": ["steam.exe", "steamwebhelper.exe"],
      "app": r"{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Steam\Steam.exe"},
 ]
-TECLAS = {"inicio": (0x5B,), "rede": (0x5B, ord("A")), "avisos": (0x5B, ord("N"))}
+# no Windows 10 não existe Win+N: as notificações ficam na Central de Ações (Win+A)
+TECLAS = {"inicio": (0x5B,), "rede": (0x5B, ord("A")), "avisos": (0x5B, ord("N" if sys.getwindowsversion().build >= 22000 else "A"))}
 exes = {}  # janela -> programa, da última listagem do Palco (o ícone consulta aqui)
 itens = {}  # id -> item da última listagem (o clique e o ícone consultam aqui: o navegador nunca manda caminho)
 
