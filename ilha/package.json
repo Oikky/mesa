@@ -1,0 +1,14 @@
+{
+  "name": "ilha-flutuante",
+  "productName": "Ilha Flutuante",
+  "version": "0.1.0",
+  "description": "Ilha flutuante para Windows 10/11",
+  "main": "app/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.3"
+  }
+}
