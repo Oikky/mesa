@@ -36,7 +36,7 @@ if errorlevel 1 (
 )
 call "%MESA_DIR%Parar Mesa.bat" >nul
 rem o app das telas (fundo\) nao recarrega sozinho: mudou, abre de novo
-git diff --quiet %OLD% HEAD -- fundo "Tela no PC.ps1"
+git diff --quiet %OLD% HEAD -- fundo ilha "Tela no PC.ps1"
 if errorlevel 1 if exist "config\fundo.on" powershell -NoProfile -ExecutionPolicy Bypass -File "%MESA_DIR%Tela no PC.ps1"
 start "" ".venv\Scripts\pythonw.exe" "%MESA_DIR%server\app.py"
 echo.

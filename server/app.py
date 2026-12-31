@@ -684,6 +684,7 @@ async def watch_pc():
     while True:
         if desk_clients:
             await to_desk("pc", await asyncio.to_thread(pcstats.machine))
+            await to_desk("ilha", desk.ILHA.exists())  # "Fechar a ilha" nela mesma também muda
             if tablet.estado["mostrando"]:  # o tablet parou de dar notícia: volta pro PC
                 await desk_media()
         await asyncio.sleep(2)
@@ -880,7 +881,7 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "eq", "d": equalizer.state()}))
         if ws in desk_clients:
             await ws.send_text(json.dumps({"t": "vistos", "d": suggest.vistos()}))
-        await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI, "capsula": desk.CAPSULA.exists()}}))
+        await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI, "capsula": desk.CAPSULA.exists(), "ilha": desk.ILHA.exists()}}))
         await ws.send_text(json.dumps({"t": "bat", "d": battery_state()}))
         while True:
             msg = json.loads(await ws.receive_text())
@@ -982,8 +983,11 @@ async def serve_client(ws: WebSocket):
             elif t == "capsula" and ws in desk_clients and msg.get("a") == "entrei":
                 capsula_clients.add(ws)
             elif t == "capsula" and ws in desk_clients:
-                desk.capsula(msg.get("v") is True)
+                desk.liga(desk.CAPSULA, msg.get("v") is True)
                 await to_desk("capsula", desk.CAPSULA.exists())
+            elif t == "ilha" and ws in desk_clients:
+                desk.liga(desk.ILHA, msg.get("v") is True)
+                await to_desk("ilha", desk.ILHA.exists())
             elif t == "visto" and ws in desk_clients:
                 if any(v["id"] == msg.get("id") for v in suggest.vistos()):
                     await abre_video(msg["id"])

@@ -7,8 +7,8 @@ dele igual ao do dono: telas do PC, barra, tela de apps, Win+Tab, manete e a Mes
 ## Regras
 - O `CLAUDE.md` deste repositório foi escrito pelo dono, sobre o PC **dele**: serve pra entender o código.
   Caminhos (`C:\Fundo`, `C:\Noru`, `C:\Tablet`), tablet e tarefas do `PRA-FAZER.md` não são deste PC.
-- Aqui só se instala e usa: não editar arquivo do git, não commitar, não dar push (editar trava o
-  `git pull --ff-only` das próximas versões). O que é pessoal fica em `config\` e `.env`, fora do git.
+- Pra instalar e usar não se edita arquivo do git (mudança solta trava o `git pull --ff-only` das próximas versões). O que é pessoal
+  fica em `config\` e `.env`, fora do git. O Gu é colaborador: pra ele mudar algo, ver "Mexer no código".
 - Chaves do Spotify/Discord: a pessoa digita na janela do instalador. Não pedir no chat nem mostrar o `.env`.
 - Não testar reiniciar/desligar/bloquear, nem mexer no volume geral.
 - **Avisar antes do passo 3 e esperar o ok:** as telas da Mesa cobrem os ícones da área de trabalho (os
@@ -55,6 +55,13 @@ Só depois que as telas estiverem aparecendo, ligar a barra, a tela de apps e o 
 New-Item -ItemType File -Force config\barra.on
 ```
 
+A Ilha Flutuante já vem na pasta `ilha\`. Se a versão avulsa estiver instalada, fechar ela antes (botão direito › Fechar a ilha): só abre uma por vez, e a
+da Mesa tira a avulsa do início do Windows. Depois ligar a da Mesa (entra em até 10 s):
+```powershell
+New-Item -ItemType File -Force config\ilha.on
+```
+Liga e desliga também no botão direito do fundo das telas.
+
 ## 4. Deixar com a cara da pessoa
 - **Cidade do clima:** perguntar. Vai na chave `"cidade"` do `config\desk.json`, em UTF-8 **sem BOM** e sem
   mexer no resto (se o arquivo não existe: `{"cidade": "Nome da cidade"}`). Usar a ferramenta de edição, não o
@@ -78,6 +85,7 @@ New-Item -ItemType File -Force config\barra.on
 - [ ] Mouse no meio da borda de baixo sobe a barra; os programas abrem.
 - [ ] A tecla Windows abre a tela de apps; o Win+Tab abre a lista de janelas.
 - [ ] Com música tocando, o cartão mostra capa e tempo.
+- [ ] A Ilha aparece no topo da tela principal, abre com o clique e some em tela cheia.
 - [ ] Não aparece nada da Noru.
 - [ ] No próximo login tudo volta sozinho.
 
@@ -95,7 +103,15 @@ New-Item -ItemType File -Force config\barra.on
   & ".\Iniciar Mesa (sem janela).bat"
   ```
   Deu certo (a página abre e aparecem dois "Mesa"): apagar `logs\venv-da-loja`. Deu errado: apagar o `.venv` novo e trazer o velho de volta.
-- Defeito no código: não consertar aqui. Juntar log, Windows, monitores e passos num texto pra pessoa mandar pro dono.
+- Defeito no código: o Gu pode consertar ("Mexer no código"). Os outros: juntar log, Windows, monitores e passos num texto pra pessoa mandar pro dono.
+
+## Mexer no código (só colaborador)
+O Gu (`luizgubatera10`) tem acesso de escrita no repositório. O que cai na `main` vai pro PC de todo mundo, então:
+- Antes de começar: `git status` limpo e `git pull --ff-only` na `main`. Mudança grande ou que mexe no jeito das telas: num branch, e combinar com o dono.
+- Antes do commit: `Checar.bat` passando e a mudança vista funcionando. Commit curto em pt-BR, `Área: o que mudou`.
+- Push recusado porque a `main` andou: `git pull --rebase` e de novo. Nunca `--force` na `main`.
+- Nunca no git: `.env`, `config\secrets.json`, `certs\`, nada pessoal (o repositório é público).
+- A Ilha se edita em `ilha\`, aqui mesmo. Tablet: o APK só sai do PC do dono, que tem a chave de assinatura.
 
 ## Atualizar depois
 `Atualizar.bat`, ou a tecla com a seta no tablet. Se as telas mudaram, elas reabrem sozinhas.

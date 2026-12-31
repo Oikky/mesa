@@ -85,13 +85,14 @@ def layout(nome):
 
 
 CAPSULA = PATH.parent / "capsula.on"  # existe = o app das telas põe a pílula em cima das janelas (fundo/capsula.cjs)
+ILHA = PATH.parent / "ilha.on"  # existe = o app das telas abre a Ilha Flutuante (fundo/ilha.cjs)
 
 
-def capsula(liga):
-    if liga:
-        CAPSULA.touch()
+def liga(arquivo, sim):
+    if sim:
+        arquivo.touch()
     else:
-        CAPSULA.unlink(missing_ok=True)
+        arquivo.unlink(missing_ok=True)
 
 
 def endereco(texto):

@@ -6,6 +6,7 @@ const fs = require('fs');
 const compilar = require('./compilar');
 const readline = require('readline');
 
+const MESA = Number(process.env.MESA_PAI); // aberta pela Mesa (fundo/ilha.cjs): e ela quem liga e desliga a ilha
 const LARGURA = 760, ALTURA = 430;
 // economia de memoria: rede no mesmo processo, sem recursos que a ilha nao usa
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
@@ -42,9 +43,9 @@ function menu() {
     ...Object.entries(ESTILOS).map(([k, n]) => ({ label: 'Estilo: ' + n, type: 'radio', checked: escolhas.estilo === k, click: () => guardar({ estilo: k }) })),
     { type: 'separator' },
     { label: 'Silenciar notificações', type: 'checkbox', checked: escolhas.silencio, click: i => guardar({ silencio: i.checked }) },
-    { label: 'Iniciar com o Windows', type: 'checkbox', checked: !!escolhas.iniciar, click: i => iniciarComWindows(i.checked) },
+    ...MESA ? [] : [{ label: 'Iniciar com o Windows', type: 'checkbox', checked: !!escolhas.iniciar, click: i => iniciarComWindows(i.checked) }],
     { type: 'separator' },
-    { label: 'Fechar a ilha', click: () => app.quit() }
+    { label: 'Fechar a ilha', click: () => MESA ? app.exit(10) : app.quit() }
   ]);
 }
 
@@ -122,7 +123,8 @@ function iniciar() {
 
   tray = new Tray(icone());
   tray.setToolTip('Ilha Flutuante');
-  if (process.argv.includes('--sem-inicio')) iniciarComWindows(false); // resposta "nao" no instalador
+  if (MESA) setInterval(() => { try { process.kill(MESA, 0); } catch { app.quit(); } }, 2000); // a Mesa fechou: sai junto
+  if (MESA || process.argv.includes('--sem-inicio')) iniciarComWindows(false); // resposta "nao" no instalador
   else if (escolhas.iniciar !== false || process.argv.includes('--com-inicio')) iniciarComWindows(true); // regrava sempre: a pasta pode ter mudado de lugar
   tray.setContextMenu(menu());
 }

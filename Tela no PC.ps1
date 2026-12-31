@@ -42,6 +42,7 @@ if (-not (Test-Path $exe) -or -not $feito -or (Get-Item "$fundo\package-lock.jso
 }
 New-Item -ItemType File -Force "$PSScriptRoot\config\fundo.on" | Out-Null
 # o Wallpaper Engine para de desenhar (fica aberto, sem wallpaper: nao gasta placa)
-if (Test-Path "$we\wallpaper64.exe") { Start-Process "$we\wallpaper64.exe" -ArgumentList "-control closeWallpaper" -Wait }
+# so com ele aberto: fechado, o comando abre o programa e o -Wait nunca volta
+if (Get-Process wallpaper64 -ErrorAction SilentlyContinue) { Start-Process "$we\wallpaper64.exe" -ArgumentList "-control closeWallpaper" -Wait }
 Stop-Fundo
 Start-Process $exe -ArgumentList "`"$fundo`"" -WorkingDirectory $fundo

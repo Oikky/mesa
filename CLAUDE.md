@@ -1,7 +1,7 @@
 # Mesa — controle de som do notebook pelo tablet
 
-**Este PC não é o do dono (não existe `C:\Noru`)?** Seguir só `docs/instalar-com-claude.md`: instalar e usar, sem
-editar, commitar ou dar push; o resto deste arquivo é sobre o PC do dono.
+**Este PC não é o do dono (não existe `C:\Noru`)?** Seguir `docs/instalar-com-claude.md` pra instalar e usar; o resto
+deste arquivo é sobre o PC do dono. O Gu (`luizgubatera10`) é colaborador: edita, commita e dá push pela parte "Mexer no código" de lá.
 
 **Ao começar qualquer chat neste projeto: ler `PRA-FAZER.md`** (lista viva do que falta). Se eu
 disser "continua", é dali que sai a próxima tarefa. Ao terminar algo, atualizar a lista.
@@ -209,6 +209,11 @@ Pra trazer janela pra frente usar a tecla 0xE8, nunca o Alt: ele abre o menu do 
 pelo título (29/12/2026: dois testes fecharam o meu Edge; o Discord com perfil vazio abre uma aba "Discord" no meu navegador). Electron de teste precisa do `CalculateNativeWinOcclusion`
 desligado, como no `main.cjs`. Fechar o app com a thread no meio de uma chamada do Windows derruba com erro: `desliga()` espera ela sair.
 A faixa de layouts do Windows (ao levar a janela ao topo ou parar no maximizar) foi desligada neste PC: `EnableSnapBar` e `EnableSnapAssistFlyout` = 0.
+
+**Ilha** (pasta `ilha/`, do Gu; `fundo/ilha.cjs`; 31/12/2026): a Ilha Flutuante no topo da tela principal, com música, controles e notificações. É um programa à parte, aberto com o Electron
+das telas (não precisa do `Instalar.bat` dela) e com o ajudante em C# dela. Liga com `config/ilha.on` (botão direito no fundo, ou "Fechar a ilha" nela). Com a variável `MESA_PAI` ela sai junto com
+as telas e se tira do início do Windows. Não aparece em print: pra ver, abrir com `--remote-debugging-port`. Veio por `git subtree`, com o histórico dele; novidade do repositório dela:
+`git subtree pull --prefix=ilha https://github.com/luizgubatera10/ilha-flutuante main`. O `Atualizar.bat` e o `Instalar.bat` de dentro de `ilha/` são só da versão avulsa.
 
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, pede administrador; `config/bloqueio.on`, 29/12/2026): a tela viva (`web/desk/bloqueio.*`) fica **por cima da tela do PIN do Windows**, no
 Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows; mexer o mouse só mostra o campo no disco (pedido meu: nunca cair na do Windows). Falhou qualquer coisa, ou Esc:

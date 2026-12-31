@@ -34,7 +34,7 @@ luz.cor(bg.cor());
 const ghost = document.createElement("div");  // prévia tracejada de onde o item vai cair
 ghost.className = "ghost";
 ghost.hidden = true;
-let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false, cena = null, capsula = false;
+let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false, cena = null, capsula = false, ilha = false;
 
 export const ctx = {
   tela,
@@ -271,12 +271,14 @@ function onMessage(msg) {
   if (msg.t === "desk") {
     luz.modo(msg.d.luzes);
     capsula = msg.d.capsula;
+    ilha = msg.d.ilha;
     ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
     layout(msg.d.telas[tela]);
     return trocaLayout(msg.d.layout);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
   if (msg.t === "capsula") { capsula = msg.d; return; }
+  if (msg.t === "ilha") { ilha = msg.d; return; }
   if (msg.t === "layout") return trocaLayout(msg.d);
   if (msg.t === "luzes") return luz.modo(msg.d);
   if (msg.t === "luz") { cobre(Boolean(msg.d.para)); return luz.chegou(msg.d); }
@@ -325,6 +327,8 @@ editar({
   previaLayout,
   capsula: () => capsula,
   trocaCapsula: () => ctx.send({ t: "capsula", v: !capsula }),
+  ilha: () => ilha,
+  trocaIlha: () => ctx.send({ t: "ilha", v: !ilha }),
   luzes: () => luz.qual(),
   trocaLuzes: () => ctx.send({ t: "luzes", modo: luz.qual() === "tons" ? "cores" : "tons" }),
   abre: (id) => ctx.send({ t: "pad", id: id.slice(4), force: true }),

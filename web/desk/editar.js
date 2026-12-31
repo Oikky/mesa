@@ -6,7 +6,7 @@ import { dragScroll } from "./som.js";
 const HOLD = 550;
 
 /**
- * api: capsula() -> bool, trocaCapsula(), luzes() -> "tons" | "cores", trocaLuzes(), catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
+ * api: capsula() -> bool, trocaCapsula(), ilha() -> bool, trocaIlha(), luzes() -> "tons" | "cores", trocaLuzes(), catalog() -> [{ id, nome, desc, app }], previa(id, caixa), semPrevia(), tapar(sim), put(id, [cx, cy]) -> bool, drop(id), cellAt(x, y) -> [cx, cy], sistema(a), abre(id),
  *      layouts() -> [{ id, nome, desc, atual }], trocaLayout(id), previaLayout(id, caixa), idOf(widgetEl) -> id
  */
 export function editar(api) {
@@ -38,6 +38,7 @@ export function editar(api) {
       ...(api.layouts().length ? [{ nome: "Mudar o layout…", icone: "layout-grid", faz: telas }] : []),
       { nome: api.luzes() === "tons" ? "Luzes: usar várias cores da capa" : "Luzes: usar só a cor da capa", icone: "sun", faz: api.trocaLuzes },
       { nome: api.capsula() ? "Janelas: tirar a cápsula" : "Janelas: pôr a cápsula", icone: "app-window", faz: api.trocaCapsula },
+      { nome: api.ilha() ? "Ilha: tirar do topo da tela" : "Ilha: pôr no topo da tela", icone: "bell", faz: api.trocaIlha },
       null,
       { nome: "Arquivos da área de trabalho", icone: "folder", faz: sis("area") },
       { nome: "Terminal", icone: "terminal", faz: sis("terminal") },
