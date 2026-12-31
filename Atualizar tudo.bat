@@ -1,6 +1,6 @@
 @echo off
 rem Atualiza a Mesa (git pull + Atualizar.bat) e troca o "ligar com o Windows" pela tarefa agendada.
-rem Pode rodar de dentro da pasta da Mesa ou de qualquer lugar (procura em %USERPROFILE%\Mesa).
+rem Pode rodar de dentro da pasta da Mesa ou de qualquer lugar (procura em C:\Mesa e em %USERPROFILE%\Mesa).
 chcp 65001 >nul
 title Mesa - atualizar tudo
 rem O git pull pode reescrever este .bat enquanto ele roda (o Windows le o arquivo aos pedacos):
@@ -14,6 +14,7 @@ if not defined MESA_COPIA (
   exit /b
 )
 set "M=%MESA_DIR%"
+if not exist "%M%server\app.py" set "M=C:\Mesa\"
 if not exist "%M%server\app.py" set "M=%USERPROFILE%\Mesa\"
 if not exist "%M%server\app.py" (
   echo Nao achei a pasta da Mesa. Coloque este arquivo dentro dela e rode de novo.

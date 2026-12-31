@@ -1,10 +1,12 @@
 @echo off
 rem Baixa e instala a Mesa num PC novo. Mandar SO este arquivo pro amigo.
-rem Instala Git e Python (winget) se faltar, baixa o repositorio em %USERPROFILE%\Mesa e roda o Instalar.bat
+rem Instala Git e Python (winget) se faltar, baixa o repositorio em C:\Mesa e roda o Instalar.bat
 rem (que pede as chaves). Rodar de novo so atualiza. Repassa opcoes: "--tailscale".
 title Mesa - instalar do zero
 chcp 65001 >nul
-set "PASTA=%USERPROFILE%\Mesa"
+set "PASTA=C:\Mesa"
+rem quem ja tinha na pasta antiga continua nela
+if not exist "C:\Mesa\.git" if exist "%USERPROFILE%\Mesa\.git" set "PASTA=%USERPROFILE%\Mesa"
 set "REPO=https://github.com/Oikky/mesa"
 
 where git >nul 2>nul || (

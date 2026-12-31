@@ -3,6 +3,8 @@
 **Este PC não é o do dono (não existe `C:\Noru`)?** Seguir `docs/instalar-com-claude.md` pra instalar e usar; o resto
 deste arquivo é sobre o PC do dono. O Gu (`luizgubatera10`) é colaborador: edita, commita e dá push pela parte "Mexer no código" de lá.
 
+**Claude no projeto:** skills de design, agentes, plugins (superpowers, ponytail) e o jeito de trabalhar vêm no git, em `.claude/`; cópias de terceiros com a licença em `.claude/licencas/`.
+
 **Ao começar qualquer chat neste projeto: ler `PRA-FAZER.md`** (lista viva do que falta). Se eu
 disser "continua", é dali que sai a próxima tarefa. Ao terminar algo, atualizar a lista.
 
@@ -47,7 +49,7 @@ call do Discord, volume/saída de jogos).
 - Repositório git próprio nesta pasta (branch `main`). Fora do git: `.env`, `config/secrets.json`,
   `config/pads.json`, `config/channels.json`, `config/pad-images/`, `certs/`, `logs/`, `.venv/`.
 - PC novo do zero: mandar só `Instalar Mesa (do zero).bat` (instala Git/Python pelo winget, clona
-  https://github.com/Oikky/mesa em `%USERPROFILE%\Mesa` e chama o `Instalar.bat`, que pede as chaves).
+  https://github.com/Oikky/mesa em `C:\Mesa` e chama o `Instalar.bat`, que pede as chaves).
 - Amigo instala com `Instalar.bat` (`instalar.py`: venv, deps, chaves, iniciar com o Windows) e
   atualiza com `Atualizar.bat` ou pela tecla de atualizar no tablet (`server/updates.py`).
 - Dependência nova: pôr no `requirements.txt` (o Atualizar.bat instala). Commits: `Área: o que mudou`.

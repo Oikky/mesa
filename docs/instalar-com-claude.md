@@ -16,12 +16,13 @@ dele igual ao do dono: telas do PC, barra, tela de apps, Win+Tab, manete e a Mes
   da Mesa. Dá pra desfazer (fim deste guia).
 
 ## 1. Baixar
-Procurar a pasta da Mesa: a tarefa agendada `Mesa (servidor)` diz onde está; senão, `%USERPROFILE%\Mesa`.
+Procurar a pasta da Mesa: a tarefa agendada `Mesa (servidor)` diz onde está; senão, `C:\Mesa` ou
+`%USERPROFILE%\Mesa` (lugar antigo).
 
 - **Já tem:** conferir `git status --short` (tem que estar vazio; se não, mostrar pra pessoa e perguntar) e rodar
   `git pull --ff-only`. O resto (dependências, reinício) é no passo 2.
 - **Não tem:** instalar o que faltar com `winget install -e --id Git.Git` e `Python.Python.3.14`, abrir outro
-  terminal e `git clone https://github.com/Oikky/mesa "$env:USERPROFILE\Mesa"`.
+  terminal e `git clone https://github.com/Oikky/mesa C:\Mesa`.
 
 Se depois disso não existir `Tela no PC.ps1` na pasta, as telas ainda estão no outro branch: `git switch tela-pc`.
 Os comandos abaixo rodam no PowerShell, dentro da pasta.
@@ -104,6 +105,55 @@ Liga e desliga também no botão direito do fundo das telas.
   ```
   Deu certo (a página abre e aparecem dois "Mesa"): apagar `logs\venv-da-loja`. Deu errado: apagar o `.venv` novo e trazer o velho de volta.
 - Defeito no código: o Gu pode consertar ("Mexer no código"). Os outros: juntar log, Windows, monitores e passos num texto pra pessoa mandar pro dono.
+
+## Passar a Mesa pra `C:\Mesa`
+Pra quem já tem em outra pasta. É um clone novo com o que é pessoal copiado; a pasta velha fica de reserva até a pessoa dizer que está tudo certo.
+O Claude precisa estar aberto **fora** da pasta velha. Avisar antes: a Mesa e as telas somem por uns minutos.
+
+1. Na velha: `git status --short` vazio e `git log --branches --not --remotes --oneline` sem nada. Tendo algo, mostrar e perguntar. `C:\Mesa` já existindo: olhar o que é e perguntar.
+2. Clonar e copiar o pessoal (trocar o caminho de `$velha`). Falta de um arquivo não é erro:
+   ```powershell
+   $velha = "$env:USERPROFILE\Mesa"; $nova = "C:\Mesa"
+   git clone https://github.com/Oikky/mesa $nova
+   robocopy "$velha\config" "$nova\config" /E /XF barra.on fundo.on barra-antes.json
+   robocopy "$velha\certs" "$nova\certs" /E
+   foreach ($f in '.env', 'CLAUDE.local.md') { Copy-Item "$velha\$f" $nova -ErrorAction SilentlyContinue }
+   ```
+   Anotar quais destes existem em `$velha\config`: `fundo.on` e `barra.on`.
+3. Desligar a velha, nesta ordem (as telas ainda abertas são quem devolve a barra do Windows): apagar o `config\barra.on` da velha, esperar 3 s e ver a barra do
+   Windows voltar; fechar os `electron.exe` com `<velha>\fundo` na linha de comando; rodar o `Parar Mesa.bat` dela.
+4. Montar a nova, com a pasta atual em `C:\Mesa`:
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -q -r requirements-dev.txt
+   powershell -NoProfile -ExecutionPolicy Bypass -File ".\Iniciar com o Windows.ps1"
+   explorer.exe "C:\Mesa\Iniciar Mesa (sem janela).bat"
+   ```
+   Tinha `fundo.on`: rodar o `Tela no PC.ps1`. Tinha `barra.on`: criar de novo, só depois das telas aparecerem.
+5. O que aponta pra pasta velha: a tarefa agendada (o passo 4 já trocou, conferir), `Mesa Fundo` em `HKCU\...\CurrentVersion\Run` se existir, atalhos, e a extensão do navegador
+   (a pessoa remove a antiga e carrega `C:\Mesa\extension`, depois F5 nas abas). Tinha `config\bloqueio.on`: rodar o `Bloqueio da Mesa.ps1` da nova (pede administrador).
+6. Conferir: `http://127.0.0.1:8070` responde, o tablet reconecta, as telas aparecem, e nenhum processo roda da pasta velha.
+
+## Deixar o Claude igual ao do dono
+- **Já vem no git, em `.claude/`** (vale abrindo o Claude Code na pasta da Mesa): skills de design e animação, agentes do `impeccable`, estilo de resposta "Concise" e o jeito de trabalhar
+  (`.claude/rules/`). Contexto: `CLAUDE.md`, `PRA-FAZER.md`, `PRODUCT.md`, `DESIGN.md` e `docs/`.
+- **Plugins** (o Claude Code oferece ao confiar na pasta; se não oferecer):
+  ```powershell
+  claude plugin marketplace add anthropics/claude-plugins-official
+  claude plugin marketplace add DietrichGebert/ponytail
+  claude plugin install superpowers@claude-plugins-official
+  claude plugin install ponytail@ponytail
+  ```
+- **Programas** (mostrar a lista e instalar com o ok da pessoa): `gh` (GitHub), `uv`, `rtk` (encurta a saída dos comandos) e o Graphify (mapa do código):
+  ```powershell
+  winget install -e --id GitHub.cli
+  winget install -e --id astral-sh.uv
+  winget install -e --id rtk-ai.rtk
+  ```
+  Em outro terminal, por causa do PATH: `rtk init -g --auto-patch`, `uv tool install graphifyy`, `graphify install` e, na pasta da Mesa, `graphify update .`.
+- **Testes de tela:** `.\.venv\Scripts\python.exe -m pip install playwright`; usa o Edge que já vem no Windows (`channel="msedge"`), sem baixar navegador.
+- **Fica com cada um:** login do Claude, do GitHub, do Spotify e do Discord, modelo e esforço (o dono usa Opus, esforço alto). Nada disso vai pro git.
+- Depois, fechar e abrir o Claude Code em `C:\Mesa`: é aí que tudo carrega.
 
 ## Mexer no código (só colaborador)
 O Gu (`luizgubatera10`) tem acesso de escrita no repositório. O que cai na `main` vai pro PC de todo mundo, então:

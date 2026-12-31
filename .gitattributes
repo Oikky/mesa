@@ -4,3 +4,5 @@
 *.png binary
 *.jpg binary
 *.woff2 binary
+# copias de terceiros: do jeito que vieram (o script de sh quebra com CRLF)
+.claude/skills/** -text
