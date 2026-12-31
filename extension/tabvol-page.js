@@ -70,6 +70,13 @@
     // trocar a fonte do elemento (o YouTube faz isso a cada música) encerra a trilha de áudio e
     // põe outra no stream: o medidor passa pra trilha nova, senão fica mudo pro resto da página
     let meter = null, src = null, cur = null;
+    // parado: sai da lista (senão ela só cresce) e volta no próximo play, mesmo fora do DOM
+    const solta = () => {
+      meters.delete(meter);
+      try { src?.disconnect(); } catch { /* já desligado */ }
+      src = cur = null;
+      el.addEventListener("playing", hook, { once: true });
+    };
     const hook = () => {
       const track = stream.getAudioTracks().filter((t) => t.readyState === "live").pop();
       if (!track || track === cur) return;
@@ -81,13 +88,14 @@
           an.fftSize = 512;
           meter = {
             an, buf: new Float32Array(an.fftSize),
+            parado: () => el.paused, solta,
             scale: () => (el.paused || el.muted ? 0 : (siteVol.has(el) ? siteVol.get(el) : 1) * gain),
           };
-          addMeter(meter);
         }
         try { src?.disconnect(); } catch { /* já desligado */ }
         src = ctx.createMediaStreamSource(new MediaStream([track]));
         connect.call(src, meter.an);
+        addMeter(meter);
         cur = track;
       } catch { /* sem medidor */ }
     };
@@ -101,6 +109,7 @@
   function measure() {
     let peak = 0;
     for (const m of meters) {
+      if (m.parado?.()) { m.solta(); continue; }
       const k = m.scale();
       if (!k) continue;
       m.an.getFloatTimeDomainData(m.buf);
@@ -109,6 +118,7 @@
       peak = Math.max(peak, p * k);
     }
     peak = Math.min(1, Math.round(peak * 1000) / 1000);
+    if (!meters.size) { clearInterval(medindo); medindo = 0; } // o próximo play religa
     if (peak < 0.002 && lastSent < 0.002) return; // silêncio: não manda nada
     lastSent = peak;
     document.dispatchEvent(new CustomEvent("__mesa_lvl", { detail: peak }));
