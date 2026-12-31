@@ -7,6 +7,8 @@ import queue
 import re
 import threading
 import time
+from ctypes import byref, windll
+from ctypes.wintypes import LPWSTR
 
 import comtypes
 import psutil
@@ -28,6 +30,7 @@ NICE_NAMES = {
     "obs64.exe": "OBS",
 }
 
+PAPEIS = [ERole.eConsole, ERole.eMultimedia]  # a saída padrão é lida como multimedia: trocar só a console não bastava
 HEADPHONES = re.compile(r"fone|head|buds|airpods|earphone", re.I)
 
 # abrem áudio sem ninguém ouvir (a própria Mesa e a Noru, a casca do Windows): não ganham fader
@@ -59,6 +62,16 @@ def short_device(name: str) -> str:
         inner = name[name.index("(") + 1:-1]
         return inner.replace("(R)", "").replace("VB-Audio ", "").strip()
     return name
+
+
+def id_de(d):
+    """O id de um IMMDevice. O COM entrega um texto que quem pede libera; o pycaw não libera, e são várias leituras por segundo."""
+    p = LPWSTR()
+    d._IMMDevice__com_GetId(byref(p))
+    try:
+        return p.value
+    finally:
+        windll.ole32.CoTaskMemFree(p)
 
 
 class Device:
@@ -165,6 +178,8 @@ class Mixer:
                     self._read_meters()
             except Exception as e:  # dispositivo trocou, app fechou etc.
                 print("[mixer]", repr(e))
+                if isinstance(e, comtypes.COMError):  # o aparelho guardado pode ter morrido (serviço de áudio, Bluetooth): recriar
+                    self.devices, self.mics = {}, {}
                 last_scan = 0.0
                 time.sleep(0.5)
             time.sleep(1 / METER_HZ)
@@ -175,10 +190,10 @@ class Mixer:
 
         def ligados(fluxo):
             lista = aparelhos.EnumAudioEndpoints(fluxo.value, DEVICE_STATE.ACTIVE.value)
-            return {d.GetId(): d for d in (lista.Item(i) for i in range(lista.GetCount()))}
+            return {id_de(d): d for d in (lista.Item(i) for i in range(lista.GetCount()))}
 
         def padrao(fluxo):
-            return aparelhos.GetDefaultAudioEndpoint(fluxo.value, ERole.eMultimedia.value).GetId()
+            return id_de(aparelhos.GetDefaultAudioEndpoint(fluxo.value, ERole.eMultimedia.value))
 
         self.default_id = padrao(EDataFlow.eRender)
         self.devices = {i: self.devices.get(i) or Device(AudioUtilities.CreateDevice(d))
@@ -259,12 +274,12 @@ class Mixer:
                 return
             if op == "default":
                 if key in self.devices:
-                    AudioUtilities.SetDefaultDevice(key)
+                    AudioUtilities.SetDefaultDevice(key, PAPEIS)
                     self.default_id = key
                 continue
             if op == "defaultmic":
                 if key in self.mics:
-                    AudioUtilities.SetDefaultDevice(key)
+                    AudioUtilities.SetDefaultDevice(key, PAPEIS)
                     self.default_mic = key
                 continue
             if op == "route":
@@ -281,8 +296,9 @@ class Mixer:
                 dev = self._device(key)
                 try:
                     if dev and dev.vol.GetChannelCount() >= 2:
-                        dev.vol.SetChannelVolumeLevelScalar(0, left, None)
-                        dev.vol.SetChannelVolumeLevelScalar(1, right, None)
+                        v = dev.vol.GetMasterVolumeLevelScalar()  # no aparelho o canal é absoluto (no app é relativo)
+                        dev.vol.SetChannelVolumeLevelScalar(0, v * left, None)
+                        dev.vol.SetChannelVolumeLevelScalar(1, v * right, None)
                     elif not dev and key in self.channels:
                         for _, _, _, c in self.channels[key].sessions:
                             if c and c.GetChannelCount() >= 2:
@@ -334,7 +350,9 @@ class Mixer:
             if not c or c.GetChannelCount() < 2:
                 return 0
             get = c.GetChannelVolumeLevelScalar if endpoint else c.GetChannelVolume
-            return round(get(1) - get(0), 2)
+            e, d = get(0), get(1)
+            maior = max(e, d) if endpoint else 1  # no aparelho os canais andam junto com o volume
+            return round((d - e) / maior, 2) if maior else 0
         except comtypes.COMError:
             return 0
 
