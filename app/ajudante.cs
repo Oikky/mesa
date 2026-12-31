@@ -64,6 +64,7 @@ static class Ajudante {
       if (comandos.TryTake(out c, 200)) { do Tente(() => Executar(c)); while (comandos.TryTake(out c)); volta = 0; }
       Tente(() => Enviar("janela", "\"estado\":" + T(Janela())));
       Tente(LerVolume);
+      if (volta % 5 == 1) Tente(() => Topo.Conferir(ilha));
       if (volta % 5 == 0) Tente(LerMusica);
       if (volta % 5 == 2) Tente(() => Avisos.Ler(T, Enviar));
       if (volta % 10 == 0) Tente(LerRadios);
@@ -71,11 +72,13 @@ static class Ajudante {
       volta++;
     }
   }
+  static IntPtr ilha; // a janela da ilha, avisada pelo main.js
   static void Fio(ThreadStart f) { new Thread(f, 256 * 1024) { IsBackground = true }.Start(); }
 
   static void Executar(string c) {
     if (c.StartsWith("aviso ")) { var a = c.Split(' '); Avisos.Comando(a[1], a[2].Split(',').Select(uint.Parse).ToArray()); Avisos.Ler(T, Enviar); return; }
     if (c.StartsWith("botao ")) { var a = c.Split(' '); Fio(() => { Tente(() => Controles.Mudar(a[1], int.Parse(a[2]))); Tente(LerRadios); Tente(() => Enviar("botoes", Controles.Ler() + ",\"pronto\":true", true)); }); return; }
+    if (c.StartsWith("ilha ")) { ilha = new IntPtr(long.Parse(c.Substring(5))); return; }
     if (c == "hotspot") { string d = "\"nome\":null"; Tente(() => d = Controles.DadosHotspot(T)); Enviar("hotspot", d, true); return; }
     if (c == "redes") { Fio(MandarRedes); return; }
     if (c.StartsWith("conectar ")) {

@@ -144,6 +144,7 @@ async function ligarAjudante() {
   ajudante = spawn(exe, [], { windowsHide: true });
   ajudante.on('error', e => console.error('[ajudante]', e.message));
   ajudante.stdin.on('error', () => {});
+  ajudante.stdin.write(`ilha ${win.getNativeWindowHandle().readBigInt64LE()}\n`); // ele confere se a ilha esta mesmo por cima
   ajudante.stderr.on('data', d => console.error('[ajudante]', String(d)));
   readline.createInterface({ input: ajudante.stdout }).on('line', l => {
     try { if (!win.isDestroyed()) win.webContents.send('windows', JSON.parse(l)); } catch {}
