@@ -1,4 +1,4 @@
-// Desenha as animações das janelas (fundo/anima.cjs manda a foto e diz o que fazer). Um retângulo de malha na placa: a
+// Desenha as animações das janelas (fundo/anima.cjs manda as fotos e diz o que fazer). Um retângulo de malha na placa: a
 // gota escorre entortando a malha; a borrada mistura a foto no próprio desenho.
 const V = `attribute vec2 q; uniform vec4 de; uniform vec2 tela, alvo; uniform float t, k, folga; uniform int modo; varying vec2 v;
 float liso(float x) { x = clamp(x, 0., 1.); return x * x * (3. - 2. * x); }
@@ -53,46 +53,91 @@ g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
 g.bufferData(g.ARRAY_BUFFER, new Float32Array(malha), g.STATIC_DRAW);
 g.enableVertexAttribArray(g.getAttribLocation(prog, "q"));
 g.vertexAttribPointer(g.getAttribLocation(prog, "q"), 2, g.FLOAT, false, 0, 0);
-g.bindTexture(g.TEXTURE_2D, g.createTexture());
-for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
-// encolhida, a foto sai de cópias menores dela (e de várias amostras, porque ela espreme mais pros lados): sem isto o texto fervilha
+g.enable(g.BLEND);
+g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
 const fina = g.getExtension("EXT_texture_filter_anisotropic");
-if (fina) g.texParameterf(g.TEXTURE_2D, fina.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+function textura(d) {
+  const x = g.createTexture();
+  g.bindTexture(g.TEXTURE_2D, x);
+  for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
+  // encolhida, a foto sai de cópias menores dela (e de várias amostras, porque ela espreme mais pros lados): sem isto o texto fervilha
+  if (fina) g.texParameterf(g.TEXTURE_2D, fina.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, d.w, d.a, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(d.px.buffer, d.px.byteOffset, d.px.byteLength));
+  g.generateMipmap(g.TEXTURE_2D);
+  return x;
+}
 const onde = Object.fromEntries(["de", "tela", "alvo", "t", "k", "folga", "modo", "corte", "forca"].map((n) => [n, g.getUniformLocation(prog, n)]));
 
-let de = null, k = 1, escala = 0, canto = [0, 0];  // canto: onde a folha começa, em px da tela toda
-const limpa = () => { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); };
-function desenha({ r = de, modo = 0, t = 0, alvo = [0, 0], forca = 1 } = {}) {
-  limpa();
-  g.uniform4f(onde.de, r.x, r.y, r.w, r.h);
+let k = 1, escala = 0, canto = [0, 0], quadro = 0, antes = 0;  // canto: onde a folha começa, em px da tela toda
+const calmo = matchMedia("(prefers-reduced-motion: reduce)");
+// Um voo é uma janela (ou várias juntas, no Win+D) indo e voltando da barra. Quem manda é o alvo dele (`pra`): mudou no
+// meio, ele freia e volta de onde está, sem recomeçar. Cada um tem o seu, então vários andam ao mesmo tempo.
+const voos = new Map();  // id -> { itens, p: 0 janela a 1 barra, vel, forca, modo, t, meta }
+const ESCALONA = 140;  // ms entre a primeira e a última janela de um grupo
+
+function pinta(it, n, i, v) {
+  // no grupo cada uma sai um pouco depois da outra; numa só, é o próprio p
+  const total = v.ms + (n > 1 ? ESCALONA : 0), t = v.modo === 2 ? v.t : Math.max(0, Math.min(1, (v.p * total - (n > 1 ? ESCALONA * i / (n - 1) : 0)) / v.ms));
+  g.bindTexture(g.TEXTURE_2D, it.tex);
+  g.uniform4f(onde.corte, ...it.corte);
+  // `daqui`: em linha reta, de um lugar da tela até o dela (a escolhida no Alt+Tab)
+  const reto = v.modo === 1 && it.daqui, q = reto ? t ** 4 : 0, de = (c) => it.de[c] + (reto ? (it.daqui[c] - it.de[c]) * q : 0);
+  g.uniform4f(onde.de, de("x") - canto[0], de("y") - canto[1], de("w"), de("h"));
   g.uniform2f(onde.tela, tela.width, tela.height);
-  g.uniform2f(onde.alvo, ...alvo);
+  g.uniform2f(onde.alvo, it.alvo[0] - canto[0], it.alvo[1] - canto[1]);
   g.uniform1f(onde.t, t);
   g.uniform1f(onde.k, k);
-  g.uniform1f(onde.folga, modo === 2 ? .25 : .002);
-  g.uniform1i(onde.modo, modo);
-  g.uniform1f(onde.forca, forca);
+  g.uniform1f(onde.folga, v.modo === 2 ? .25 : .002);
+  g.uniform1i(onde.modo, reto ? 0 : v.modo);
+  g.uniform1f(onde.forca, v.forca);
   g.drawArrays(g.TRIANGLES, 0, LINHAS * 6);
 }
-/** `f(t)` a cada quadro, de 0 a 1. */
-const anda = (ms, f) => new Promise((ok) => {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 1;
-  let t0 = 0;
-  const passo = (agora) => {
-    t0 ||= agora;
-    const t = Math.min(1, (agora - t0) / ms);
-    f(t);
-    if (t < 1) requestAnimationFrame(passo); else ok();
-  };
-  requestAnimationFrame(passo);
+function desenha() {
+  g.clearColor(0, 0, 0, 0);
+  g.clear(g.COLOR_BUFFER_BIT);
+  for (const v of voos.values()) if (!v.escondido) v.itens.forEach((it, i) => it && pinta(it, v.n, i, v));
+}
+/** Um passo do voo; true quando chegou. */
+function anda(v, dt) {
+  const { meta } = v;
+  if (meta.faz === "borra") return (v.t = Math.min(1, v.t + dt / meta.ms)) === 1;
+  if (meta.faz === "some") return (v.forca = Math.max(0, v.forca - dt / meta.ms)) === 0;
+  const quer = (meta.pra ? 1 : -1) / (meta.ms + (v.n > 1 ? ESCALONA : 0));
+  v.vel = v.p <= 0 || v.p >= 1 ? quer : v.vel + (quer - v.vel) * (1 - Math.exp(-dt / 45));
+  v.p = Math.max(0, Math.min(1, v.p + v.vel * dt));
+  v.forca = Math.min(1, v.forca + dt / 60);
+  return v.p === meta.pra && v.forca === 1;
+}
+function passo(agora) {
+  const dt = calmo.matches ? 1e4 : Math.min(40, antes ? agora - antes : 1000 / 60);
+  antes = agora;
+  let falta = false;
+  for (const v of voos.values()) {
+    if (!v.meta) continue;
+    if (anda(v, dt)) { v.meta.chegou(); v.meta = null; } else falta = true;
+  }
+  desenha();
+  quadro = falta ? requestAnimationFrame(passo) : 0;
+  if (!falta) antes = 0;
+}
+/** Dá um rumo novo ao voo; o pedido que estava no meio acaba ali. */
+const vai = (d) => new Promise((ok) => {
+  const v = voos.get(d.id);
+  if (!v) return ok();
+  v.meta?.chegou();
+  v.meta = { ...d, chegou: ok };
+  v.modo = d.faz === "borra" ? 2 : 1;
+  v.escondido = false;
+  v.ms = d.faz === "gota" ? 460 : v.ms;
+  quadro ||= requestAnimationFrame(passo);
 });
 const pintou = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 
 const FAZ = {
+  /** Uma foto do voo `id` (a de número `i`, de `n`); `mostra`: já aparece no lugar da janela. */
   async foto(d) {
     const [x, y, w, a] = d.tela;
     [canto, k] = [[x, y], d.k];
-    de = { ...d.de, x: d.de.x - x, y: d.de.y - y };
     // a escala é a da tela pra onde a folha vai: guardada fora das telas, a página enxerga outra
     if (tela.width !== w || tela.height !== a || escala !== k) {
       escala = k;
@@ -101,16 +146,20 @@ const FAZ = {
       tela.style.height = `${a / k}px`;
       g.viewport(0, 0, w, a);
     }
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, d.w, d.a, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(d.px.buffer, d.px.byteOffset, d.px.byteLength));
-    g.generateMipmap(g.TEXTURE_2D);
-    g.uniform4f(onde.corte, d.corte[0] / d.w, d.corte[1] / d.a, d.corte[2] / d.w, d.corte[3] / d.a);
-    if (d.mostra) desenha(); else limpa();
+    if (!voos.has(d.id)) voos.set(d.id, { itens: [], n: d.n_, p: d.mostra ? 0 : 1, vel: 0, forca: 1, modo: 1, t: 0, ms: 460, meta: null, escondido: !d.mostra });
+    voos.get(d.id).itens[d.i] = { tex: textura(d), corte: [d.corte[0] / d.w, d.corte[1] / d.a, d.corte[2] / d.w, d.corte[3] / d.a], de: d.de, alvo: d.alvo, daqui: d.daqui };
+    desenha();
     await pintou();
   },
-  gota: (d) => anda(d.ms, (t) => desenha({ modo: 1, t: d.volta ? 1 - t : t, alvo: [d.alvo[0] - canto[0], d.alvo[1] - canto[1]] })),
-  borra: (d) => anda(d.ms, (t) => desenha({ modo: 2, t })),
-  some: (d) => anda(d.ms, (t) => desenha({ forca: 1 - t })),
-  async limpa() { limpa(); await pintou(); },
+  gota: vai, borra: vai, some: vai,
+  async limpa(d) {
+    const v = voos.get(d.id);
+    v?.meta?.chegou();
+    v?.itens.forEach((it) => it && g.deleteTexture(it.tex));
+    voos.delete(d.id);
+    desenha();
+    await pintou();
+  },
 };
 if (serve) window.anima?.pronta();  // sem isto o app nem tenta: as janelas fazem do jeito comum
 window.anima?.ouve(async (d) => { await FAZ[d.faz]?.(d); window.anima.feito(d.n); });
@@ -119,7 +168,7 @@ window.anima?.ouve(async (d) => { await FAZ[d.faz]?.(d); window.anima.feito(d.n)
 function conecta() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => ws.send(JSON.stringify({ t: "capsula", a: "entrei" }));
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "capsula-janela") window.anima.janela(m.a, m.h); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "capsula-janela") window.anima.janela(m.a, m.h); else if (m.t === "capsula-todas") window.anima.todas(m.a, m.d); };
   ws.onclose = () => setTimeout(conecta, 2000);
 }
-if (window.anima && location.search.endsWith("principal")) conecta();  // uma folha só: com as duas ele faria tudo em dobro
+if (window.anima && location.search.endsWith("principal")) conecta();  // uma folha só: com todas ele faria tudo repetido

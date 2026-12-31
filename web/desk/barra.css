@@ -51,8 +51,12 @@ nav { display: flex; gap: 4px; }
 .fundos img { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; }
 .seta { width: 28px; height: 44px; margin: 0 -6px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
 .seta svg { transform: rotate(180deg); }
-.fundos[hidden], .seta[hidden] { display: none; }
-.pop[hidden] { display: none; }
+.seta[hidden] { display: none; }
+/* abrir e fechar pelo mesmo caminho: chamou de novo no meio, volta de onde está */
+.pop, .fundos, .painel, .previas { --y: 8px; transition: opacity .16s ease-out, translate .2s cubic-bezier(.23, 1, .32, 1), display .2s allow-discrete; }
+.previas { --y: 0px; }  /* as miniaturas são do Windows: não descem junto */
+:is(.pop, .fundos, .painel, .previas)[hidden] { opacity: 0; translate: 0 var(--y); pointer-events: none; }
+@starting-style { .pop, .fundos, .painel, .previas { opacity: 0; translate: 0 var(--y); } }
 .nomes { display: grid; line-height: 1.3; font-size: 13px; }
 .nomes * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nomes span, .clima { color: #ffffff8c; font-size: 12px; }
@@ -79,7 +83,7 @@ nav { display: flex; gap: 4px; }
 .fraca { color: #ff8d7a; }
 .fraca .pilha { stroke: #ff8d7a; }
 .fraca .cheia { fill: #ff8d7a; }
-.painel { position: fixed; bottom: 82px; width: 380px; box-sizing: border-box; padding: 14px; border-radius: 20px; display: grid; gap: 14px; background: #0a0c11; border: 1px solid #ffffff24; color: #fff; animation: sobe .2s cubic-bezier(.23, 1, .32, 1); }
+.painel { position: fixed; bottom: 82px; width: 380px; box-sizing: border-box; padding: 14px; border-radius: 20px; display: grid; gap: 14px; background: #0a0c11; border: 1px solid #ffffff24; color: #fff; }
 @keyframes sobe { from { opacity: 0; transform: translateY(8px); } }
 .radios { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .radio { position: relative; }
@@ -125,9 +129,7 @@ nav { display: flex; gap: 4px; }
 @media (prefers-reduced-motion: reduce) { .dock, .app, .app img, .app::after { transition: none; } .app.abrindo img { animation-name: pisca; } }
 
 /* prévias: as janelas do programa onde o mouse parou */
-.previas { position: fixed; bottom: 90px; display: flex; gap: 8px; padding: 10px; border-radius: 20px; background: #0a0c11; border: 1px solid #ffffff24; animation: sobe .2s cubic-bezier(.23, 1, .32, 1); }
-.previas[hidden] { display: none; }
-@keyframes sobe { from { opacity: 0; } }
+.previas { position: fixed; bottom: 90px; display: flex; gap: 8px; padding: 10px; border-radius: 20px; background: #0a0c11; border: 1px solid #ffffff24; }
 .janelinha { position: relative; padding: 6px; box-sizing: content-box; border-radius: 13px; }
 .janelinha:hover { background: rgb(var(--cor) / .3); }
 .janelinha.toca { margin-right: 46px; }
@@ -140,4 +142,4 @@ nav { display: flex; gap: 4px; }
 .vista { position: relative; z-index: 1; display: block; width: 100%; border-radius: 6px; background: #15161b; }
 .disquinho { position: absolute; right: -40px; bottom: 10px; height: 122px; aspect-ratio: 1; border-radius: 50%; background: repeating-radial-gradient(circle, #0c0c0e 0 2px, #1d1d21 2px 3px); box-shadow: 0 0 0 1px #ffffff2e; }
 .disquinho i { position: absolute; inset: 30%; border-radius: 50%; background: rgb(var(--cor)) center / cover; }
-@media (prefers-reduced-motion: reduce) { .previas { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pop, .fundos, .painel, .previas { --y: 0px; } }

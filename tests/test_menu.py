@@ -6,14 +6,36 @@ import tecla
 
 def test_so_a_tecla_windows_sozinha_abre():
     w = tecla.Win()
-    assert w.tecla(0x5B, True) is False
-    assert w.tecla(0x5B, True) is False  # repetição segurando
-    assert w.tecla(0x5B, False) is True
+    assert not w.tecla(0x5B, True)
+    assert not w.tecla(0x5B, True, repetida=True)  # segurando
+    assert w.tecla(0x5B, False) == "abre"
     w.tecla(0x5B, True)
     w.tecla(ord("E"), True)  # Win+E é do Windows
     w.tecla(ord("E"), False)
-    assert w.tecla(0x5B, False) is False
-    assert w.tecla(0x5C, False) is False  # soltar sem ter apertado
+    assert not w.tecla(0x5B, False)
+    assert not w.tecla(0x5C, False)  # soltar sem ter apertado
+
+
+def test_win_com_o_mouse_ou_depois_do_win_l_nao_abre_o_iniciar():
+    w = tecla.Win()
+    w.tecla(0x5B, True)
+    w.tecla(0x5B, True, repetida=True, mouse=True)  # Win segurado e a janela puxada com o mouse
+    assert w.tecla(0x5B, False) == "nada"
+    w.tecla(0x5B, True)
+    w.tecla(ord("L"), True)  # a tela de bloqueio come os dois soltares
+    w.tecla(0x5B, True)
+    assert w.tecla(0x5B, False) == "abre"
+
+
+def test_atalhos_de_janela():
+    a = tecla.atalho
+    assert [a(ord(c), True, False, False, False) for c in "DME"] == ["area", "min", None]
+    assert a(ord("M"), True, False, False, True) == "desfaz"
+    assert a(ord("D"), True, False, True, False) is None  # Win+Ctrl+D é área de trabalho nova
+    assert a(0x28, True, False, False, False) == "desce"
+    assert a(0x73, False, True, False, False) == "fecha"
+    assert a(0x73, False, True, True, False) is None
+    assert a(ord("D"), False, False, False, False) is None
 
 
 def test_numero_da_barra():

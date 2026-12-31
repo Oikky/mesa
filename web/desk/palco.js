@@ -26,21 +26,35 @@ function escolhe(i, ms = 60) {
   espia(ms);
 }
 
+/** Quem já está na lista continua onde está (reabriu no meio do fechar: volta dali); os novos entram pelo jeito de fechado. */
 function desenha() {
   carta.hidden = !janelas.length;
   vazio.hidden = Boolean(janelas.length);
-  nav.replaceChildren(...janelas.map((j, i) => {
-    const b = h("button"), img = h("img"), texto = h("span");
+  const tem = new Map([...nav.children].map((b) => [Number(b.dataset.h), b]));
+  janelas.forEach((j, i) => {
+    let b = tem.get(j.h);
+    if (!b) {
+      b = h("button");
+      const texto = h("span"), img = h("img");
+      b.dataset.h = j.h;
+      b.setAttribute("role", "option");
+      img.alt = "";
+      img.src = icone(j);
+      texto.append(h("b"), h("small"));
+      b.append(img, texto);
+      const eu = () => janelas.findIndex((x) => x.h === j.h);
+      b.onmousemove = () => { if (sel !== eu()) escolhe(eu()); };
+      b.onclick = () => window.palco?.ir(j.h);
+      nav.append(b);
+    }
+    tem.delete(j.h);
     b.style.setProperty("--i", i);
-    b.setAttribute("role", "option");
-    img.alt = "";
-    img.src = icone(j);
-    texto.append(h("b", "", j.nome), h("small", "", j.titulo));
-    b.append(img, texto);
-    b.onmousemove = () => { if (sel !== i) escolhe(i); };
-    b.onclick = () => window.palco?.ir(j.h);
-    return b;
-  }));
+    $(b, "b").textContent = j.nome;
+    $(b, "small").textContent = j.titulo;
+    if (nav.children[i] !== b) nav.moveBefore(b, nav.children[i]);  // muda de lugar sem recomeçar a animação
+  });
+  for (const b of tem.values()) b.remove();
+  void nav.offsetWidth;
 }
 
 const ir = () => { if (janelas[sel]) window.palco?.ir(janelas[sel].h); };

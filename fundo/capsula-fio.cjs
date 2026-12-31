@@ -2,7 +2,7 @@
 // programa. Fica à parte do app porque andar colada na janela não pode esperar por mais nada: o aviso do Windows de que ela
 // andou chega meio milésimo depois, então enquanto anda isto aqui olha sem parar (só durante o arrasto) e vai atrás.
 // Também cresce e encolhe a janela no botão do meio, com ela ao vivo e em tamanho real, sem esticar o conteúdo.
-const { parentPort, workerData } = require("node:worker_threads");
+const { parentPort, receiveMessageOnPort, workerData } = require("node:worker_threads");
 const koffi = require("koffi");
 const { desenha, enxerga } = require("./pilula.cjs");
 
@@ -174,6 +174,8 @@ const escala = (h) => { const x = [96], y = [96]; GetDpiForMonitor(MonitorFromWi
 /** Confere tudo: escala do monitor, onde estão os botões e o tamanho da cápsula. */
 function arruma(j, medir = false) {
   const { h } = j, z = IsZoomed(h), k = escala(h);
+  j.mon = Number(MonitorFromWindow(h, 2));
+  j.tela = area(h);
   if (k !== j.k) { j.k = k; j.medidas = {}; medir = true; }
   const mudou = z !== j.z || !j.g;
   j.z = z;
@@ -192,7 +194,7 @@ function arruma(j, medir = false) {
   const alto = Math.round(Math.max(20 * k, Math.min(28 * k, g.alt - 4 * k)) / 2) * 2, ponta = Math.min(18 * k, g.x[g.x.length - 1] - k);
   const w = Math.round(g.x[0] + ponta + 3 * k), a = Math.round(Math.max(g.alt, g.meio + alto / 2 + 1));
   const chave = [w, a, alto, g.meio, ...g.x, z, estilo(h) & (MINIMIZAVEL | MAXIMIZAVEL)].join();
-  if (chave !== j.chave) { Object.assign(j, { chave, g, w, a, alto, ponta, v: g.x.map((_, i) => j.v?.[i] ?? 0) }); if (!mudou) j.v.fill(0); pinta(j); }
+  if (chave !== j.chave) { Object.assign(j, { chave, g, w, a, alto, ponta, v: g.x.map((_, i) => j.v[i] ?? 0) }); if (!mudou) j.v.fill(0); pinta(j); }
   coloca(j);
   if (!j.posta) { j.posta = true; j.alfa = 0; pinta(j); anima.add(j); empilha(j); }
 }
@@ -265,7 +267,7 @@ function olha(h, nasceu = false) {
   if (!j) {
     if (administrador(dono(h)) && !SOU) return;  // o Windows não deixa mandar nela: fica com os botões do programa
     const pid = [0], fio = GetWindowThreadProcessId(h, pid);
-    j = { h, prog: programa(h), pilula: nova(0x80000), gancho: SetWinEventHook(0x800B, 0x800B, 0, andou, pid[0], fio, 0), medidas: {}, k: 0, era: {}, espera: 0, solta: 0, seca: false, apertou: -9999, alfa: 0, forte: h === frente ? 1 : .5, sobre: -1, preso: -1, x: NaN, y: NaN, rever: [150, 600, 2000].map((ms) => agora() + ms) };
+    j = { h, prog: programa(h), pilula: nova(0x80000), gancho: SetWinEventHook(0x800B, 0x800B, 0, andou, pid[0], fio, 0), medidas: {}, v: [], k: 0, era: {}, espera: 0, solta: 0, seca: false, apertou: -9999, alfa: 0, forte: h === frente ? 1 : .5, sobre: -1, preso: -1, x: NaN, y: NaN, rever: [150, 600, 2000].map((ms) => agora() + ms) };
     jan.set(h, j);
     daPilula.set(j.pilula, j);
     j.comum = comum(h, escala(h)) && escurece(h, true);
@@ -327,6 +329,7 @@ function acompanha() {
       if (!j.posta) continue;
       if (coloca(j)) foi = true;
       const { era: a, z } = j;
+      if (mesmo(a, r1) && movendo !== j.h && Number(MonitorFromWindow(j.h, 2)) !== j.mon) { foi = true; muda(j, j.tela); arruma(j); continue; }  // Win+Shift+seta
       if (mesmo(a, r1) || IsZoomed(j.h) === z && encaixada(j.h) === j.enc) continue;  // só andou, ou alguém está puxando a borda
       foi = true;
       // maximizou, voltou ou encaixou no canto; no meio de um arrasto não: aí ela já está na mão
@@ -354,7 +357,7 @@ function mouse(j, m, l, w) {
     if (j.sobre === -1 && dentro) { TrackMouseEvent({ tam: 24, marcas: 2, h: j.pilula, tempo: 0 }); if (!(w & 1)) parentPort.postMessage({ faz: "perto", h: j.h }); }
     j.sobre = j.preso === -1 || j.preso === n ? n : -1;
     if (j.preso !== -1 && !(w & 1)) j.preso = -1;  // perdeu o soltar
-    if (j.preso !== -1 && pegou) {
+    if (j.preso !== -1 && pegou && !mudando) {
       const c = {};
       GetCursorPos(c);
       if (Math.hypot(c.x - pegou.x, c.y - pegou.y) > 7 * j.k) arrasta(j, c);
@@ -363,7 +366,7 @@ function mouse(j, m, l, w) {
     j.preso = n;
     GetCursorPos(pegou = {});
     SetCapture(j.pilula);
-    if (j.botoes[n].ic === "volta") fotografa(j);  // enquanto o dedo solta, ela fica pronta
+    if (j.botoes[n].ic === "volta" && !mudando) fotografa(j);  // enquanto o dedo solta, ela fica pronta
   } else if (m === 0x202) {
     const foi = j.preso;
     j.preso = -1;
@@ -396,6 +399,11 @@ function separa() {
 function clica(j, ic) {
   // tem uma pergunta aberta em cima dela: mostra a pergunta
   if (!IsWindowEnabled(j.h)) return SetForegroundWindow(Number(GetLastActivePopup(j.h)));
+  if (mudando) {  // no meio de uma animação: a mesma dá meia-volta; o resto espera ela acabar, sem perder o clique
+    if (mudando.j === j && ["max", "volta", "solta"].includes(ic)) mudando.vira = true; else fila.push({ clica: ic === "volta" ? "solta" : ic, h: j.h });
+    return;
+  }
+  if (ic === "solta") return j.z && fotografa(j).then(() => ShowWindowAsync(j.h, 9));
   if (ic === "max" || ic === "volta") return ShowWindowAsync(j.h, ic === "max" ? 3 : 9);  // e o aviso de que ela mudou anima
   // o selo é a própria cápsula, pra ela sair na foto que a página anima
   parentPort.postMessage({ faz: ic, h: j.h, selo: { px: j.px, w: j.w, a: j.a } });
@@ -425,6 +433,22 @@ function passo() {
 let palco = 0;
 const area = (h) => { const m = { tam: 40, tela: {}, livre: {}, marcas: 0 }; GetMonitorInfoW(MonitorFromWindow(h, 2), m); return m.tela; };
 const liso = (t) => 1 - (1 - t) ** 4;
+/** A moldura andando de `de` até `alvo` em `ms`, no mesmo jeito do `liso`. Mudar o alvo no meio (`vai`) guarda a velocidade:
+ *  ela freia e volta, sem tranco. */
+function caminho(de, alvo, ms) {
+  const L = ["l", "t", "r", "b"], junta = (f) => Object.fromEntries(L.map((c) => [c, f(c)]));
+  let t0 = agora(), vel = junta((c) => 4 * (alvo[c] - de[c]));
+  const t = () => Math.min(1, (agora() - t0) / ms), em = (c, x) => { const a = de[c] - alvo[c]; return alvo[c] + (a + (vel[c] + 3 * a) * x) * (1 - x) ** 3; };
+  return {
+    t, onde: (x) => junta((c) => Math.round(em(c, x))),
+    alvo: () => alvo,
+    vai(novo) {
+      const x = t(), aqui = junta((c) => em(c, x)), v = junta((c) => { const a = de[c] - alvo[c], b = vel[c] + 3 * a; return b * (1 - x) ** 3 - 3 * (a + b * x) * (1 - x) ** 2; });
+      if (L.every((c) => Math.abs(novo[c] - alvo[c]) < 12)) { alvo = novo; return; }  // só o acerto da medida
+      [de, vel, alvo, t0] = [aqui, v, novo, agora()];
+    },
+  };
+}
 /** O pedaço de um retrato que começa em (sx, sy), em tamanho real, no lugar (x, y) do palco. */
 const poe = (id, x, y, w, a, sx, sy, opacity = 255) => Atualizar(id, { dwFlags: 0x0f, rcDestination: { l: x, t: y, r: x + w, b: y + a }, rcSource: { l: sx, t: sy, r: sx + w, b: sy + a }, opacity, fVisible: 1, fSourceClientAreaOnly: 0 });
 
@@ -466,42 +490,74 @@ function cenario(h, M, quem, ids) {
     GetWindowRect(q.w, r);
     poe(retrato(q.w), e.l - M.l, e.t - M.t, e.r - e.l, e.b - e.t, z ? e.l - r.l : 0, z ? e.t - r.t : 0);  // maximizada passa da tela uns 8 px, e o retrato conta esse pedaço
   }
-  return dela;
+  return dela.length ? dela : quem.map(retrato);  // trocou de altura bem no meio da conta: vai por cima
 }
 
 /** A janela acabou de mudar de tamanho sozinha: refaz o caminho desde `A` (onde ela aparecia), em px da tela. Sem `A`, ela
  *  acabou de abrir: desenrola da barra dela pra baixo. */
+let mudando = null;  // { j, vira }: a que está no meio disto; `vira`: pediram o contrário
+const fila = [];  // o que o app mandou enquanto isso
 function muda(j, A) {
-  const { h, w: lp } = j, M = area(h), mexe = [1], r = {}, z = IsZoomed(h), ids = [];
+  const { h, w: lp } = j, M = area(h), mexe = [1], r = {}, ids = [];
+  let z = IsZoomed(h);
   GetWindowRect(h, r);
+  const s = j.sobra ?? Math.round(7 * j.k);
+  // o tamanho novo: o Windows só conta de verdade um ou dois quadros depois de mudar
+  const B = z ? M : { l: r.l + s, t: r.t, r: r.r - s, b: r.b - s };
+  if (A && (A.l + A.r) / 2 < M.l || A && (A.l + A.r) / 2 >= M.r) {  // veio de outro monitor: entra pelo lado dele
+    const d = Math.round((M.r - M.l) * (A.l < M.l ? -.35 : .35));
+    A = { ...B, l: B.l + d, r: B.r + d };
+  }
   const encolhe = A && A.r - A.l > 1.05 * (r.r - r.l), foto = encolhe && batida?.h === h && agora() - batida.quando < 1500, D = A ?? r;
   SystemParametersInfoW(0x1042, 0, mexe, 0);  // "efeitos de animação" do Windows
   if (!mexe[0] || encolhe && !foto && j.z || !serve(h) || D.r <= M.l || D.l >= M.r || D.b <= M.t || D.t >= M.b) return;
-  const s = j.sobra ?? Math.round(7 * j.k), sx = foto ? A.l - M.l : z ? M.l - r.l : 0, sy = foto ? A.t - M.t : z ? M.t - r.t : 0;
-  // o tamanho novo: o Windows só conta de verdade um ou dois quadros depois de mudar
-  let B = z ? M : { l: r.l + s, t: r.t, r: r.r - s, b: r.b - s };
+  // de onde começa o conteúdo no retrato: maximizada passa da tela uns 8 px
+  let fora = z ? [M.l - r.l, M.t - r.t] : [0, 0];
+  const daFoto = foto ? [A.l - M.l, A.t - M.t] : null;
   A ??= { ...B, b: B.t + Math.round(j.g?.alt ?? 32 * j.k) };
   palco ||= nova(0x200000 | 0x20);  // sem superfície própria: só o que o Windows desenhar nela
-  const [viva, papel] = cenario(h, M, foto ? [h, chapa] : [h], ids), ms = foto ? 260 : 300, largura = A.r - A.l;
+  const [viva, papel] = cenario(h, M, foto ? [h, chapa] : [h], ids), largura = A.r - A.l, anda = caminho(A, B, foto ? 260 : 300);
+  let fuga = false, virou = false;  // fuga: maximizando, pediram pra voltar. A de verdade só encolhe quando a moldura chegar lá
   const desenha = (t) => {
     // sem foto, ela nunca aparece maior do que já é (num encaixe mais estreito, vai deslizando no tamanho novo)
-    const q = liso(t), m = (c) => Math.round(A[c] + (B[c] - A[c]) * q), l = m("l"), topo = m("t"), cabe = (v, max) => (foto ? v : Math.min(v, max)), w = cabe(m("r") - l, B.r - B.l), a = cabe(m("b") - topo, B.b - B.t);
-    // encolhendo, quem anda é a foto, e no fim ela se desfaz na janela viva, que já está no lugar embaixo dela
-    if (foto) poe(viva, B.l - M.l, B.t - M.t, B.r - B.l, B.b - B.t, 0, 0);
-    poe(foto ? papel : viva, l - M.l, topo - M.t, w, a, sx, sy, foto ? Math.round(255 * Math.min(1, (1 - t) * 3)) : 255);
+    const C = anda.onde(t), real = fuga ? M : anda.alvo(), cabe = (v, max) => (foto ? v : Math.min(v, max)), w = Math.max(1, cabe(C.r - C.l, real.r - real.l)), a = Math.max(1, cabe(C.b - C.t, real.b - real.t));
+    // encolhendo, quem anda é a foto, e no fim ela se desfaz na janela viva, que já está no lugar embaixo dela (desistiram e ela
+    // maximizou de novo: a viva cobriria tudo, então só a foto cresce)
+    if (foto) poe(viva, real.l - M.l, real.t - M.t, real.r - real.l, real.b - real.t, ...fora, z ? 0 : 255);
+    poe(foto ? papel : viva, C.l - M.l, C.t - M.t, w, a, ...(daFoto ?? fora), foto && !z ? Math.round(255 * Math.min(1, (1 - t) * 3)) : 255);
     // crescendo, enquanto o programa não se desenha no tamanho novo, os botões velhos dele ainda estão no canto velho: ela espera
-    const anda = w > largura ? liso(Math.max(0, Math.min(1, (t - .2) / .5))) : 1;
-    if (j.posta) SetWindowPos(j.pilula, 0, l + Math.round(largura + (w - largura) * anda) - lp, topo, 0, 0, SO_MOVE);
+    const chega = w > largura && !virou ? liso(Math.max(0, Math.min(1, (t - .2) / .5))) : 1;
+    if (j.posta) SetWindowPos(j.pilula, 0, C.l + Math.round(largura + (w - largura) * chega) - lp, C.t, 0, 0, SO_MOVE);
   };
+  mudando = { j, vira: false };
   desenha(0);
   SetWindowPos(palco, -1, M.l, M.t, M.r - M.l, M.b - M.t, 0x0450);
   SetWindowPos(j.pilula, -1, 0, 0, 0, 0, SO_ORDEM);
-  const t0 = agora();
   for (let t = 0, n = 0; t < 1; n++) {
     DwmFlush();
-    if (n === 3) { const e = visivel(h); if (e.r > e.l) B = e; }
-    desenha(t = Math.min(1, (agora() - t0) / ms));
+    bombeia();
+    for (let m; (m = receiveMessageOnPort(parentPort));) if (m.message.h === h && ["max", "volta", "solta"].includes(m.message.clica)) mudando.vira = true; else fila.push(m.message);
+    if (!IsWindow(h)) break;
+    if (mudando.vira) {
+      mudando.vira = false;
+      virou = true;
+      if (fuga) { fuga = false; anda.vai(M); } else if (z && !foto) { fuga = true; anda.vai(A); } else ShowWindowAsync(h, IsZoomed(h) ? 9 : 3);
+    }
+    if (n > 2 && !fuga) {
+      const agoraZ = IsZoomed(h), e = visivel(h);
+      if (agoraZ !== z) { GetWindowRect(h, r); z = agoraZ; fora = z ? [M.l - r.l, M.t - r.t] : [0, 0]; virou = true; }
+      if (e.r > e.l && !IsIconic(h)) anda.vai(z ? M : e);
+    }
+    desenha(t = anda.t());
+    if (t === 1 && fuga) {  // chegou: agora sim ela encolhe, com o palco ainda por cima até ela se desenhar
+      Marca(h, 3, [1], 4);
+      j.seca = true;
+      ShowWindowAsync(h, 9);
+      for (let i = 0; i < 12 && IsZoomed(h); i++) DwmFlush();
+      for (let i = 0; i < 4; i++) DwmFlush();
+    }
   }
+  mudando = null;
   batida = null;
   j.x = NaN;
   arruma(j);
@@ -516,7 +572,12 @@ function muda(j, A) {
 // ---------------- a volta que não para ----------------
 frente = Number(GetForegroundWindow());
 for (let h = 0; (h = Number(FindWindowExW(0, h, null, null)));) olha(h);
-parentPort.on("message", ({ clica: ic, h }) => { const j = jan.get(h); if (j?.posta) clica(j, ic); else parentPort.postMessage({ faz: ic, h }); });
+function recebe({ clica: ic, h, selos }) {
+  if (selos) return parentPort.postMessage({ selos: [...jan.values()].filter((j) => j.posta).map((j) => [j.h, { px: j.px, w: j.w, a: j.a }]) });
+  const j = jan.get(h);
+  if (j?.posta) clica(j, ic); else if (ic === "solta") ShowWindowAsync(h, 9); else parentPort.postMessage({ faz: ic, h });
+}
+parentPort.on("message", recebe);
 parentPort.postMessage({ tid: EU });
 /** O mouse está na barra da janela da frente, maximizada? Apertou ali: pode ser o primeiro de dois cliques (nem todo
  *  programa avisa), e a foto precisa ficar pronta antes do segundo. */
@@ -533,6 +594,7 @@ let ronda = 0, rondas = 0;
 (function volta() {
   MsgWait(0, null, anima.size ? 0 : revela ? 2 : naBarra() ? 12 : 100, 0x04FF, 4);
   bombeia();
+  while (fila.length) recebe(fila.shift());
   if (mexeu.size) acompanha();
   if (ver.size) { const lista = [...ver]; ver.clear(); for (const [h, nasceu] of lista) olha(h, nasceu); }
   if (ordem) { ordem = false; for (const j of jan.values()) empilha(j); }

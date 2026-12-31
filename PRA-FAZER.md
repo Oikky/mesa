@@ -12,6 +12,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [ ] Dono: no Edge, remover a extensão antiga e carregar `C:\Mesa\extension`; F5 nas abas.
 - [x] Ilha Flutuante do Gu dentro da Mesa (31/12/2026, `ilha/` + `fundo/ilha.cjs`), liga e desliga no botão direito do fundo. Gu convidado como colaborador.
 - [x] Ilha: abas arrumadas, capa e hora viajando entre os tamanhos, menos processador, e notificação só nela (31/12/2026).
+- [x] Alt+Tab com a animação "Voo" (31/12/2026): cada janela sai do lugar dela na tela e pousa na fila. Toque rápido, apertar de novo no meio, Palco, caixinhas da barra e menus sem corte. Conferir no uso: toque rápido e escolher uma minimizada.
+- [ ] Animações de janela (31/12/2026): conferir com os monitores ligados o Win+D com janela em mais de uma tela e o Win+Shift+seta (só testado num monitor).
 - [ ] Ilha: conferir no uso se ela não atrapalha a tela de apps, o Palco, a cápsula e jogo em tela cheia; notificações e Bluetooth nela.
 - [x] Cápsula no lugar dos botões de cada janela (29/12/2026, `fundo/capsula-fio.cjs`), solta ou maximizada, com maximizar ao vivo e minimizar entrando no ícone da barra. Conferir no uso:
       Discord logado (os ícones do lado dos botões), Steam, Spotify, WhatsApp, Office, jogo em janela.
