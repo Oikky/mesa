@@ -232,7 +232,9 @@ function cancela() {
 }
 
 window.troca?.ver((sim) => {
-  if (!sim && fechei) { fechei = false; return; }  // fomos nós: já está voando, ou até já reabriu
+  // fomos nós que fechamos: já está voando, ou até já reabriu. O "abriu" também pode chegar atrasado, com o Alt solto logo
+  // que a fila apareceu: contando ele, a página ficava "aberta" escondida e o Alt+Tab não respondia mais
+  if (fechei) { fechei = sim; return; }
   if (!sim) sai(indo ? sel : 0);  // desistiu, ou outra janela veio pra frente: a de antes volta pro lugar dela
   indo = false;
   aberto = sim;
