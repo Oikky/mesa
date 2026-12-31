@@ -121,7 +121,7 @@ test("luzes em tons: a cor da capa mais clara e mais escura, sem trocar de cor",
   for (const [r, g, b] of tons) assert.ok(b > g && g > r);
 });
 
-import { cada, cobre, vive } from "../web/desk/relogio.js";
+import { cada, cobre, fluidez, vive } from "../web/desk/relogio.js";
 
 test("tela coberta: nada anda, e na volta acerta na hora e segue", async () => {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -200,7 +200,7 @@ test("cápsula: acha os botões de quem desenha os seus, e não inventa onde nã
 });
 
 import { manete } from "../web/desk/manete.js";
-import { posicao, vitrola } from "../web/desk/meio.js";
+import { posicao, progresso, vitrola } from "../web/desk/meio.js";
 
 test("tempo da música conta de quando a mensagem chegou, mesmo repetida depois", () => {
   const st = { duration: 100, position: 10, playing: true, em: 1000 };
@@ -270,4 +270,132 @@ test("conta: nome, número solto, conta pela metade e divisão por zero não vir
     "1,2,3+1", "1.23,4+1", "5 de 10", "1/0", "1/(2-2)", "0^-1", "(-8)^(1/3)", "9^9^9", "1e3+1", "alert(1)", "(".repeat(5000),
   ]) assert.equal(conta(t), null, t.slice(0, 40));
   assert.equal(escreve(-1e-12), "0");
+});
+
+// um relógio e um monitor de mentira: o tempo só passa dentro do `passa`
+function mundo(t, hz) {
+  const nomes = ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"], antes = nomes.map((k) => globalThis[k]);
+  const espera = new Map(), quadros = new Map();
+  let agora = 1e6, id = 0, pedidos = 0;
+  t.mock.method(performance, "now", () => agora);
+  t.mock.method(Date, "now", () => agora);
+  t.after(() => nomes.forEach((k, i) => { globalThis[k] = antes[i]; }));
+  Object.assign(globalThis, {
+    setTimeout: (f, ms) => { espera.set(++id, [agora + ms, f]); return id; }, clearTimeout: (i) => espera.delete(i),
+    requestAnimationFrame: (f) => { pedidos++; quadros.set(++id, f); return id; }, cancelAnimationFrame: (i) => quadros.delete(i),
+    matchMedia: () => ({ matches: false }),
+  });
+  return {
+    pedidos: () => pedidos,
+    pendentes: () => espera.size + quadros.size,
+    passa(ms) {
+      for (const fim = agora + ms; agora < fim;) {
+        const n = Math.floor((agora * hz) / 1000);
+        agora += .25;
+        for (const [i, [quando, f]] of [...espera]) if (quando <= agora) { espera.delete(i); f(); }
+        if (Math.floor((agora * hz) / 1000) === n) continue;
+        const l = [...quadros.values()];
+        quadros.clear();
+        for (const f of l) f(agora);
+      }
+    },
+  };
+}
+const relogioNovo = (nome) => import(`../web/desk/relogio.js?${nome}`);  // outro nome, outra cópia: não mistura com a dos outros testes
+
+test("fluidez leve: passo de 40 ms no mesmo instante em todas as telas, sem pedir quadro ao monitor", async (t) => {
+  const r = await relogioNovo("leve"), m = mundo(t, 144), em = [];
+  r.vive(() => { em.push(Date.now()); });
+  m.passa(1000);
+  assert.equal(em.length, 25);
+  assert.ok(em.every((x) => x % 40 === 0));
+  assert.equal(m.pedidos(), 0);
+  for (const q of [undefined, "rapida", "toString"]) assert.equal(r.fluidez(q), "leve");  // servidor de antes não manda: fica leve
+});
+
+test("fluidez suave e máxima: 72 e 144 passos por segundo num monitor de 144 Hz, e o tempo somado fecha", async (t) => {
+  const r = await relogioNovo("rapida"), m = mundo(t, 144);
+  for (const [modo, certo] of [["suave", 72], ["maxima", 144]]) {
+    let n = 0, soma = 0;
+    const conta = (dt) => { n++; soma += dt; };
+    r.fluidez(modo);
+    r.vive(conta);
+    m.passa(1000);
+    r.larga(conta);
+    assert.ok(Math.abs(n - certo) <= 1, `${modo}: ${n}`);
+    assert.ok(Math.abs(soma - 1000) < 20, `${modo}: ${soma}`);
+    m.passa(50);
+    assert.equal(m.pendentes(), 0);  // ninguém andando: nenhum quadro pedido
+  }
+});
+
+test("trocar a fluidez no meio do movimento não para nem duplica, e a tela coberta para os dois laços", async (t) => {
+  const r = await relogioNovo("troca"), m = mundo(t, 144);
+  let n = 0, disco = 0, maior = 0;
+  r.vive((dt) => { n++; maior = Math.max(maior, dt); });
+  r.quadros(() => { disco++; });
+  const confere = (passos, discos) => {
+    n = disco = 0;
+    m.passa(1000);
+    assert.ok(Math.abs(n - passos) <= 1 && Math.abs(disco - discos) <= 1, `${r.fluidez()}: ${n} e ${disco}`);
+  };
+  confere(25, 48);  // no leve o disco grande já seguia o monitor
+  for (const q of ["suave", "maxima", "leve", "maxima", "maxima", "suave"]) { r.fluidez(q); m.passa(5); }
+  confere(72, 72);
+  r.fluidez("maxima");
+  confere(144, 144);
+  r.fluidez("leve");
+  confere(25, 48);
+  for (const q of ["leve", "suave", "maxima"]) {
+    r.fluidez(q);
+    m.passa(100);
+    r.cobre(true);
+    n = disco = maior = 0;
+    r.vive(() => false);  // chegou coisa nova com a tela coberta: também espera
+    m.passa(5000);
+    assert.deepEqual([n, disco, m.pendentes()], [0, 0, 0], q);
+    r.cobre(false);
+    m.passa(100);
+    assert.ok(n > 0 && disco > 0 && maior <= 40, `${q}: ${maior}`);  // conta da volta: os 5 s não viram um salto
+  }
+});
+
+test("uma peça com erro sai do relógio e as outras seguem", async (t) => {
+  const r = await relogioNovo("erro"), m = mundo(t, 144), erro = t.mock.method(console, "error", () => {});
+  for (const q of ["leve", "maxima"]) {
+    let n = 0;
+    const boa = () => { n++; };
+    r.fluidez(q);
+    r.vive(() => { throw new Error("quebrou"); });
+    r.vive(boa);
+    m.passa(400);
+    r.larga(boa);
+    assert.ok(n >= 9, `${q}: ${n}`);
+  }
+  assert.equal(erro.mock.callCount(), 2);
+});
+
+test("barra da música: no leve muda a largura; nos outros desliza inteira, e parada não pede quadro", (t) => {
+  const m = mundo(t, 144), i = { isConnected: true, style: {} }, st = { duration: 100, position: 50, playing: true, em: performance.now() };
+  t.after(() => fluidez("leve"));
+  const barra = progresso(i, () => st), onde = () => 100 + Number(/^translateX\((.+)%\)$/.exec(i.style.transform)[1]);
+  barra();
+  assert.deepEqual(i.style, { width: "50%" });
+  fluidez("maxima");
+  barra();
+  assert.ok(Math.abs(onde() - 50) < .02);  // troca de jeito no mesmo lugar
+  m.passa(1000);
+  assert.equal(i.style.width, "100%");
+  assert.ok(Math.abs(onde() - 51) < .2);
+  Object.assign(st, { position: 80, playing: false });  // pulou e pausou: vai até lá e para
+  m.passa(50);
+  assert.ok(onde() > 52 && onde() < 80);
+  m.passa(3000);
+  assert.ok(Math.abs(onde() - 80) < .02);
+  barra();
+  m.passa(20);
+  assert.equal(m.pendentes(), 0);
+  fluidez("leve");
+  barra();
+  assert.deepEqual(i.style, { width: "80%", transform: "", willChange: "" });
 });

@@ -1,5 +1,7 @@
 // Fundo das três telas como um desenho só, em cm: a capa desfocada e dois brilhos na cor dela
 // (o mesmo de Wall.java no tablet). Medidas de C:\Fundo; y cresce pra baixo.
+import { fluidez, vive } from "./relogio.js";
+
 export const SCREENS = {
   meio: { w: 69.7, h: 39.2, x: -12.7, y: 0 },
   note: { w: 34.5, h: 19.4, x: -67.8, y: -9.8 },
@@ -76,8 +78,9 @@ export function fundo(canvas, tela, onCor) {
     document.documentElement.style.setProperty("--cor", cor.join(" "));
     // só desenha enquanto troca de cor: parado, o Windows não recompõe a tela e o mouse fica livre
     clearInterval(timer);
-    timer = setInterval(() => { frame(); if (performance.now() - at > 1700) clearInterval(timer); }, 33);
+    if (fluidez() === "leve") timer = setInterval(() => { if (!troca()) clearInterval(timer); }, 33); else vive(troca);
   }
+  const troca = () => { frame(); return performance.now() - at <= 1700; };
 
   function layer({ cor, art }, t, alpha) {
     const s1 = Math.sin(t * 2 * Math.PI / 23), c1 = Math.cos(t * 2 * Math.PI / 31), s2 = Math.sin(t * 2 * Math.PI / 41);

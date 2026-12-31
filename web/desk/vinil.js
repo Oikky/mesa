@@ -2,7 +2,7 @@
 // lugar da grade enquanto está escolhido (botão direito no fundo > Mudar o layout).
 import { appWidget } from "./apps.js";
 import { pintaSelo, texto, volta } from "./ceu.js";
-import { posicao, vitrola } from "./meio.js";
+import { progresso, vitrola } from "./meio.js";
 import { cada } from "./relogio.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 import { poeVideos } from "./vistos.js";
@@ -37,6 +37,7 @@ export const vinil = {
     });
     // sem música, o centro do disco vira o relógio de dia e noite
     let sol = {}, st = {}, video = null, gap = 0, src = "";
+    const barra = progresso($(toca, ".bar i"), () => st);
     const capa = coverKeeper((url) => {
       if (url === src) return;
       src = url;
@@ -50,7 +51,7 @@ export const vinil = {
       $(toca, '[data-a="toggle"]').innerHTML = icon(st.playing ? "pause" : "play");
       capa(coverUrls(st, video));
       ceu();
-      anda();
+      barra();
     };
     const ceu = () => {
       const tela = $(el, ".ceu"), linha = $(el, ".topo small");
@@ -62,10 +63,6 @@ export const vinil = {
       pintaSelo(tela, d.v, tela.lado = tela.clientWidth);
     };
     el.clima = (d) => { sol = d || {}; ceu(); };
-    const anda = () => {
-      const dur = st.duration || 0, pos = posicao(st, performance.now());
-      $(toca, ".bar i").style.width = dur ? `${(pos / dur) * 100}%` : "0";
-    };
     el.media = (d) => {
       st = d || {};
       clearTimeout(gap);
@@ -78,7 +75,7 @@ export const vinil = {
       $(el, ".topo b").textContent = `${dois(d.getHours())}:${dois(d.getMinutes())}`;
       $(el, ".topo span").textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }).replace("-feira", "");
       ceu();
-      anda();
+      barra();
     });
   },
   on: {

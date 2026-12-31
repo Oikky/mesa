@@ -11,7 +11,7 @@ import { fila } from "./fila.js";
 import { editar } from "./editar.js";
 import { vinil } from "./vinil.js";
 import { manete } from "./manete.js";
-import { cobre } from "./relogio.js";
+import { cobre, fluidez } from "./relogio.js";
 import { desliza, dicas, fechaOpcoes } from "./ui.js";
 
 // cada widget: { nome, mount(el, ctx), on: { tipoDeMensagem(dados, el, ctx) } }
@@ -270,6 +270,7 @@ function onMessage(msg) {
   if (msg.t === "manete") return controle(msg.d);
   if (msg.t === "desk") {
     luz.modo(msg.d.luzes);
+    fluidez(msg.d.fluidez);
     capsula = msg.d.capsula;
     ilha = msg.d.ilha;
     ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
@@ -281,6 +282,7 @@ function onMessage(msg) {
   if (msg.t === "ilha") { ilha = msg.d; return; }
   if (msg.t === "layout") return trocaLayout(msg.d);
   if (msg.t === "luzes") return luz.modo(msg.d);
+  if (msg.t === "fluidez") return fluidez(msg.d);
   if (msg.t === "luz") { cobre(Boolean(msg.d.para)); return luz.chegou(msg.d); }
   // o tempo da música conta da chegada: a mensagem é repetida pra quem monta depois
   if (msg.t === "media" && msg.d) msg.d.em = performance.now();
@@ -333,6 +335,8 @@ editar({
   trocaIlha: () => ctx.send({ t: "ilha", v: !ilha }),
   luzes: () => luz.qual(),
   trocaLuzes: () => ctx.send({ t: "luzes", modo: luz.qual() === "tons" ? "cores" : "tons" }),
+  fluidez: () => fluidez(),
+  trocaFluidez: () => ctx.send({ t: "fluidez", modo: { leve: "suave", suave: "maxima", maxima: "leve" }[fluidez()] }),
   abre: (id) => ctx.send({ t: "pad", id: id.slice(4), force: true }),
   drop(id) { live.get(id)?.el.remove(); live.delete(id); save(); },
   cellAt: (x, y) => [Math.floor((x - off[0]) / cell), Math.floor((y - off[1]) / cell)],

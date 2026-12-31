@@ -1013,6 +1013,9 @@ async def serve_client(ws: WebSocket):
                 elif t == "luzes" and ws in desk_clients:
                     if desk.luzes(msg.get("modo")):
                         await to_desk("luzes", msg["modo"])
+                elif t == "fluidez" and ws in desk_clients:
+                    if desk.fluidez(msg.get("modo")):
+                        await to_desk("fluidez", msg["modo"])
                 elif t == "layout" and ws in desk_clients:
                     if desk.layout(msg.get("nome")):
                         await to_desk("layout", msg["nome"])

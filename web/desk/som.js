@@ -1,5 +1,5 @@
 // Tela do som: mixer, saídas, equalizador, pads, fila e call. Mesmas mensagens do app do tablet.
-import { vive } from "./relogio.js";
+import { fluidez, segue, vive } from "./relogio.js";
 import { $, coverKeeper, coverUrls, h, icon, swap } from "./ui.js";
 
 export function mixerList(mix, tabs, cfg) {
@@ -56,18 +56,23 @@ export function dragScroll(el) {
 export const barraDb = (p) => (p > 0 ? Math.min(1, Math.max(0, 1 + (20 * Math.log10(p)) / 48)) : 0);
 
 // o sinal chega 12x por segundo; aqui ele sobe rápido e desce devagar. Só mexe no transform e para sozinho quando assenta
-/** Medidores de `el`: cada `[data-k]` segue o canal dele; `pinta(barra, 0 a 1)` diz o transform. Devolve quem recebe os picos. */
+/** Medidores de `el`: cada `[data-k]` segue o canal dele; `pinta(barra, 0 a 1, casas)` diz o transform. Devolve quem recebe os
+ *  picos (sem eles: as barras são novas, e já vão pro lugar em vez de aparecer vazias). */
 function sinal(el, pinta) {
-  const alvo = {}, veio = {}, v = {};
+  const alvo = {}, veio = {}, rumo = {}, v = {};
+  let barras = [];
   const passo = (dt, agora) => {
+    const leve = fluidez() === "leve", casas = leve ? 1 : 2;
     let mexe = false;
     // a aba do navegador para de mandar quando cala: sem notícia em 400 ms, desce
     for (const k in alvo) if (k.startsWith("tab:") && alvo[k] && agora - veio[k] > 400) alvo[k] = 0;
-    for (const i of el.querySelectorAll("[data-k]")) {
+    for (const i of barras) {
       const k = i.dataset.k, a = alvo[k] || 0, x = v[k] || 0;
-      v[k] = Math.abs(a - x) < .004 ? a : x + (a - x) * (1 - Math.exp(-dt / (a > x ? 60 : 260)));
-      if (v[k] !== x || (a && k.startsWith("tab:"))) mexe = true;
-      const onde = pinta(i, v[k]);
+      // nos modos lisos o alvo também chega aos poucos: os 12 avisos por segundo viravam degraus na velocidade da barra
+      const q = rumo[k] = leve ? a : segue(rumo[k] || 0, a, dt, 30, .0005);
+      v[k] = leve ? segue(x, a, dt, a > x ? 60 : 260, .004) : segue(x, q, dt, q > x ? 40 : 250, .0005);
+      if (v[k] !== x || q !== a || (a && k.startsWith("tab:"))) mexe = true;
+      const onde = pinta(i, v[k], casas);
       if (i.onde !== onde) i.style.transform = i.onde = onde;
     }
     return mexe;
@@ -75,7 +80,9 @@ function sinal(el, pinta) {
   return (d) => {
     const agora = performance.now();
     for (const k in d) { alvo[k] = barraDb(d[k]); veio[k] = agora; }
-    vive(passo);
+    barras = el.querySelectorAll("[data-k]");  // procuradas aqui, e não a cada passo
+    if (!d) passo(0, agora);
+    if (Object.keys(alvo).some((k) => alvo[k] || v[k])) vive(passo);  // tudo calado e assentado: nem acorda o relógio
   };
 }
 
@@ -121,7 +128,7 @@ const mixer = {
     dragScroll(box);
     // 102%: calada, a barra sai inteira (com 100% sobrava um risco de 1 px do arredondamento)
     // a barra vai até a capinha do fader, nunca passa dela
-    el.sinal = sinal(el, (i, v) => `translateY(${((1 - v * strips.get(i.dataset.k)?.f.value) * 102 || 0).toFixed(1)}%)`);
+    el.sinal = sinal(el, (i, v, casas) => `translateY(${((1 - v * strips.get(i.dataset.k)?.f.value) * 102 || 0).toFixed(casas)}%)`);
     el.render = () => {
       const list = mixerList(ctx.last.mix, ctx.last.tabs, ctx.last.cfg || {});
       for (const [id, s] of strips) if (!list.some((c) => c.id === id)) { s.el.remove(); strips.delete(id); }
@@ -173,7 +180,7 @@ const saidas = {
   mount(el, ctx) {
     el.innerHTML = '<div class="chips"></div><div class="chips"></div>';
     el.querySelectorAll(".chips").forEach(dragScroll);
-    el.sinal = sinal(el, (i, v) => `translateX(${((v - 1) * 102).toFixed(1)}%)`);
+    el.sinal = sinal(el, (i, v, casas) => `translateX(${((v - 1) * 102).toFixed(casas)}%)`);
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-dev]");
       if (b) ctx.send({ t: b.dataset.t, device: b.dataset.dev });
@@ -200,7 +207,7 @@ const saidas = {
       const [out, mic] = el.querySelectorAll(".chips");
       row(out, d.devices || [], "default", "speaker");
       row(mic, d.mics || [], "defaultmic", "mic");
-      el.sinal({});  // as linhas são novas: volta a barra pro lugar
+      el.sinal();
     },
     sinal: (d, el) => el.sinal(d),
   },

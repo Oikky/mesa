@@ -73,6 +73,17 @@ def luzes(modo):
     return True
 
 
+FLUIDEZ = ("leve", "suave", "maxima")  # ritmo do que se mexe: passo de 40 ms, até 72 por segundo, ou todo quadro do monitor
+
+
+def fluidez(modo):
+    """Guarda o ritmo das telas; devolve se valeu."""
+    if modo not in FLUIDEZ:
+        return False
+    _grava({**load(), "fluidez": modo})
+    return True
+
+
 LAYOUTS = ("mesa", "vinil")  # tela do meio: os widgets, ou uma cena inteira no lugar deles
 
 
@@ -131,6 +142,7 @@ def load():
     city = data.get("cidade")
     return {"telas": out, "cidade": city if isinstance(city, str) else "",
             "luzes": data["luzes"] if data.get("luzes") in LUZES else LUZES[0],
+            "fluidez": data["fluidez"] if data.get("fluidez") in FLUIDEZ else FLUIDEZ[0],
             "layout": data["layout"] if data.get("layout") in LAYOUTS else LAYOUTS[0]}
 
 

@@ -1,6 +1,6 @@
 // Tela do meio: a tela inicial do tablet (Tile.java é a referência).
 import { meq } from "./meq.js";
-import { cada, quadros, vive } from "./relogio.js";
+import { cada, fluidez, quadros, segue, vive } from "./relogio.js";
 import { teq } from "./teq.js";
 import { vistos } from "./vistos.js";
 import { $, clock, coverKeeper, coverUrls, h, icon, ring, swap } from "./ui.js";
@@ -11,6 +11,34 @@ const pad2 = (n) => String(n).padStart(2, "0");
 
 /** Segundos da música em `agora`; `em` = quando a mensagem chegou (main.js). */
 export const posicao = (st, agora) => Math.min(st.duration || 0, (st.position || 0) + (st.playing ? (agora - (st.em ?? agora)) / 1000 : 0));
+
+/** A barra da música (`i`, dentro do trilho). Devolve quem a põe no lugar: chamar a cada meio segundo e quando a música muda.
+ *  No "leve" ela muda a largura, e só aí. Nos outros desliza sem parar: enche o trilho inteiro e é empurrada pro lado (o
+ *  trilho corta a sobra), então só mexe no transform e a ponta não deforma. */
+export function progresso(i, musica) {
+  const calmo = matchMedia("(prefers-reduced-motion: reduce)"), desliza = () => fluidez() !== "leve" && !calmo.matches;
+  let x = null, onde = "";
+  const lugar = (agora) => { const st = musica(), dur = st.duration || 0; return dur ? posicao(st, agora) / dur : 0; };
+  const passo = (dt, agora) => {
+    if (!desliza() || !i.isConnected) return false;
+    const a = lugar(agora);
+    x = x === null ? a : segue(x, a, dt, 120, .0002);  // pulou pra outro ponto da música: vai até lá, não some e aparece
+    const novo = `translateX(${x ? (Math.round(x * 5000) / 50 - 100).toFixed(2) : -102}%)`;  // de 0,02% em 0,02%: menos que isso não se vê
+    if (novo !== onde) i.style.transform = onde = novo;
+    return Boolean(musica().playing) || x !== a;
+  };
+  return () => {
+    const agora = performance.now(), a = lugar(agora);
+    if (!desliza()) {
+      if (onde) i.style.transform = i.style.willChange = onde = "";
+      x = null;
+      i.style.width = `${a * 100}%`;
+    } else if (i.isConnected) {
+      if (!onde) Object.assign(i.style, { width: "100%", willChange: "transform" });
+      if (!onde || musica().playing || x !== a) { passo(0, agora); vive(passo); }
+    }
+  };
+}
 
 // o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
 const VOLTA = 26000;  // ms por volta: devagar de propósito (na velocidade de verdade, 1,8 s, cansava)
@@ -78,7 +106,7 @@ const cartao = {
       });
     });
     el.video = (d) => { video = d; cover(coverUrls(st, video)); };
-    const gira = vitrola($(el, ".vinyl i"));
+    const gira = vitrola($(el, ".vinyl i")), barra = progresso($(el, ".bar i"), () => st);
     const paint = () => {
       const on = Boolean(st.title);
       el.classList.toggle("idle", !on);
@@ -109,7 +137,7 @@ const cartao = {
       el.querySelectorAll(".mm").forEach((x) => { x.textContent = pad2(now.getMinutes()); });
       $(el, ".date").textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`.toUpperCase();
       const dur = st.duration || 0, pos = posicao(st, performance.now());
-      $(el, ".bar i").style.width = dur ? `${(pos / dur) * 100}%` : "0";
+      barra();
       $(el, ".nums").firstChild.textContent = dur ? clock(pos) : "";
       $(el, ".nums").lastChild.textContent = dur ? clock(dur) : "";
     };
