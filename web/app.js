@@ -2231,7 +2231,7 @@ const brandHome = [brandEl.parentElement, brandEl.nextElementSibling];
 function placeDock() {
   if (drawerOn() && !deviceEl.dataset.deck) {
     if ($("dock-outputs").parentElement === $("rail-tabs")) return;
-    $("rail-tabs").append($("dock-outputs"), $("dock-mic"), $("dock-faders"), $("dock-layout"), $("dock-trava"));
+    $("rail-tabs").append($("dock-outputs"), $("dock-mic"), $("dock-faders"), $("dock-layout"), $("dock-trava"), $("dock-som"));
     $("rail-sys").append(...dockOrder.filter((b) => b.id === "dock-update" || b.dataset.system));
     railEl.append(brandEl);
   } else if ($("dock-outputs").parentElement !== dockEl) {
@@ -2250,7 +2250,7 @@ function menuOpen(on) {
 }
 railMenu.addEventListener("click", () => menuOpen(railPop.hidden));
 // abas fecham o menu (a gaveta abre); as teclas do PC ficam (segurar pra confirmar)
-railPop.addEventListener("click", (e) => { if (e.target.closest("#dock-outputs, #dock-mic, #dock-faders, #dock-layout, #dock-trava")) menuOpen(false); });
+railPop.addEventListener("click", (e) => { if (e.target.closest("#dock-outputs, #dock-mic, #dock-faders, #dock-layout, #dock-trava, #dock-som")) menuOpen(false); });
 document.addEventListener("pointerdown", (e) => {
   if (!railPop.hidden && !railPop.contains(e.target) && !railMenu.contains(e.target)) menuOpen(false);
 });
@@ -2904,6 +2904,10 @@ window.mesaTrava = (on) => {
   travaBtn.setAttribute("aria-label", on ? "Liberar gestos do tablet" : "Travar gestos do tablet");
 };
 travaBtn.addEventListener("click", () => { location.href = `mesa-app://trava?on=${travada ? 0 : 1}`; });
+// saída, volumes e microfone do próprio tablet: painel do app (Som.java), que existe desde a v18
+const somBtn = $("dock-som");
+somBtn.hidden = !(Number(navigator.userAgent.match(/MesaApp\/(\d+)/)?.[1]) >= 18);
+somBtn.addEventListener("click", () => { location.href = "mesa-app://som"; });
 
 async function keepAwake() {
   try { await navigator.wakeLock?.request("screen"); } catch { /* sem suporte */ }
