@@ -19,8 +19,10 @@ if not exist ".venv\Scripts\python.exe" (
   call "%MESA_DIR%Instalar.bat"
   exit /b
 )
-rem MESA_OLD vem do "Atualizar tudo.bat", que ja fez o git pull; usa uma vez so
-set "OLD=%MESA_OLD%"
+rem de onde partiu: guardado se a ultima atualizacao parou no meio, senao do "Atualizar tudo.bat", que ja fez o git pull
+set "OLD="
+if exist "logs\atualizando.txt" set /p OLD=<"logs\atualizando.txt"
+if not defined OLD set "OLD=%MESA_OLD%"
 set "MESA_OLD="
 if not defined OLD for /f %%h in ('git rev-parse HEAD') do set "OLD=%%h"
 git pull --ff-only
@@ -32,6 +34,8 @@ if errorlevel 1 (
 )
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt
 if errorlevel 1 (
+  rem o codigo novo ja veio: sem isto, rodar de novo nao veria que as telas e a extensao mudaram
+  >"logs\atualizando.txt" echo %OLD%
   echo.
   echo Nao deu pra instalar as dependencias ^(veja a mensagem acima^). A Mesa nao foi reiniciada: rode de novo.
   if not "%1"=="--silencioso" pause
@@ -50,6 +54,7 @@ if errorlevel 1 if exist "config\fundo.on" powershell -NoProfile -ExecutionPolic
 rem a Mesa nao pode herdar a guarda da copia: o proximo update rodaria o .bat da pasta, que o git reescreve
 set "MESA_COPIA="
 start "" ".venv\Scripts\pythonw.exe" "%MESA_DIR%server\app.py"
+if exist "logs\atualizando.txt" del "logs\atualizando.txt"
 echo.
 echo Mesa atualizada e reiniciada.
 if not "%1"=="--silencioso" pause
