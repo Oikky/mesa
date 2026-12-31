@@ -55,10 +55,11 @@ static class Avisos {
     } catch (Exception) { return ""; }
   }
 
-  public static void Comando(string acao, uint id) {
+  public static void Comando(string acao, uint[] ids) {
     if (ouvinte == null) return;
-    if (acao == "limpar") { ouvinte.ClearNotifications(); return; }
-    string dono;
+    // uma por uma: com o ClearNotifications do Windows o botao nao limpava
+    if (acao == "limpar") { foreach (var n in ids) try { ouvinte.RemoveNotification(n); } catch (Exception) { } return; }
+    uint id = ids[0]; string dono;
     if (acao == "abrir" && donos.TryGetValue(id, out dono) && dono != "") Process.Start("explorer.exe", "\"shell:AppsFolder\\" + dono.Replace("\"", "") + "\"").Dispose();
     ouvinte.RemoveNotification(id);
   }

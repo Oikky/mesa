@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('ilha', {
   aoEstilo: f => ipcRenderer.on('estilo', (_e, k) => f(k)),
   foco: s => ipcRenderer.send('foco', s),
   redesWindows: () => ipcRenderer.send('redes-windows'),
+  abrir: k => ipcRenderer.send('abrir', k),
   menu: () => ipcRenderer.send('menu'),
   tela: () => ipcRenderer.invoke('tela'),
   aoMouse: f => ipcRenderer.on('mouse', (_e, d) => f(d)),

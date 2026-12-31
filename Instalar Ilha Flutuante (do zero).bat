@@ -1,7 +1,7 @@
 @echo off
 rem Baixa e instala a Ilha Flutuante num PC novo. Mandar SO este arquivo pro amigo.
 rem Instala Git e Node.js (winget) se faltar, baixa o projeto em %USERPROFILE%\Ilha Flutuante
-rem e roda o Instalar.bat. Rodar de novo so atualiza.
+rem e roda o Instalar.bat. Rodar de novo so atualiza. Repassa a opcao --sem-abrir.
 title Ilha Flutuante - instalar do zero
 setlocal
 set "PASTA=%USERPROFILE%\Ilha Flutuante"
@@ -25,12 +25,12 @@ if exist "%PASTA%\.git" (
   echo Baixando a ilha em %PASTA%...
   git clone "%REPO%" "%PASTA%" || goto erro
 )
-call "%PASTA%\Instalar.bat"
+call "%PASTA%\Instalar.bat" %*
 exit /b
 
 :erro
 echo.
 echo Deu erro ^(veja a mensagem acima^). Se acabou de instalar o Git ou o Node.js,
 echo feche esta janela e rode de novo.
-pause
+if /i not "%~1"=="--sem-abrir" pause
 exit /b 1

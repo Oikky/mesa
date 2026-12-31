@@ -15,6 +15,18 @@
   <symbol id="sino" viewBox="0 0 24 24"><path d="M5.500 17v-6.500a6.500 6.500 0 0 1 13 0V17l1.500 1.500H4zM10 21h4"/></symbol>
   <symbol id="quieto" viewBox="0 0 24 24"><path d="M7.200 6.100a6.500 6.500 0 0 1 11.300 4.400V15M18 18.500H4L5.500 17v-6.500c0-.700.100-1.300.300-1.900M10 21h4M3.500 3.500l17 17"/></symbol>
   <symbol id="xis" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="aviao" viewBox="0 0 24 24"><path d="M10.500 9.500V5a1.500 1.500 0 0 1 3 0v4.500l7 4.500v2l-7-2v4l2 1.500V21l-3.500-1-3.500 1v-1.500l2-1.500v-4l-7 2v-2z"/></symbol>
+  <symbol id="luz" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="foco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8 12h8"/></symbol>
+  <symbol id="hotspot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.600"/><path d="M8.500 15.500a5 5 0 1 1 7 0M5.800 18.200a8.800 8.800 0 1 1 12.400 0"/></symbol>
+  <symbol id="captura" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.500"/></symbol>
+  <symbol id="projetar" viewBox="0 0 24 24"><path d="M3.500 5h11v8h-11zM9 13v3M6 16h6M17.500 9h3v10h-9"/></symbol>
+  <symbol id="transmitir" viewBox="0 0 24 24"><path d="M4 8V5.500h16v13h-6M4 18.500h.010M4 15a3.500 3.500 0 0 1 3.500 3.500M4 11.500a7 7 0 0 1 7 7"/></symbol>
+  <symbol id="compartilhar" viewBox="0 0 24 24"><path d="M12 14V4M8.500 7.500 12 4l3.500 3.500M6 11H4.500v9h15v-9H18"/></symbol>
+  <symbol id="local" viewBox="0 0 24 24"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.200"/></symbol>
+  <symbol id="vpn" viewBox="0 0 24 24"><path d="M12 3.500 5 6v5.500c0 4.500 3 7.500 7 9 4-1.500 7-4.500 7-9V6z"/></symbol>
+  <symbol id="bateria" viewBox="0 0 24 24"><path d="M3.500 8h15v8h-15zM21 10.500v3M6 10.500v3M9 10.500v3"/></symbol>
+  <symbol id="ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></symbol>
   <symbol id="seta" viewBox="0 0 24 24"><path d="m9 5.500 6.500 6.500L9 18.500"/></symbol>
   <symbol id="cadeado" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></symbol>
   <symbol id="certo" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
@@ -59,8 +71,10 @@
       <div class="pg controles" data-pg="controles">
         <div class="dupla"><button class="tg" data-radio="wifi"><svg><use href="#wifi"/></svg><span><b>Wi-Fi</b><small></small></span></button><button class="abre" data-ir="redes" aria-label="Escolher a rede Wi-Fi" title="Escolher a rede"><svg><use href="#seta"/></svg></button></div>
         <button class="tg" data-radio="bluetooth"><svg><use href="#bt"/></svg><span><b>Bluetooth</b><small></small></span></button>
+        <div class="quatro"><button class="tg" data-botao="aviao"><svg><use href="#aviao"/></svg><span><b>Modo avião</b><small></small></span></button><button class="tg" data-botao="luz"><svg><use href="#luz"/></svg><span><b>Luz noturna</b><small></small></span></button><button class="tg" data-botao="foco"><svg><use href="#foco"/></svg><span><b>Foco</b><small></small></span></button><button class="tg" data-botao="hotspot"><svg><use href="#hotspot"/></svg><span><b>Hotspot</b><small></small></span></button></div>
         <div class="sl" data-nivel="volume"><button aria-label="Silenciar" title="Silenciar"><svg><use href="#vol"/></svg></button><input type="range" aria-label="Volume"><output></output></div>
         <div class="sl" data-nivel="brilho"><span><svg><use href="#sol"/></svg></span><input type="range" aria-label="Brilho do monitor"><output></output></div>
+        <div class="atalhos"><button data-atalho="captura" title="Capturar um pedaço da tela"><svg><use href="#captura"/></svg>Capturar</button><button data-atalho="projetar" title="Usar outra tela"><svg><use href="#projetar"/></svg>Projetar</button><button data-atalho="transmitir" title="Conectar a uma TV ou caixa sem fio"><svg><use href="#transmitir"/></svg>Transmitir</button><button data-atalho="compartilhar" title="Compartilhar com PCs por perto"><svg><use href="#compartilhar"/></svg>Enviar</button><button data-atalho="local" title="Localização"><svg><use href="#local"/></svg>Localização</button><button data-atalho="vpn" title="VPN"><svg><use href="#vpn"/></svg>VPN</button><button data-atalho="som" title="Escolher a saída de som"><svg><use href="#vol"/></svg>Som</button><button data-atalho="bateria" title="Economia de bateria"><svg><use href="#bateria"/></svg>Bateria</button><button data-atalho="ajustes" title="Todas as configurações do Windows"><svg><use href="#ajustes"/></svg>Ajustes</button></div>
       </div>
       <div class="pg redes" data-pg="redes">
         <div class="topo"><button data-ir="controles" aria-label="Voltar aos controles"><svg><use href="#seta"/></svg></button><b>Redes Wi-Fi</b><small id="procura">Procurando…</small></div>

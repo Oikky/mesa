@@ -19,6 +19,10 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(iniciar);
 
 /* ---------- escolhas guardadas ---------- */
+const ATALHOS = { // telas do proprio Windows
+  captura: 'ms-screenclip:', transmitir: 'ms-settings-connectabledevices:devicediscovery', compartilhar: 'ms-settings:crossdevice',
+  local: 'ms-settings:privacy-location', vpn: 'ms-settings:network-vpn', som: 'ms-settings:sound', bateria: 'ms-settings:batterysaver', ajustes: 'ms-settings:'
+};
 const ESTILOS = { mesa: 'Área de trabalho', vidro: 'Vidro' };
 const arquivo = () => path.join(app.getPath('userData'), 'escolhas.json');
 let escolhas = { estilo: 'mesa', iniciar: null, silencio: false };
@@ -89,7 +93,7 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|aviso (abrir|tirar|limpar) \d+|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|aviso (abrir|tirar|limpar) \d+(,\d+)*|botao (foco [012]|(aviao|luz|hotspot) [01])|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
   ipcMain.on('silencio', (_e, s) => guardar({ silencio: s === true }));
@@ -97,6 +101,10 @@ function iniciar() {
   ipcMain.on('foco', (_e, sim) => { // so para digitar a senha do Wi-Fi
     win.setFocusable(!!sim); win.setSkipTaskbar(true);
     if (sim) win.focus();
+  });
+  ipcMain.on('abrir', (_e, k) => {
+    if (k === 'projetar') spawn(path.join(process.env.SystemRoot, 'System32', 'DisplaySwitch.exe'), { stdio: 'ignore' }).on('error', () => {});
+    else if (Object.hasOwn(ATALHOS, k)) shell.openExternal(ATALHOS[k]);
   });
   ipcMain.on('redes-windows', () => shell.openExternal('ms-availablenetworks:'));
   ipcMain.on('avisos-windows', () => shell.openExternal('ms-settings:privacy-notifications'));

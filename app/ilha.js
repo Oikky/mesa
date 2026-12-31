@@ -10,7 +10,7 @@ function estado(s) {
   clearTimeout(some);
   st = s;
   if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
-  const [w, h0, r] = TAM[s], h = s === 'aberta' && (pagina === 'redes' || pagina === 'avisos' && avisos?.length > 2) ? 370 : h0;
+  const [w, h0, r] = TAM[s], h = s !== 'aberta' ? h0 : pagina === 'controles' ? 356 : pagina === 'redes' || pagina === 'avisos' && avisos?.length > 2 ? 370 : h0;
   if (s === 'aberta') raiz.setProperty('--alt', h + 'px');
   raiz.setProperty('--w', w + 'px'); raiz.setProperty('--h', h + 'px'); raiz.setProperty('--r', r + 'px');
   isl.dataset.st = s;
@@ -191,6 +191,7 @@ ilha.aoWindows(m => {
   else if (m.tipo === 'capa') capa(m.dados, m.app);
   else if (m.tipo === 'radios') radios(m);
   else if (m.tipo === 'redes') { redes = m.lista; $('#procura').hidden = !m.procurando; listar(); }
+  else if (m.tipo === 'botoes') botoes(m);
   else if (m.tipo === 'avisos') { avisos = m.lista; listarAvisos(); }
   else if (m.tipo === 'icone') { icones[m.app] = m.dados; listarAvisos(); }
   else if (m.tipo === 'chegou') chegou(m.lista);
@@ -239,6 +240,32 @@ $$('[data-nivel]').forEach(l => {
   };
   l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));
 });
+
+/* ---------- botoes da central do Windows ---------- */
+const FOCO = ['Desligado', 'Só prioridade', 'Só alarmes'], botao = {};
+let mexiBotao = 0;
+function botoes(m) {
+  if (m.pronto) mexiBotao = 0;
+  if (Date.now() < mexiBotao) return; // espera o Windows terminar a mudanca
+  for (const b of $$('[data-botao]')) {
+    const k = b.dataset.botao, v = botao[k] = m[k];
+    b.disabled = v === null;
+    b.setAttribute('aria-pressed', v > 0);
+    b.querySelector('small').textContent = v === null ? 'Indisponível' : k === 'foco' ? FOCO[v] : v ? 'Ligado' : 'Desligado';
+  }
+  // PC sem bateria mostra o atalho de som no lugar
+  $('[data-atalho=bateria]').hidden = m.bateria === null; $('[data-atalho=som]').hidden = m.bateria !== null;
+  $('[data-atalho=bateria]').lastChild.textContent = m.bateria + '%';
+}
+$$('[data-botao]').forEach(b => b.onclick = () => {
+  const k = b.dataset.botao, v = k === 'foco' ? (botao.foco + 1) % 3 : 1 - botao[k];
+  const agora = { ...botao, bateria: $('[data-atalho=bateria]').hidden ? null : parseInt($('[data-atalho=bateria]').textContent), [k]: v };
+  mexiBotao = 0; botoes(agora);
+  mexiBotao = Date.now() + (k === 'hotspot' ? 20000 : 3000);
+  if (k === 'hotspot') b.querySelector('small').textContent = 'Aguarde…';
+  ilha.comando(`botao ${k} ${v}`);
+});
+$$('[data-atalho]').forEach(b => b.onclick = () => { estado('repouso'); setTimeout(ilha.abrir, b.dataset.atalho === 'captura' ? 450 : 0, b.dataset.atalho); });
 
 /* ---------- redes Wi-Fi ---------- */
 let redes = [], conectando = null, erro = {}, repetir;
@@ -348,7 +375,7 @@ function chegou(lista) {
   estado('aviso');
 }
 $('.chegou').onclick = () => { estado('aberta'); aba('avisos'); };
-$('#limpar').onclick = () => ilha.comando('aviso limpar 0');
+$('#limpar').onclick = () => { if (avisos?.length) ilha.comando('aviso limpar ' + avisos.map(a => a.id).join(',')); };
 function calar(s) {
   silencio = s;
   const b = $('.topo .calar');

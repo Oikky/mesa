@@ -95,7 +95,14 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .abre{display:grid;place-items:center;border-radius:5px 14px 14px 5px;background:rgb(255 255 255/.1);transition:background .2s}
 .abre:hover{background:rgb(255 255 255/.24)}
 .abre svg{transition:transform .2s}.abre:hover svg{transform:translateX(2px)}
-.controles{row-gap:16px}
+.controles{row-gap:12px}
+.quatro{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.quatro .tg{gap:10px;padding:0 12px;font-size:13px}.quatro small{font-size:11.5px}
+.tg:disabled{opacity:.45;pointer-events:none}
+.atalhos{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0 -6px}
+.atalhos button{display:grid;justify-items:center;gap:5px;padding:8px 0 7px;border-radius:12px;font-size:11.5px;line-height:1.2}
+.atalhos button:hover{background:rgb(255 255 255/.14)}
+[hidden]{display:none!important}
 .redes,.avisos{grid-template-rows:32px 1fr;gap:8px}
 .topo{display:flex;gap:8px;align-items:center}
 .topo b{font-size:15px;font-weight:600}.topo small{margin-left:auto;opacity:.86;font-size:12px}
