@@ -188,8 +188,8 @@ def clicar(chave, botao):
     u.SetThreadDpiAwarenessContext(antes)
     bandeja.clique = (p.x, p.y)
     u.GetWindowThreadProcessId(i["hwnd"], ctypes.byref(pid))
-    u.keybd_event(0x12, 0, 0, 0)  # como em janelas.abrir: sem isso o programa não pode vir pra frente
-    u.keybd_event(0x12, 0, 2, 0)
+    u.keybd_event(0xE8, 0, 0, 0)  # como em janelas.abrir: sem isso o programa não pode vir pra frente
+    u.keybd_event(0xE8, 0, 2, 0)
     u.AllowSetForegroundWindow(pid.value)
     if botao == "dir":  # sem ser a janela da frente, o menu não fecha ao clicar fora (e o de outro programa fica junto)
         u.SetForegroundWindow(ctypes.c_void_p(i["hwnd"]))

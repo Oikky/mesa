@@ -1,3 +1,5 @@
+import pytest
+
 import manete
 from manete import BOTOES as B
 
@@ -58,3 +60,34 @@ def test_analogico_e_os_dois_do_meio():
     assert manete.junta(0, 9000, 9000) == 0  # folga do analógico parado
     assert manete.junta(manete.VIEW_MENU, 0, 0) == B["guia"]
     assert manete.junta(B["start"], 0, 0) == B["start"]
+
+
+def test_manete_que_some_segurando_o_a_solta_o_mouse(monkeypatch):
+    ev, agora = [], [0]
+
+    def le(i, ref):
+        if i or agora[0] > 3:  # só a primeira, e só na primeira volta
+            return 1167
+        ref._obj.botoes = B["a"]
+        return 0
+
+    def relogio():
+        agora[0] += 3  # cada volta já cai numa procura nova
+        return agora[0]
+
+    class Fim(Exception):
+        pass
+
+    def dorme(s):
+        if s == 1:  # sem manete ligada
+            raise Fim
+
+    mouse = manete.Mouse(lambda *a: ev.append(a), lambda vk: None)
+    monkeypatch.setattr(manete.ctypes, "WinDLL", lambda nome: {100: le})
+    monkeypatch.setattr(manete, "Mouse", lambda: mouse)
+    monkeypatch.setattr(manete.time, "monotonic", relogio)
+    monkeypatch.setattr(manete.time, "sleep", dorme)
+    agora[0] = -3
+    with pytest.raises(Fim):
+        manete._rodar(lambda: "", lambda *a: None, lambda: None)
+    assert ev == [(0x2,), (0x4,)]

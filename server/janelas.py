@@ -202,8 +202,10 @@ def _app(h, pid, exe):
     try:
         if ctypes.WinDLL("shell32").SHGetPropertyStoreForWindow(ctypes.c_void_p(h), ctypes.byref(IPropertyStore._iid_), ctypes.byref(loja)) == 0:
             v = loja.GetValue(_CHAVE)
-            if v.vt == 31 and v.GetValue():
-                return v.GetValue()
+            ident = v.GetValue() if v.vt == 31 else ""
+            v.clear()  # o texto é alocado pelo COM; já veio copiado
+            if ident:
+                return ident
     except OSError:  # a janela fechou no meio
         pass
     return _app_do_processo(pid, exe) if "\\WindowsApps\\" in exe else ""
@@ -292,8 +294,8 @@ def abrir(chave):
     else:
         if u.IsIconic(h):
             u.ShowWindow(h, 9)
-        u.keybd_event(0x12, 0, 0, 0)  # o Windows só deixa trazer pra frente quem "acabou de usar o teclado"
-        u.keybd_event(0x12, 0, 2, 0)
+        u.keybd_event(0xE8, 0, 0, 0)  # o Windows só deixa trazer pra frente quem "acabou de usar o teclado"; o Alt abriria o menu
+        u.keybd_event(0xE8, 0, 2, 0)
         u.SetForegroundWindow(h)
     return False
 

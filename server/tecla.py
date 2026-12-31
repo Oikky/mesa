@@ -16,14 +16,15 @@ class Win:
     def __init__(self):
         self.apertada = self.sozinha = False
 
-    def tecla(self, vk, desce):
-        """True quando o Win acabou de ser solto sem nenhuma outra tecla no meio."""
+    def tecla(self, vk, desce, ja=True):
+        """True quando o Win acabou de ser solto sem nenhuma outra tecla no meio.
+        `ja`: o Win já estava apertado antes deste aperto (senão o soltar anterior se perdeu, como no Win+L)."""
         if vk not in WIN:
             if desce:
                 self.sozinha = False
             return False
         if desce:
-            if not self.apertada:
+            if not self.apertada or not ja:
                 self.apertada = self.sozinha = True
             return False
         foi = self.apertada and self.sozinha
@@ -90,7 +91,8 @@ def _rodar(ativo, abrir, ativo_tab, tab, ativo_num, num, ativo_alt, alt):
             k = ctypes.cast(dados, ctypes.POINTER(KBD)).contents
             desce = msg in (0x100, 0x104)
             simulada = k.flags & 0x10
-            soltou = not simulada and estado.tecla(k.vk, desce)
+            # dentro do gancho o Windows ainda não anotou esta tecla: apertada() diz como estava antes dela
+            soltou = not simulada and estado.tecla(k.vk, desce, k.vk in WIN and any(map(apertada, WIN)))
             n = numero(k.vk)
             if not simulada and (n or k.vk == 0x09):
                 # pergunta ao Windows se o Win está mesmo apertado: um Win+L pode comer o soltar

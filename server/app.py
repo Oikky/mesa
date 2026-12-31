@@ -94,6 +94,14 @@ desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima
 loop: asyncio.AbstractEventLoop | None = None
 
 
+async def envia(ws, texto):
+    """Resposta que saiu depois de um await longo: se a página já fechou, não há pra quem mandar."""
+    try:
+        await ws.send_text(texto)
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+
+
 async def broadcast(msg: dict):
     data = json.dumps(msg, separators=(",", ":"))
     # medidor de volume não vai pras telas do PC: redesenhar 25x por segundo travava o mouse
@@ -241,7 +249,7 @@ async def panel_data(key):
 
 
 async def send_panel(ws, key):
-    await ws.send_text(json.dumps({"t": "panel", "d": {"app": key, "data": await panel_data(key)}}))
+    await envia(ws, json.dumps({"t": "panel", "d": {"app": key, "data": await panel_data(key)}}))
 
 
 def system_action(action):
@@ -366,6 +374,7 @@ class Manete:
     def __init__(self):
         self.paginas, self.abertas = {}, set()  # nome -> ws; "menu"/"palco" abertos agora
         self.area, self.barra, self.tela, self.usando, self.escrevendo = False, False, "meio", False, False
+        self.segura = None  # a página que recebeu o A apertado e ainda não o soltar
 
     def base(self):
         if self.escrevendo:  # o teclado na tela mora na barra e pega todos os botões
@@ -379,6 +388,12 @@ class Manete:
                 await ws.send_text(json.dumps({"t": "manete", "d": {"b": b, "d": d}}))
             except Exception:
                 self.paginas.pop(nome, None)
+
+    async def solta(self):
+        """A página vai deixar de receber a manete: sem isso o "segure pra desligar" dela dispara sozinho."""
+        if self.segura:
+            nome, self.segura = self.segura, None
+            await self.manda(nome, "some")
 
     async def larga_barra(self):
         if self.barra:
@@ -401,11 +416,13 @@ class Manete:
     async def mudou(self):
         if not self.base():
             await self.larga_barra()
+            await self.solta()
 
     async def botao(self, b, desce):
         base = self.base()
         if b == "guia":
             self.usando = True
+            await self.solta()
             await self.larga_barra()
             if self.escrevendo:
                 await self.teclado(False)
@@ -426,6 +443,7 @@ class Manete:
             if not desce:
                 return
             self.usando = True
+            await self.solta()
             await self.larga_barra()
             if base in ("menu", "palco"):  # fecha uma e abre a outra
                 await self.manda(base, "fecha")
@@ -436,7 +454,10 @@ class Manete:
                 self.tela = telas[(telas.index(base) + (1 if b == "rb" else -1)) % len(telas)] if base in telas else "meio"
                 await self.manda(self.tela, "entra")
         else:
-            await self.manda("barra" if self.barra else base, b, desce)
+            nome = "barra" if self.barra else base
+            if b == "a":  # quem recebeu o apertar recebe o soltar, mesmo que outra tela tenha aberto no meio
+                nome, self.segura = (nome, nome) if desce else (self.segura or nome, None)
+            await self.manda(nome, b, desce)
 
     async def recebe(self, ws, msg):
         a, nome = msg.get("a"), next((n for n, w in self.paginas.items() if w is ws), None)
@@ -467,6 +488,10 @@ class Manete:
             self.abertas.discard(n)
             if n == "barra":
                 self.escrevendo = self.barra = False
+            if n == self.tela:  # o monitor dela desligou: a manete volta pra do meio
+                self.tela = "meio"
+            if n == self.segura:
+                self.segura = None
 
 
 controle = Manete()
@@ -529,6 +554,15 @@ async def manda_palco(volta):
 
 # o botão direito no fundo das telas do PC
 SISTEMA = {"area": "shell:Desktop", "terminal": "wt.exe", "tela": "ms-settings:display", "som": "ms-settings:sound", "wifi": "ms-settings:network-wifi", "bluetooth": "ms-settings:bluetooth", "tarefas": "taskmgr.exe"}
+
+
+def abre_sistema(alvo):
+    try:
+        os.startfile(alvo)
+    except FileNotFoundError:
+        if alvo != "wt.exe":
+            raise
+        os.startfile("powershell.exe", cwd=Path.home())  # Windows 10 sem o Terminal
 
 
 def muda_barra(app):
@@ -781,7 +815,7 @@ async def send_suggest(ws, pad_id):
             d = None
     except Exception as e:
         d = {"sections": [], "note": f"Não deu pra ler: {e}"}
-    await ws.send_text(json.dumps({"t": "suggest", "d": {"id": pad_id, "kind": k, **(d or {})}}))
+    await envia(ws, json.dumps({"t": "suggest", "d": {"id": pad_id, "kind": k, **(d or {})}}))
 
 
 async def abre_video(vid):
@@ -815,7 +849,7 @@ async def run_suggest(ws, pad_id, item):
         res = {"id": pad_id, "ok": True}
     except Exception as e:
         res = {"id": pad_id, "ok": False, "error": str(e)}
-    await ws.send_text(json.dumps({"t": "padResult", "d": res}))
+    await envia(ws, json.dumps({"t": "padResult", "d": res}))
 
 
 async def run_pad(ws, pad_id, force=False):
@@ -826,14 +860,14 @@ async def run_pad(ws, pad_id, force=False):
         key = pad_app(pad)
         # app já aberto: em vez de abrir de novo, mostra o painel dele (fila, call, volume...)
         if key and not force and await asyncio.to_thread(app_running, key):
-            await ws.send_text(json.dumps({"t": "padResult", "d": {"id": pad_id, "ok": True, "panel": key}}))
+            await envia(ws, json.dumps({"t": "padResult", "d": {"id": pad_id, "ok": True, "panel": key}}))
             await send_panel(ws, key)
             return
         await asyncio.to_thread(pads.run, pad, mixer)
         res = {"id": pad_id, "ok": True, "app": key}
     except Exception as e:
         res = {"id": pad_id, "ok": False, "error": str(e)}
-    await ws.send_text(json.dumps({"t": "padResult", "d": res}))
+    await envia(ws, json.dumps({"t": "padResult", "d": res}))
 
 
 app = FastAPI(lifespan=lifespan)
@@ -884,225 +918,231 @@ async def serve_client(ws: WebSocket):
         await ws.send_text(json.dumps({"t": "desk", "d": {**desk.load(), "noru": noru.AQUI, "capsula": desk.CAPSULA.exists(), "ilha": desk.ILHA.exists()}}))
         await ws.send_text(json.dumps({"t": "bat", "d": battery_state()}))
         while True:
-            msg = json.loads(await ws.receive_text())
-            t = msg.get("t")
-            if t == "vol":
-                mixer.set_volume(msg["id"], msg["v"])
-            elif t == "rta":  # o tablet abriu/fechou o Clock
-                rta.want(ws, bool(msg.get("on")))
-            elif t == "bal":
-                mixer.set_balance(msg["id"], msg["b"])
-            elif t == "eq":
-                await broadcast({"t": "eq", "d": equalizer.set(msg.get("bands"), msg.get("on"))})
-            elif t == "mute":
-                mixer.set_mute(msg["id"], msg["m"])
-            elif t == "teq" and ws in desk_clients:  # EQ do teclado: só a tela do PC (mexe no som ao ouvir)
-                await ws.send_text(json.dumps({"t": "teq", "d": teclado.painel(msg, ws)}))
-            elif t == "teclado":  # botão na capa do widget do PC
-                teclado.modo(msg.get("capa"))
-                await broadcast({"t": "teclado", "d": teclado.estado()})
-            elif t == "media" and ws in desk_clients and tablet.estado["mostrando"]:
-                tablet.pedir(msg.get("a"))
-            elif t == "media":
-                asyncio.create_task(media.command(msg["a"], msg.get("v")))
-            elif t == "default":
-                mixer.set_default(msg["device"])
-            elif t == "defaultmic":
-                mixer.set_default_mic(msg["device"])
-            elif t == "route":
-                mixer.route(msg["id"], msg.get("device"))
-            elif t == "pad":
-                asyncio.create_task(run_pad(ws, msg["id"], bool(msg.get("force"))))
-            elif t == "suggest":
-                asyncio.create_task(send_suggest(ws, str(msg.get("id") or "")))
-            elif t == "suggestGo":
-                asyncio.create_task(run_suggest(ws, str(msg.get("id") or ""), msg.get("item") or {}))
-            elif t == "panel":
-                asyncio.create_task(send_panel(ws, str(msg.get("app") or "")))
-            elif t == "ytplay":
-                q = video.queue()
-                if q and msg.get("id"):
-                    await send_ext({"cmd": "ytplay", "tab": q["tab"], "id": str(msg["id"])})
-            elif t == "tabsink":
-                tb = tabs.get(str(msg.get("id") or ""))
-                if tb:
-                    await send_ext({"cmd": "tabsink", "tab": tb["tab"], "name": str(msg.get("device") or "")[:200]})
-            elif t in ("tabvol", "tabmute", "tabbal"):
-                tb = tabs.get(str(msg.get("id") or ""))
-                if tb:
-                    if t == "tabbal":
-                        tb["bal"] = min(1.0, max(-1.0, float(msg.get("b") or 0)))
-                        await send_ext({"cmd": "tabbal", "tab": tb["tab"], "b": tb["bal"]})
-                    elif t == "tabvol":
-                        tb["vol"] = min(1.0, max(0.0, float(msg.get("v") or 0)))
-                        await send_ext({"cmd": "tabvol", "tab": tb["tab"], "v": tb["vol"]})
-                    else:
-                        await send_ext({"cmd": "tabmute", "tab": tb["tab"], "m": bool(msg.get("m"))})
-            elif t == "spplay":
-                async def sp_play(uri=msg.get("uri"), ctx=msg.get("context")):
-                    try:
-                        await asyncio.to_thread(spotify.play, uri, ctx)
-                        await asyncio.sleep(0.6)
-                    except SpotifyError as e:
-                        await ws.send_text(json.dumps({"t": "toast", "d": str(e)}))
-                    await send_panel(ws, "spotify")
-                asyncio.create_task(sp_play())
-            elif t == "spskip":
-                async def sp_skip(n=msg.get("n") or 1):
-                    try:
-                        await asyncio.to_thread(spotify.skip, n)
-                        await asyncio.sleep(0.6)
-                    except SpotifyError as e:
-                        await ws.send_text(json.dumps({"t": "toast", "d": str(e)}))
-                    await send_panel(ws, "spotify")
-                asyncio.create_task(sp_skip())
-            elif t == "splogin":
-                # abre o login do Spotify no navegador do próprio notebook
-                os.startfile(f"http://127.0.0.1:{HTTP_PORT}/spotify/login")
-            elif t == "dcauth":
-                discord.authorize()
-            elif t == "dcuser":
-                discord.set_user(str(msg.get("user")), msg.get("volume"), msg.get("mute"))
-            elif t == "dcio":
-                discord.set_io(str(msg.get("kind")), msg.get("device"), msg.get("volume"))
-            elif t == "dcself":
-                discord.set_self(msg.get("mute"), msg.get("deaf"))
-            elif t == "system":
-                a = msg.get("a")
-                # reiniciar e desligar só com confirmação (o tablet manda depois de segurar o botão)
-                if a == "lock" or (a in ("restart", "shutdown") and msg.get("confirm") is True):
-                    await asyncio.to_thread(system_action, a)
-            elif t == "deskSave":
-                desk.save(msg.get("tela"), msg.get("items"))
-            elif t == "luzes" and ws in desk_clients:
-                if desk.luzes(msg.get("modo")):
-                    await to_desk("luzes", msg["modo"])
-            elif t == "layout" and ws in desk_clients:
-                if desk.layout(msg.get("nome")):
-                    await to_desk("layout", msg["nome"])
-            elif t == "capsula" and ws in desk_clients and msg.get("a") == "entrei":
-                capsula_clients.add(ws)
-            elif t == "capsula" and ws in desk_clients:
-                desk.liga(desk.CAPSULA, msg.get("v") is True)
-                await to_desk("capsula", desk.CAPSULA.exists())
-            elif t == "ilha" and ws in desk_clients:
-                desk.liga(desk.ILHA, msg.get("v") is True)
-                await to_desk("ilha", desk.ILHA.exists())
-            elif t == "visto" and ws in desk_clients:
-                if any(v["id"] == msg.get("id") for v in suggest.vistos()):
-                    await abre_video(msg["id"])
-            elif t == "busca" and ws in desk_clients:
-                if url := desk.endereco(msg.get("q")):
-                    await asyncio.to_thread(os.startfile, url)
-            elif t == "noru-rect" and ws in desk_clients:
-                noru.rect(msg)
-            elif t == "noru-cores" and ws in desk_clients:
-                noru.cores(msg.get("cores"))
-            elif t == "apps" and ws in desk_clients:
-                a, ident = msg.get("a"), str(msg.get("id"))
-                if a == "abrir":
-                    await asyncio.to_thread(menu.abrir, ident)
-                    continue
-                if a in ("admin", "local", "desinstalar"):
-                    await asyncio.to_thread(menu.opcao, a, ident)
-                    continue
-                if a == "barra":
-                    await asyncio.to_thread(muda_barra, ident)
-                elif a == "fixar" and menu.conhecido(ident):
-                    menu.fixar(ident)
-                elif a == "entrei":
-                    menu_clients.add(ws)
-                    if not menu.apps:
-                        await asyncio.to_thread(menu.ler)
-                elif a == "atualizar":  # abriu a tela: pode ter programa novo. Demora ~1 s: não segura os cliques
-                    tarefa_apps[:] = [asyncio.create_task(rele_apps())]
-                    continue
-                await manda_apps()
-            elif t == "luz" and ws in desk_clients:
-                m = msg.get("mon")
-                if isinstance(m, list) and len(m) == 4 and all(type(n) in (int, float) for n in m):
-                    luz_clients[ws] = [m, False]
-            elif t == "sinal" and ws in desk_clients:
-                sinal_clients.add(ws)
-            elif t == "digita" and ws in desk_clients:
-                janelas.digita(msg.get("c") or "", msg.get("k"))
-            elif t == "manete" and ws in desk_clients:
-                await controle.recebe(ws, msg)
-            elif t == "troca" and ws in desk_clients:
-                troca_clients.add(ws)
-            elif t == "palco" and ws in desk_clients:
-                palco_clients.add(ws)
-            elif t == "barra" and ws in desk_clients:
-                a = msg.get("a")
-                if a == "entrei":
-                    barra_clients.add(ws)
-                elif a == "previa":
-                    await ws.send_text(json.dumps({"t": "previa", "d": await asyncio.to_thread(janelas.previa, str(msg.get("id")), media.snapshot(), tabs.list)}))
-                elif a == "abrir":
-                    await abre_barra(str(msg.get("id")))
-                elif a == "nova":
-                    await asyncio.to_thread(janelas.nova, str(msg.get("id")))
-                elif a == "bandeja":
-                    bandeja.clicar(str(msg.get("id")), msg.get("b"))
-                elif a == "fechar":
-                    janelas.fechar(str(msg.get("id")))
-                elif a in ("alternar", "ordem"):
-                    if a == "ordem":
-                        janelas.ordena([str(i) for i in msg.get("ids") or []])
-                    else:
-                        janelas.alterna(str(msg.get("id")))
+            texto = await ws.receive_text()
+            try:  # uma mensagem que falha só perde ela mesma, não a tela inteira
+                msg = json.loads(texto)
+                t = msg.get("t")
+                if t == "vol":
+                    mixer.set_volume(msg["id"], msg["v"])
+                elif t == "rta":  # o tablet abriu/fechou o Clock
+                    rta.want(ws, bool(msg.get("on")))
+                elif t == "bal":
+                    mixer.set_balance(msg["id"], msg["b"])
+                elif t == "eq":
+                    await broadcast({"t": "eq", "d": equalizer.set(msg.get("bands"), msg.get("on"))})
+                elif t == "mute":
+                    mixer.set_mute(msg["id"], msg["m"])
+                elif t == "teq" and ws in desk_clients:  # EQ do teclado: só a tela do PC (mexe no som ao ouvir)
+                    await ws.send_text(json.dumps({"t": "teq", "d": teclado.painel(msg, ws)}))
+                elif t == "teclado":  # botão na capa do widget do PC
+                    teclado.modo(msg.get("capa"))
+                    await broadcast({"t": "teclado", "d": teclado.estado()})
+                elif t == "media" and ws in desk_clients and tablet.estado["mostrando"]:
+                    tablet.pedir(msg.get("a"))
+                elif t == "media":
+                    asyncio.create_task(media.command(msg["a"], msg.get("v")))
+                elif t == "default":
+                    mixer.set_default(msg["device"])
+                elif t == "defaultmic":
+                    mixer.set_default_mic(msg["device"])
+                elif t == "route":
+                    mixer.route(msg["id"], msg.get("device"))
+                elif t == "pad":
+                    asyncio.create_task(run_pad(ws, msg["id"], bool(msg.get("force"))))
+                elif t == "suggest":
+                    asyncio.create_task(send_suggest(ws, str(msg.get("id") or "")))
+                elif t == "suggestGo":
+                    asyncio.create_task(run_suggest(ws, str(msg.get("id") or ""), msg.get("item") or {}))
+                elif t == "panel":
+                    asyncio.create_task(send_panel(ws, str(msg.get("app") or "")))
+                elif t == "ytplay":
+                    q = video.queue()
+                    if q and msg.get("id"):
+                        await send_ext({"cmd": "ytplay", "tab": q["tab"], "id": str(msg["id"])})
+                elif t == "tabsink":
+                    tb = tabs.get(str(msg.get("id") or ""))
+                    if tb:
+                        await send_ext({"cmd": "tabsink", "tab": tb["tab"], "name": str(msg.get("device") or "")[:200]})
+                elif t in ("tabvol", "tabmute", "tabbal"):
+                    tb = tabs.get(str(msg.get("id") or ""))
+                    if tb:
+                        if t == "tabbal":
+                            tb["bal"] = min(1.0, max(-1.0, float(msg.get("b") or 0)))
+                            await send_ext({"cmd": "tabbal", "tab": tb["tab"], "b": tb["bal"]})
+                        elif t == "tabvol":
+                            tb["vol"] = min(1.0, max(0.0, float(msg.get("v") or 0)))
+                            await send_ext({"cmd": "tabvol", "tab": tb["tab"], "v": tb["vol"]})
+                        else:
+                            await send_ext({"cmd": "tabmute", "tab": tb["tab"], "m": bool(msg.get("m"))})
+                elif t == "spplay":
+                    async def sp_play(uri=msg.get("uri"), ctx=msg.get("context")):
+                        try:
+                            await asyncio.to_thread(spotify.play, uri, ctx)
+                            await asyncio.sleep(0.6)
+                        except SpotifyError as e:
+                            await envia(ws, json.dumps({"t": "toast", "d": str(e)}))
+                        await send_panel(ws, "spotify")
+                    asyncio.create_task(sp_play())
+                elif t == "spskip":
+                    async def sp_skip(n=msg.get("n") or 1):
+                        try:
+                            await asyncio.to_thread(spotify.skip, n)
+                            await asyncio.sleep(0.6)
+                        except SpotifyError as e:
+                            await envia(ws, json.dumps({"t": "toast", "d": str(e)}))
+                        await send_panel(ws, "spotify")
+                    asyncio.create_task(sp_skip())
+                elif t == "splogin":
+                    # abre o login do Spotify no navegador do próprio notebook
+                    os.startfile(f"http://127.0.0.1:{HTTP_PORT}/spotify/login")
+                elif t == "dcauth":
+                    discord.authorize()
+                elif t == "dcuser":
+                    discord.set_user(str(msg.get("user")), msg.get("volume"), msg.get("mute"))
+                elif t == "dcio":
+                    discord.set_io(str(msg.get("kind")), msg.get("device"), msg.get("volume"))
+                elif t == "dcself":
+                    discord.set_self(msg.get("mute"), msg.get("deaf"))
+                elif t == "system":
+                    a = msg.get("a")
+                    # reiniciar e desligar só com confirmação (o tablet manda depois de segurar o botão)
+                    if a == "lock" or (a in ("restart", "shutdown") and msg.get("confirm") is True):
+                        await asyncio.to_thread(system_action, a)
+                elif t == "deskSave":
+                    desk.save(msg.get("tela"), msg.get("items"))
+                elif t == "luzes" and ws in desk_clients:
+                    if desk.luzes(msg.get("modo")):
+                        await to_desk("luzes", msg["modo"])
+                elif t == "layout" and ws in desk_clients:
+                    if desk.layout(msg.get("nome")):
+                        await to_desk("layout", msg["nome"])
+                elif t == "capsula" and ws in desk_clients and msg.get("a") == "entrei":
+                    capsula_clients.add(ws)
+                elif t == "capsula" and ws in desk_clients:
+                    desk.liga(desk.CAPSULA, msg.get("v") is True)
+                    await to_desk("capsula", desk.CAPSULA.exists())
+                elif t == "ilha" and ws in desk_clients:
+                    desk.liga(desk.ILHA, msg.get("v") is True)
+                    await to_desk("ilha", desk.ILHA.exists())
+                elif t == "visto" and ws in desk_clients:
+                    if any(v["id"] == msg.get("id") for v in suggest.vistos()):
+                        await abre_video(msg["id"])
+                elif t == "busca" and ws in desk_clients:
+                    if url := desk.endereco(msg.get("q")):
+                        await asyncio.to_thread(os.startfile, url)
+                elif t == "noru-rect" and ws in desk_clients:
+                    noru.rect(msg)
+                elif t == "noru-cores" and ws in desk_clients:
+                    noru.cores(msg.get("cores"))
+                elif t == "apps" and ws in desk_clients:
+                    a, ident = msg.get("a"), str(msg.get("id"))
+                    if a == "abrir":
+                        await asyncio.to_thread(menu.abrir, ident)
+                        continue
+                    if a in ("admin", "local", "desinstalar"):
+                        await asyncio.to_thread(menu.opcao, a, ident)
+                        continue
+                    if a == "barra":
+                        await asyncio.to_thread(muda_barra, ident)
+                    elif a == "fixar" and menu.conhecido(ident):
+                        menu.fixar(ident)
+                    elif a == "entrei":
+                        menu_clients.add(ws)
+                        if not menu.apps:
+                            await asyncio.to_thread(menu.ler)
+                    elif a == "atualizar":  # abriu a tela: pode ter programa novo. Demora ~1 s: não segura os cliques
+                        tarefa_apps[:] = [asyncio.create_task(rele_apps())]
+                        continue
                     await manda_apps()
-                elif a == "escolher":  # a tela de apps no modo "o que vai pra barra"
-                    await controle.larga_barra()
-                    await manda_menu({"t": "menu", "modo": "barra"})
-                elif a == "controles":  # o painel rápido; numa tarefa: os rádios levam 1 s e não seguram os cliques
-                    tarefa_controles.append(asyncio.create_task(mexe_controles(msg)))
-                    tarefa_controles[:] = [x for x in tarefa_controles if not x.done()]
-                elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
-                    await manda_menu({"t": "menu"})
-                elif a == "tecla":
-                    janelas.tecla(str(msg.get("k")))
-            elif t == "sistema" and ws in desk_clients and msg.get("a") in SISTEMA:
-                await asyncio.to_thread(os.startfile, SISTEMA[msg["a"]])
-            elif t == "jogo" and ws in desk_clients and msg.get("a"):
-                jogos.opcao(msg["a"], msg.get("id"))
-            elif t == "jogo" and ws in desk_clients:
-                await asyncio.to_thread(jogos.abrir, msg.get("id"))
-            elif t == "tarefa" and ws in desk_clients:
-                pcstats.marcar(msg.get("i"), msg.get("feita"))
-                await to_desk("tarefas", pcstats.tarefas())
-            elif t == "padSave":
-                pads.upsert(msg["d"])  # o watcher avisa todo mundo
-            elif t == "update":
-                if upd["behind"]:
-                    updates.run_update()  # o tablet reconecta e recarrega sozinho quando a Mesa volta
-            elif t == "padMove":
-                pads.move(int(msg["from"]), int(msg["to"]))  # o watcher avisa todo mundo
-            elif t == "padDelete":
-                pads.remove(msg["id"])
-            elif t == "chname":
-                # nome meu pro canal; vazio volta pro nome original
-                if msg.get("id"):
-                    icons.set_field(str(msg["id"])[:300], "name", str(msg.get("name") or "").strip()[:40])
-            elif t == "chhide":
-                if msg.get("id"):
-                    icons.set_field(str(msg["id"])[:300], "hidden", bool(msg.get("hidden")))
-            elif t == "chpin":
-                # fixo: o canal fica no mixer mesmo sem som (guarda nome/ícone pra quando o app fechar)
-                if msg.get("id"):
-                    key = str(msg["id"])[:300]
-                    on = bool(msg.get("pin"))
-                    icons.set_field(key, "pin", on)
-                    icons.set_field(key, "label", str(msg.get("label") or "")[:40] if on else None)
-                    icons.set_field(key, "img", str(msg.get("img") or "")[:30000] if on else None)
-            elif t == "chorder":
-                # ordem dos canais que eu arrumei arrastando (lista de chaves)
-                keys = [str(k)[:300] for k in (msg.get("keys") or [])[:80] if k]
-                icons.set_field("_order", "keys", keys or None)
-            elif t == "icon":
-                icon = str(msg.get("icon") or "")[:300]
-                if msg.get("id") and icon:
-                    icons.set_choice(str(msg["id"]), icon)  # o mixer manda o estado novo sozinho
+                elif t == "luz" and ws in desk_clients:
+                    m = msg.get("mon")
+                    if isinstance(m, list) and len(m) == 4 and all(type(n) in (int, float) for n in m):
+                        luz_clients[ws] = [m, False]
+                elif t == "sinal" and ws in desk_clients:
+                    sinal_clients.add(ws)
+                elif t == "digita" and ws in desk_clients:
+                    janelas.digita(msg.get("c") or "", msg.get("k"))
+                elif t == "manete" and ws in desk_clients:
+                    await controle.recebe(ws, msg)
+                elif t == "troca" and ws in desk_clients:
+                    troca_clients.add(ws)
+                elif t == "palco" and ws in desk_clients:
+                    palco_clients.add(ws)
+                elif t == "barra" and ws in desk_clients:
+                    a = msg.get("a")
+                    if a == "entrei":
+                        barra_clients.add(ws)
+                    elif a == "previa":
+                        await ws.send_text(json.dumps({"t": "previa", "d": await asyncio.to_thread(janelas.previa, str(msg.get("id")), media.snapshot(), tabs.list)}))
+                    elif a == "abrir":
+                        await abre_barra(str(msg.get("id")))
+                    elif a == "nova":
+                        await asyncio.to_thread(janelas.nova, str(msg.get("id")))
+                    elif a == "bandeja":
+                        bandeja.clicar(str(msg.get("id")), msg.get("b"))
+                    elif a == "fechar":
+                        janelas.fechar(str(msg.get("id")))
+                    elif a in ("alternar", "ordem"):
+                        if a == "ordem":
+                            janelas.ordena([str(i) for i in msg.get("ids") or []])
+                        else:
+                            janelas.alterna(str(msg.get("id")))
+                        await manda_apps()
+                    elif a == "escolher":  # a tela de apps no modo "o que vai pra barra"
+                        await controle.larga_barra()
+                        await manda_menu({"t": "menu", "modo": "barra"})
+                    elif a == "controles":  # o painel rápido; numa tarefa: os rádios levam 1 s e não seguram os cliques
+                        tarefa_controles.append(asyncio.create_task(mexe_controles(msg)))
+                        tarefa_controles[:] = [x for x in tarefa_controles if not x.done()]
+                    elif a == "tecla" and msg.get("k") == "inicio" and menu_clients:
+                        await manda_menu({"t": "menu"})
+                    elif a == "tecla":
+                        janelas.tecla(str(msg.get("k")))
+                elif t == "sistema" and ws in desk_clients and msg.get("a") in SISTEMA:
+                    await asyncio.to_thread(abre_sistema, SISTEMA[msg["a"]])
+                elif t == "jogo" and ws in desk_clients and msg.get("a"):
+                    jogos.opcao(msg["a"], msg.get("id"))
+                elif t == "jogo" and ws in desk_clients:
+                    await asyncio.to_thread(jogos.abrir, msg.get("id"))
+                elif t == "tarefa" and ws in desk_clients:
+                    pcstats.marcar(msg.get("i"), msg.get("feita"))
+                    await to_desk("tarefas", pcstats.tarefas())
+                elif t == "padSave":
+                    pads.upsert(msg["d"])  # o watcher avisa todo mundo
+                elif t == "update":
+                    if upd["behind"]:
+                        updates.run_update()  # o tablet reconecta e recarrega sozinho quando a Mesa volta
+                elif t == "padMove":
+                    pads.move(int(msg["from"]), int(msg["to"]))  # o watcher avisa todo mundo
+                elif t == "padDelete":
+                    pads.remove(msg["id"])
+                elif t == "chname":
+                    # nome meu pro canal; vazio volta pro nome original
+                    if msg.get("id"):
+                        icons.set_field(str(msg["id"])[:300], "name", str(msg.get("name") or "").strip()[:40])
+                elif t == "chhide":
+                    if msg.get("id"):
+                        icons.set_field(str(msg["id"])[:300], "hidden", bool(msg.get("hidden")))
+                elif t == "chpin":
+                    # fixo: o canal fica no mixer mesmo sem som (guarda nome/ícone pra quando o app fechar)
+                    if msg.get("id"):
+                        key = str(msg["id"])[:300]
+                        on = bool(msg.get("pin"))
+                        icons.set_field(key, "pin", on)
+                        icons.set_field(key, "label", str(msg.get("label") or "")[:40] if on else None)
+                        icons.set_field(key, "img", str(msg.get("img") or "")[:30000] if on else None)
+                elif t == "chorder":
+                    # ordem dos canais que eu arrumei arrastando (lista de chaves)
+                    keys = [str(k)[:300] for k in (msg.get("keys") or [])[:80] if k]
+                    icons.set_field("_order", "keys", keys or None)
+                elif t == "icon":
+                    icon = str(msg.get("icon") or "")[:300]
+                    if msg.get("id") and icon:
+                        icons.set_choice(str(msg["id"]), icon)  # o mixer manda o estado novo sozinho
+            except (WebSocketDisconnect, RuntimeError):  # conexão fechada: sai do laço
+                raise
+            except Exception as e:
+                print("[ws]", repr(e))
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
@@ -1384,7 +1424,7 @@ async def setup_page(req: Request):
 @setup.post("/pairing")
 async def pairing_toggle(req: Request):
     """Liga/desliga o código (só pela página de setup aberta no próprio notebook)."""
-    if not (req.client and req.client.host in ("127.0.0.1", "::1")
+    if not (from_this_pc(req)
             and pairing.same_origin(req.headers.get("origin"), req.headers.get("host"))):
         return Response(status_code=403)
     on = (await req.body()).decode() == "on=1"
@@ -1482,9 +1522,9 @@ async def ext_ws(ws: WebSocket):
 
 
 def local_only(req: Request):
-    """Pedido do próprio notebook, e não de um site aberto nele (esses mandam Origin http/https)."""
-    return (req.client is not None and req.client.host in ("127.0.0.1", "::1")
-            and pairing.from_extension(req.headers.get("origin")))
+    """Pedido do próprio notebook, e não de um site aberto nele (esses mandam Origin http/https,
+    ou um Host de fora apontando pro 127.0.0.1)."""
+    return from_this_pc(req) and pairing.from_extension(req.headers.get("origin"))
 
 
 @setup.get("/spotify/login")
@@ -1523,10 +1563,10 @@ async def desk_ws(ws: WebSocket):
     await ws.accept()
     desk_clients.add(ws)
     try:
-        await ws.send_text(json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
+        await envia(ws, json.dumps({"t": "tarefas", "d": pcstats.tarefas()}))
         if weather_now:
-            await ws.send_text(json.dumps({"t": "clima", "d": weather_now}))
-        await ws.send_text(json.dumps({"t": "jogos", "d": await asyncio.to_thread(prateleira)}))
+            await envia(ws, json.dumps({"t": "clima", "d": weather_now}))
+        await envia(ws, json.dumps({"t": "jogos", "d": await asyncio.to_thread(prateleira)}))
         await serve_client(ws)
     finally:
         desk_clients.discard(ws)
