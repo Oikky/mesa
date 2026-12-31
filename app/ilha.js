@@ -267,7 +267,8 @@ $$('[data-botao]').forEach(b => b.onclick = () => {
   if (k === 'hotspot') b.querySelector('small').textContent = 'Aguarde…';
   ilha.comando(`botao ${k} ${v}`);
 });
-$$('[data-atalho]').forEach(b => b.onclick = () => { estado('repouso'); setTimeout(ilha.abrir, b.dataset.atalho === 'captura' ? 450 : 0, b.dataset.atalho); });
+// a ilha termina de recolher antes de abrir a janela: as duas se mexendo juntas podem fazer o monitor piscar
+$$('[data-atalho]').forEach(b => b.onclick = () => { estado('repouso'); setTimeout(ilha.abrir, 550, b.dataset.atalho); });
 
 /* ---------- nome e senha do hotspot ---------- */
 let repetirHs, vistoHs;
