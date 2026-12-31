@@ -4,7 +4,16 @@
 param([switch]$Remover)
 $fundo = "$PSScriptRoot\fundo"
 $exe = "$fundo\node_modules\electron\dist\electron.exe"
-$we = "C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine"
+# o Wallpaper Engine pode estar em qualquer biblioteca da Steam (outro disco)
+$steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+if (-not $steam) { $steam = 'C:\Program Files (x86)\Steam' }
+$libs = @($steam)
+$vdf = "$steam\steamapps\libraryfolders.vdf"
+if (Test-Path $vdf) {
+    $libs += [regex]::Matches((Get-Content $vdf -Raw -Encoding UTF8), '"path"\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value.Replace('\\', '\') }
+}
+$we = $libs | ForEach-Object { "$_\steamapps\common\wallpaper_engine" } | Where-Object { Test-Path "$_\wallpaper64.exe" } | Select-Object -First 1
+if (-not $we) { $we = "$steam\steamapps\common\wallpaper_engine" }
 
 function Stop-Fundo {
     Get-CimInstance Win32_Process -Filter "Name='electron.exe'" |

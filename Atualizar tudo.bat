@@ -24,6 +24,8 @@ if not exist "%M%server\app.py" (
 set "MESA_DIR=%M%"
 cd /d "%M%"
 echo == Baixando a versao nova
+rem o Atualizar.bat precisa saber de onde partiu, senao acha que nada mudou
+for /f %%h in ('git rev-parse HEAD') do set "MESA_OLD=%%h"
 git pull --ff-only
 if errorlevel 1 (
   echo Nao deu pra baixar ^(veja a mensagem acima^).
@@ -32,6 +34,10 @@ if errorlevel 1 (
 )
 echo == Dependencias e reinicio
 call "%M%Atualizar.bat" --silencioso
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == Ligar sozinha no login
 powershell -NoProfile -ExecutionPolicy Bypass -File "%M%Iniciar com o Windows.ps1"
 echo.
