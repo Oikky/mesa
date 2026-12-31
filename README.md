@@ -14,6 +14,7 @@ Uma ilha flutuante para Windows 10/11, no topo da tela, com relógio, controles 
 - Dois estilos: Área de trabalho e Vidro
 - Data e hora
 - Música que está tocando no Windows: capa, cores, andamento e botões
+- Lista de redes Wi-Fi, com senha para as novas
 - Volume, Wi-Fi, Bluetooth e brilho do monitor principal (se ele aceitar comandos do PC)
 - Inicia junto com o Windows
 - Esconde-se com janela maximizada e some em tela cheia

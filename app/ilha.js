@@ -1,19 +1,22 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
 const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32] };
+let pagina = 'musica', digitando = null;
 let st = 'repouso', janela = 'livre', dentro = false, espera;
 
 /* ---------- estados ---------- */
 function estado(s) {
   clearTimeout(espera);
   st = s;
-  const [w, h, r] = TAM[s];
+  const [w, h0, r] = TAM[s], h = s === 'aberta' && pagina === 'redes' ? 370 : h0;
+  if (s === 'aberta') raiz.setProperty('--alt', h + 'px');
   raiz.setProperty('--w', w + 'px'); raiz.setProperty('--h', h + 'px'); raiz.setProperty('--r', r + 'px');
   isl.dataset.st = s;
   const parado = s === 'repouso';
   const sumida = janela === 'telacheia', escondida = janela === 'maximizada' && parado;
   isl.classList.toggle('escondida', escondida);
   isl.classList.toggle('sumida', sumida);
+  if (parado) { fecharSenha(); if (pagina === 'redes') aba('controles'); }
   // parte da janela que recebe o mouse
   ilha.area(sumida || isl.classList.contains('aquecendo') ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
   vidro(!sumida && !escondida);
@@ -22,14 +25,24 @@ ilha.aoMouse(d => {
   dentro = d;
   clearTimeout(espera);
   if (d && st === 'repouso') espera = setTimeout(estado, 70, 'mouse');
-  if (!d && st !== 'repouso') espera = setTimeout(estado, st === 'aberta' ? 700 : 280, 'repouso');
+  if (!d && st !== 'repouso' && !digitando) espera = setTimeout(estado, st === 'aberta' ? 700 : 280, 'repouso');
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
 
+const PAGINAS = ['musica', 'controles', 'redes', 'tema'], ABAS = ['musica', 'controles', 'tema'];
 $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
 function aba(k) {
-  $('.v.aberta').dataset.aba = k;
-  $$('[data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === k));
+  if (pagina === 'redes' && k !== 'redes') fecharSenha();
+  pagina = k;
+  const n = PAGINAS.indexOf(k), da = k === 'redes' ? 'controles' : k;
+  $$('.pg').forEach(p => {
+    const i = PAGINAS.indexOf(p.dataset.pg);
+    p.classList.toggle('atual', i === n); p.classList.toggle('antes', i < n);
+  });
+  $('.abas').style.setProperty('--aba', ABAS.indexOf(da));
+  $$('.abas [data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === da));
+  if (st === 'aberta') { estado('aberta'); if (!dentro && !digitando) espera = setTimeout(estado, 1500, 'repouso'); }
+  if (k === 'redes' && !isl.classList.contains('aquecendo')) procurar();
 }
 aba('musica');
 isl.oncontextmenu = e => { e.preventDefault(); ilha.menu(); };
@@ -77,7 +90,7 @@ function quadro() {
   if (!fluxo) return;
   const k = video.videoWidth / tela.largura;
   g.filter = 'blur(3px) brightness(.72) saturate(1.4)';
-  g.drawImage(video, (tela.largura - 760) / 2 * k, 0, 760 * k, 348 * k, 0, 0, cv.width, cv.height);
+  g.drawImage(video, (tela.largura - 760) / 2 * k, 0, 760 * k, 428 * k, 0, 0, cv.width, cv.height);
   cv.classList.add('on');
   video.requestVideoFrameCallback(quadro);
 }
@@ -173,6 +186,8 @@ ilha.aoWindows(m => {
   if (m.tipo === 'musica') musica(m);
   else if (m.tipo === 'capa') capa(m.dados, m.app);
   else if (m.tipo === 'radios') radios(m);
+  else if (m.tipo === 'redes') { redes = m.lista; $('#procura').hidden = !m.procurando; listar(); }
+  else if (m.tipo === 'conexao') conexao(m);
   else if (m.tipo === 'volume' || m.tipo === 'brilho') nivel(m);
   else if (m.tipo === 'janela') { janela = m.estado; estado(janela === 'telacheia' ? 'repouso' : st); }
 });
@@ -218,6 +233,69 @@ $$('[data-nivel]').forEach(l => {
   l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));
 });
 
+/* ---------- redes Wi-Fi ---------- */
+let redes = [], conectando = null, erro = {}, repetir;
+const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+const icone = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + n); s.append(u); return s; };
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+function procurar() {
+  clearInterval(repetir);
+  repetir = setInterval(() => { if (pagina !== 'redes' || st !== 'aberta') return clearInterval(repetir); if (!conectando) ilha.comando('redes'); }, 12000);
+  $('#procura').hidden = false;
+  ilha.comando('redes');
+}
+function conectar(nome, senha) {
+  erro = {}; conectando = nome;
+  fecharSenha();
+  ilha.comando(`conectar ${b64(nome)} ${senha ? b64(senha) : '-'}`);
+  listar();
+}
+function conexao(m) {
+  conectando = null;
+  erro = m.resultado === 'ok' ? {} : { [m.rede]: { senha: 'Não conectou. Confira a senha.', sumiu: 'Essa rede não está mais no alcance.', falhou: 'Não conectou. Tente pela lista do Windows.' }[m.resultado] };
+  if (m.resultado === 'senha' && pagina === 'redes' && st === 'aberta') digitando = m.rede;
+  listar();
+  if (digitando) focar();
+}
+function fecharSenha() { if (digitando === null) return; digitando = null; ilha.foco(false); listar(); }
+function focar() { ilha.foco(true); setTimeout(() => $('.senha input')?.focus(), 60); }
+function listar() {
+  const l = $('.lista'), campo = $('.senha input');
+  if (digitando && campo && campo.dataset.rede === digitando && redes?.some(r => r.nome === digitando)) return; // nao apaga o que esta sendo digitado
+  if (!redes?.length) {
+    const v = el('div', 'vazio', redes ? 'Procurando redes por perto…' : 'Ligue o Wi-Fi para ver as redes.'), b = el('button', '', 'Abrir a lista do Windows');
+    b.onclick = () => ilha.redesWindows(); v.append(b);
+    return l.replaceChildren(v);
+  }
+  const topo = l.scrollTop;
+  l.replaceChildren(...redes.flatMap(r => {
+    const aqui = conectando === r.nome;
+    const e = el('button', 'rede' + (r.conectada ? ' on' : '') + (r.sinal < 40 ? ' fraca' : '')), t = el('span');
+    t.append(el('b', '', r.nome), el('small', '', aqui ? 'Conectando…' : erro[r.nome] || (r.conectada ? 'Conectada' : r.salva ? 'Salva' : r.acesso === 'aberta' ? 'Aberta, sem senha' : r.acesso === 'senha' ? 'Pede senha' : 'Abre pelo Windows')));
+    e.append(icone('wifi'), t, r.conectada ? icone('certo') : r.acesso === 'aberta' ? el('i') : icone('cadeado'));
+    e.disabled = !!conectando;
+    e.onclick = () => {
+      if (r.conectada) return;
+      if (r.salva || r.acesso === 'aberta') return conectar(r.nome);
+      if (r.acesso === 'outra') return ilha.redesWindows();
+      digitando = r.nome; listar(); focar();
+    };
+    return digitando === r.nome ? [e, formulario(r)] : [e];
+  }));
+  l.scrollTop = topo;
+}
+function formulario(r) {
+  const f = el('form', 'senha'), i = el('input'), ok = el('button', 'ir', 'Conectar'), nao = el('button', '', 'Cancelar');
+  i.type = 'password'; i.placeholder = 'Senha da rede'; i.maxLength = 63; i.autocomplete = 'off'; i.dataset.rede = r.nome; i.setAttribute('aria-label', 'Senha da rede ' + r.nome);
+  nao.type = 'button'; nao.onclick = fecharSenha;
+  f.onsubmit = e => { e.preventDefault(); if (i.value.length < 8) { i.value = ''; i.placeholder = 'A senha tem 8 letras ou mais'; return; } conectar(r.nome, i.value); };
+  i.onkeydown = e => { if (e.key === 'Escape') fecharSenha(); };
+  f.append(i, nao, ok);
+  return f;
+}
+// clicou em outro programa enquanto digitava a senha: cancela
+addEventListener('blur', () => { if (digitando === null) return; fecharSenha(); if (!dentro) espera = setTimeout(estado, 700, 'repouso'); });
+
 /* ---------- relogio ---------- */
 function relogio() {
   const d = new Date(), f = o => d.toLocaleString('pt-BR', o);
@@ -234,7 +312,7 @@ relogio(); musica({ nada: true });
   const z = ms => new Promise(r => setTimeout(r, ms));
   estilo(await ilha.qualEstilo());
   await document.fonts.ready;
-  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
+  for (let i = 0; i < 2; i++) for (const [s, a] of [['mouse', 'musica'], ['aberta', 'musica'], ['aberta', 'controles'], ['aberta', 'redes'], ['aberta', 'tema'], ['repouso', 'musica']]) { aba(a); estado(s); await z(i ? 60 : 160); }
   isl.classList.remove('aquecendo');
   estado('repouso');
 })();

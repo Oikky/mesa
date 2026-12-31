@@ -72,6 +72,19 @@ static class Ajudante {
   static void Fio(ThreadStart f) { new Thread(f, 256 * 1024) { IsBackground = true }.Start(); }
 
   static void Executar(string c) {
+    if (c == "redes") { Fio(MandarRedes); return; }
+    if (c.StartsWith("conectar ")) {
+      var q = c.Split(' '); Func<string, string> d = x => Encoding.UTF8.GetString(Convert.FromBase64String(x));
+      string rede = d(q[1]), senha = q[2] == "-" ? null : d(q[2]);
+      Fio(() => {
+        lock (conectando) {
+          string r = "falhou"; Tente(() => r = Wifi.Conectar(rede, senha));
+          Enviar("conexao", "\"rede\":" + T(rede) + ",\"resultado\":" + T(r), true);
+          Tente(LerRadios); MandarLista(false);
+        }
+      });
+      return;
+    }
     var m = Regex.Match(c, @"^(\w+)(?: (\w+))?$"); string n = m.Groups[1].Value, v = m.Groups[2].Value;
     if (n == "volume") { Volume(x => { var g = Guid.Empty; x.SetMasterVolumeLevelScalar(Math.Min(100, int.Parse(v)) / 100f, ref g); if (v != "0") x.SetMute(false, ref g); }); return; }
     if (n == "mudo") { Volume(x => { var g = Guid.Empty; bool q; x.GetMute(out q); x.SetMute(!q, ref g); }); return; }
@@ -129,6 +142,17 @@ static class Ajudante {
     var c = NetworkInformation.GetInternetConnectionProfile();
     bool sem = c != null && c.IsWlanConnectionProfile;
     Enviar("radios", "\"wifi\":" + w + ",\"bluetooth\":" + b + ",\"rede\":" + T(sem ? c.ProfileName : "") + ",\"internet\":" + B(c != null));
+  }
+
+  static readonly object conectando = new object();
+  static void MandarRedes() {
+    MandarLista(true); Tente(Wifi.Procurar);
+    Thread.Sleep(3500); MandarLista(false); // o Windows leva uns segundos para achar as redes
+  }
+  static void MandarLista(bool procurando) {
+    string l = "null";
+    Tente(() => l = "[" + string.Join(",", Wifi.Listar().Select(r => "{\"nome\":" + T(r.Nome) + ",\"sinal\":" + r.Sinal + ",\"acesso\":" + T(r.Tipo) + ",\"salva\":" + B(r.Perfil != "") + ",\"conectada\":" + B(r.Conectada) + "}")) + "]");
+    Enviar("redes", "\"lista\":" + l + ",\"procurando\":" + B(procurando), true);
   }
 
   /* ---------- volume ---------- */

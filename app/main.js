@@ -1,12 +1,12 @@
 // Programa principal: cria a janela da ilha e conversa com o Windows.
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, desktopCapturer, nativeImage, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, desktopCapturer, nativeImage, session } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const compilar = require('./compilar');
 const readline = require('readline');
 
-const LARGURA = 760, ALTURA = 340;
+const LARGURA = 760, ALTURA = 430;
 // economia de memoria: rede no mesmo processo, sem recursos que a ilha nao usa
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess');
@@ -87,10 +87,15 @@ function iniciar() {
 
   ipcMain.on('area', (_e, a) => { area = a; });
   ipcMain.on('comando', (_e, c) => {
-    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off))$/.test(c)) ajudante?.stdin.write(c + '\n');
+    if (/^(tocar|proxima|anterior|mudo|(ir|volume|brilho) \d+|(wifi|bluetooth) (on|off)|redes|conectar [A-Za-z0-9+/=]+ (-|[A-Za-z0-9+/=]+))$/.test(c)) ajudante?.stdin.write(c + '\n');
   });
   ipcMain.on('estilo', (_e, k) => { if (ESTILOS[k]) guardar({ estilo: k }); });
   ipcMain.handle('qual-estilo', () => escolhas.estilo);
+  ipcMain.on('foco', (_e, sim) => { // so para digitar a senha do Wi-Fi
+    win.setFocusable(!!sim); win.setSkipTaskbar(true);
+    if (sim) win.focus();
+  });
+  ipcMain.on('redes-windows', () => shell.openExternal('ms-availablenetworks:'));
   ipcMain.on('menu', () => { // a ilha nao pega foco; o menu precisa dele para fechar ao clicar fora
     win.setFocusable(true); win.focus();
     menu().popup({ window: win, callback: () => win.setFocusable(false) });
