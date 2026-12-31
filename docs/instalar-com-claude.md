@@ -120,8 +120,8 @@ O Claude precisa estar aberto **fora** da pasta velha. Avisar antes: a Mesa e as
    foreach ($f in '.env', 'CLAUDE.local.md') { Copy-Item "$velha\$f" $nova -ErrorAction SilentlyContinue }
    ```
    Anotar quais destes existem em `$velha\config`: `fundo.on` e `barra.on`.
-3. Desligar a velha, nesta ordem (as telas ainda abertas são quem devolve a barra do Windows): apagar o `config\barra.on` da velha, esperar 3 s e ver a barra do
-   Windows voltar; fechar os `electron.exe` com `<velha>\fundo` na linha de comando; rodar o `Parar Mesa.bat` dela.
+3. Desligar a velha, nesta ordem (as telas ainda abertas são quem devolve a barra do Windows): apagar `capsula.on`, `ilha.on` e `barra.on` do `config` da velha, esperar 5 s e ver
+   a barra do Windows voltar; apagar o `fundo.on` dela (senão ela reabre as telas); fechar os `electron.exe` com `<velha>\fundo` na linha de comando; rodar o `Parar Mesa.bat` dela.
 4. Montar a nova, com a pasta atual em `C:\Mesa`:
    ```powershell
    py -m venv .venv

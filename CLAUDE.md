@@ -111,7 +111,7 @@ nunca só pelo Windows (senão ele não desenha: tela preta); deixar placa + Dir
 desenho comum ou janela "layered" ficam pretos dentro da área de trabalho.
 `Tela no PC.ps1` instala (npm + `node node_modules\electron\install.js`, o npm novo não roda o script do
 Electron), cria o `fundo.on`, fecha o wallpaper do WE e liga; `-Remover` desliga e volta pras fitas no WE.
-Parar o app: só o `electron.exe` com `Mesa Tablet\fundo` na linha de comando (o da Noru também é electron.exe).
+Parar o app: só o `electron.exe` com `Mesa\fundo` na linha de comando (o da Noru também é electron.exe).
 Segurar (ou botão direito) abre um menu: num widget ou app, abrir/remover; no fundo vazio, opções do Windows e a galeria "Adicionar nesta tela", com cada widget de verdade em miniatura (qualquer widget ou app em qualquer tela,
 um de cada por tela, `editar.js`). Tela vazia de propósito fica vazia.
 Página em `web/desk/` (módulos JS; `main.js`

@@ -4,7 +4,8 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 
 ## Esperando o usuário
 - [x] Claude do projeto no git (`.claude/`: skills, agentes, plugins e regras; 31/12/2026), pro Gu trabalhar com o mesmo contexto. Pasta padrão agora é `C:\Mesa`.
-- [ ] Esta Mesa (a do dono) também vai pra `C:\Mesa`? Decidir.
+- [x] A Mesa do dono também foi pra `C:\Mesa` (31/12/2026). A pasta velha (`Downloads\Mesa Tablet`) ficou de reserva, sem os `.on`: apagar quando o dono disser.
+- [ ] Dono: no Edge, remover a extensão antiga e carregar `C:\Mesa\extension`; F5 nas abas.
 - [x] Ilha Flutuante do Gu dentro da Mesa (31/12/2026, `ilha/` + `fundo/ilha.cjs`), liga e desliga no botão direito do fundo. Gu convidado como colaborador.
 - [ ] Ilha: conferir no uso se ela não atrapalha a tela de apps, o Palco, a cápsula e jogo em tela cheia; notificações e Bluetooth nela.
 - [x] Cápsula no lugar dos botões de cada janela (29/12/2026, `fundo/capsula-fio.cjs`), solta ou maximizada, com maximizar ao vivo e minimizar entrando no ícone da barra. Conferir no uso:
