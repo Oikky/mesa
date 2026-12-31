@@ -70,11 +70,16 @@ export function fluidez(q = modo) {
   return modo;
 }
 
-/** Chama `f` agora e a cada `ms`. Com algo se mexendo, no próximo passo: sozinho ele gastava um quadro só pra si. */
+/** Chama `f` agora e a cada `ms`, na virada da hora do PC: os relógios das telas mudam juntos, e o dia à meia-noite em ponto.
+ *  Com algo se mexendo, no próximo passo: sozinho ele gastava um quadro só pra si. */
 export function cada(ms, f) {
+  const espera = () => setTimeout(() => {
+    espera();  // antes do `f`: um erro nele não para o relógio
+    if (modo === "leve" ? timer : quadro) vez.add(f); else if (!coberta) f();
+  }, ms - Date.now() % ms + 2);  // + 2: nunca um tantinho antes da virada
   cadas.add(f);
   f();
-  setInterval(() => { if (modo === "leve" ? timer : quadro) vez.add(f); else if (!coberta) f(); }, ms);
+  espera();
 }
 
 /** Uma janela tapou a tela inteira: ninguém vê, então nada se mexe (um quadro custa o mesmo, visto ou não). Saiu da

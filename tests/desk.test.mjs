@@ -127,10 +127,10 @@ test("tela coberta: nada anda, e na volta acerta na hora e segue", async () => {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   let passos = 0, vezes = 0;
   vive(() => ++passos < 40);  // para sozinho: relógio solto não deixaria o teste acabar
-  const { setInterval } = globalThis;
-  globalThis.setInterval = () => 0;
+  const { setTimeout } = globalThis;
+  globalThis.setTimeout = () => 0;
   cada(1000, () => { vezes++; });
-  globalThis.setInterval = setInterval;
+  globalThis.setTimeout = setTimeout;
   assert.equal(vezes, 1);
   await espera(200);
   assert.ok(passos >= 3);
@@ -311,6 +311,20 @@ test("fluidez leve: passo de 40 ms no mesmo instante em todas as telas, sem pedi
   assert.ok(em.every((x) => x % 40 === 0));
   assert.equal(m.pedidos(), 0);
   for (const q of [undefined, "rapida", "toString"]) assert.equal(r.fluidez(q), "leve");  // servidor de antes não manda: fica leve
+});
+
+test("relógios: mudam na virada certa da hora, com ou sem algo se mexendo, e nada com a tela coberta", async (t) => {
+  const r = await relogioNovo("cada"), m = mundo(t, 144), em = [];
+  m.passa(777);  // a página abriu no meio de um segundo
+  r.cada(1000, () => { em.push(Date.now()); });
+  m.passa(3000);
+  r.vive(() => {});
+  m.passa(3000);
+  assert.equal(em.length, 7);
+  assert.ok(em.slice(1).every((x) => x % 1000 >= 2 && x % 1000 <= 42), em.join());
+  r.cobre(true);
+  m.passa(3000);
+  assert.equal(em.length, 7);
 });
 
 test("fluidez suave e máxima: 72 e 144 passos por segundo num monitor de 144 Hz, e o tempo somado fecha", async (t) => {

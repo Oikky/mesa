@@ -117,7 +117,7 @@ export default {
   mount(el, ctx) {
     const luz = h("i", "ct-luz"), conta = h("div", "ct-conta"), titulo = h("button", "ct-nome"), linha = h("div", "ct-linha");
     const numero = h("b", "ct-dez"), viva = h("button", "ct-viva");
-    let dados = {}, molde = "", casas = [], form = null, segundo = 0, brilho = 0;
+    let dados = {}, molde = "", casas = [], form = null, brilho = 0;
     linha.setAttribute("role", "timer");
     titulo.append(h("span"));
     titulo.insertAdjacentHTML("beforeend", icon("pencil"));
@@ -222,13 +222,7 @@ export default {
     for (const b of [titulo, viva]) b.addEventListener("click", () => abre(formulario(dados, (r) => { if (r) ctx.send({ t: "contagem", ...r }); abre(null); })));
 
     el.chega = (d) => { dados = d; mostra(); };
-    // o segundo certo é o do timeout; o `cada` para com a tela coberta e acerta na volta
-    cada(1000, () => {
-      clearTimeout(segundo);
-      if (!el.isConnected) return;
-      mostra();
-      segundo = setTimeout(mostra, 1002 - Date.now() % 1000);
-    });
+    cada(1000, () => { if (el.isConnected) mostra(); });
   },
   on: { contagem: (d, el) => el.chega(d) },
 };
