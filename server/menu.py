@@ -22,6 +22,14 @@ def guardada():
 apps = guardada()  # [{id, nome}]
 
 
+def _grava(path, texto):
+    """Troca de uma vez: queda no meio não corta o arquivo."""
+    path.parent.mkdir(exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(texto, encoding="utf-8")
+    tmp.replace(path)
+
+
 def filtra(brutos):
     bons = [{"id": a["AppID"], "nome": a["Name"]} for a in brutos
             if not LIXO.search(a["Name"]) and not a["AppID"].startswith("http")]
@@ -37,7 +45,7 @@ def ler():
         lista = filtra(json.loads(saida))
         if lista and lista != apps:
             apps[:] = lista
-            LISTA.write_text(json.dumps(lista, ensure_ascii=False), encoding="utf-8")
+            _grava(LISTA, json.dumps(lista, ensure_ascii=False))
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"[menu] {e!r}")
     return apps
@@ -93,8 +101,7 @@ def fixos():
 def fixar(ident):
     atuais = fixos()
     atuais.remove(ident) if ident in atuais else atuais.append(ident)
-    CONFIG.parent.mkdir(exist_ok=True)
-    CONFIG.write_text(json.dumps({"fixos": atuais}, ensure_ascii=False, indent=2), encoding="utf-8")
+    _grava(CONFIG, json.dumps({"fixos": atuais}, ensure_ascii=False, indent=2))
 
 
 def usuario():

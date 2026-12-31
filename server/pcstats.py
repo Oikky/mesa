@@ -1,5 +1,6 @@
 """Tela do PC e do dia: uso da máquina, clima (Open-Meteo) e tarefas."""
 import ctypes
+import http.client
 import json
 import time
 import urllib.parse
@@ -79,7 +80,7 @@ def weather(city):
         return {"cidade": p["name"], "temp": round(d["current"]["temperature_2m"]), "code": d["current"]["weather_code"],
                 "max": round(d["daily"]["temperature_2m_max"][0]), "min": round(d["daily"]["temperature_2m_min"][0]),
                 "nasce": d["daily"]["sunrise"][0][-5:], "poe": d["daily"]["sunset"][0][-5:]}
-    except (OSError, ValueError, KeyError, IndexError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError):
         return {"erro": "Sem internet"}
 
 
@@ -96,7 +97,9 @@ def _raw():
 
 def _write(data):
     TAREFAS.parent.mkdir(exist_ok=True)
-    TAREFAS.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = TAREFAS.with_suffix(".tmp")  # troca de uma vez: queda no meio não corta o arquivo
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(TAREFAS)
 
 
 def tarefas():

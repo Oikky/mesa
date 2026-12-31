@@ -7,8 +7,10 @@ http://127.0.0.1:8070/spotify/login no notebook.
 """
 import base64
 import hashlib
+import http.client
 import json
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -31,6 +33,7 @@ class Spotify:
         self._verifier = None
         self._token = None
         self._token_until = 0.0
+        self._lock = threading.Lock()  # o refresh token gira: duas renovações juntas se invalidam
         self._playlist_cache = {}  # id -> (quando, dados)
         self._wait_until = 0.0     # o Spotify pediu pra esperar (429) até esse horário
 
@@ -70,13 +73,20 @@ class Spotify:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 data = json.loads(r.read())
+            token = data["access_token"]
         except urllib.error.HTTPError as e:
             raise SpotifyError(f"login recusado ({e.code})") from e
-        self._token = data["access_token"]
+        except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
+            raise SpotifyError("sem resposta do Spotify") from e
+        self._token = token
         self._token_until = time.time() + data.get("expires_in", 3600) - 60
         return data
 
     def _access(self):
+        with self._lock:
+            return self._renew()
+
+    def _renew(self):
         if self._token and time.time() < self._token_until:
             return self._token
         cfg = secrets_store.get("spotify")
@@ -105,7 +115,12 @@ class Spotify:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 raw = r.read()
+            try:
                 return json.loads(raw) if raw else None
+            except ValueError as e:
+                if method != "GET":
+                    return None  # o /me/player/next responde texto
+                raise SpotifyError("sem resposta do Spotify") from e
         except urllib.error.HTTPError as e:
             if e.code == 401:
                 self._token = None
@@ -121,7 +136,7 @@ class Spotify:
                 # 403 tem motivos diferentes: o Spotify diz qual no corpo da resposta
                 try:
                     err = json.loads(e.read() or b"{}").get("error") or {}
-                except ValueError:
+                except (OSError, http.client.HTTPException, ValueError):
                     err = {}
                 why = f"{err.get('message', '')} {err.get('reason', '')}".lower()
                 if "premium" in why:
@@ -136,6 +151,8 @@ class Spotify:
             if e.code == 404:
                 return None
             raise SpotifyError(f"Spotify respondeu {e.code}") from e
+        except (OSError, http.client.HTTPException) as e:  # depois do HTTPError, que também é OSError
+            raise SpotifyError("sem resposta do Spotify") from e
 
     # ---------------------------------------------------------------- dados pro painel
     @staticmethod

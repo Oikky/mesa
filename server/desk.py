@@ -107,7 +107,9 @@ def endereco(texto):
 
 def _grava(data):
     PATH.parent.mkdir(exist_ok=True)
-    PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp = PATH.with_suffix(".tmp")  # troca de uma vez: queda no meio não corta o arquivo
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(PATH)
 
 
 def load():

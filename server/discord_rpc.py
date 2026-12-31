@@ -140,7 +140,7 @@ class Discord:
                 op, msg = self._read()
                 if op == OP_CLOSE or msg.get("evt") != "READY":
                     raise ConnectionError(msg.get("message", "Discord recusou"))
-                threading.Thread(target=self._setup, args=(cfg,), daemon=True).start()
+                threading.Thread(target=self._setup, args=(cfg, self.pipe), daemon=True).start()
                 while True:
                     self._flush()
                     if not self._available():
@@ -214,7 +214,8 @@ class Discord:
                                       "User-Agent": "Mesa (local, 1.0)"})
         with urllib.request.urlopen(req, timeout=15) as r:
             data = json.loads(r.read())
-        secrets_store.update("discord", refresh_token=data.get("refresh_token"), access_token=data["access_token"],
+        secrets_store.update("discord", refresh_token=data.get("refresh_token") or form.get("refresh_token"),
+                             access_token=data["access_token"],
                              expires_at=time.time() + data.get("expires_in", 604800) - 3600)
         return data["access_token"]
 
@@ -222,41 +223,58 @@ class Discord:
         """Chamado pelo tablet (botão Conectar): o Discord no notebook mostra a janela de autorização."""
         self._authorize_wanted.set()
 
-    def _setup(self, cfg):
-        try:
-            token = cfg.get("access_token") if time.time() < cfg.get("expires_at", 0) else None
-            if not token and cfg.get("refresh_token"):
-                try:
-                    token = self._token(cfg, {"grant_type": "refresh_token", "refresh_token": cfg["refresh_token"]})
-                except urllib.error.HTTPError:
-                    token = None
-            while not token:
-                self._set_status("auth")
-                self._authorize_wanted.clear()
-                self._authorize_wanted.wait()
-                self._set_status("auth", waiting=True)
-                data = self._call("AUTHORIZE", {"client_id": cfg["client_id"], "scopes": SCOPES}, timeout=180)
-                token = self._token(cfg, {"grant_type": "authorization_code", "code": data["code"],
-                                          "redirect_uri": REDIRECT})
-            self._call("AUTHENTICATE", {"access_token": token})
-            self._authed = True
-            self._set_status("ok")
-            for evt in ("VOICE_CHANNEL_SELECT", "VOICE_SETTINGS_UPDATE", "NOTIFICATION_CREATE"):
-                try:
-                    self._call("SUBSCRIBE", {}, evt=evt)
-                except Exception as e:
-                    print("[discord] assinar", evt, repr(e))
-            vs = self._call("GET_VOICE_SETTINGS") or {}
-            self.me = self._me(vs)
-            ch = self._call("GET_SELECTED_VOICE_CHANNEL")
-            self._join(ch["id"] if ch else None, ch)
-        except Exception as e:
-            print("[discord] login:", repr(e))
-            msg = str(e)
-            if "redirect_uri" in msg:
-                msg = ("Falta o Redirect no app do Discord: em discord.com/developers › seu app › OAuth2 › "
-                       "Redirects, adicione http://127.0.0.1, salve e toque em Conectar de novo.")
-            self._set_status("auth", error=msg)
+    def _setup(self, cfg, pipe):
+        """Login e assinaturas. Falhou, espera outro toque em Conectar; sai se a conexão já for outra."""
+        token = cfg.get("access_token") if time.time() < cfg.get("expires_at", 0) else None
+        refresh = cfg.get("refresh_token")
+        erro = {}
+        while self.pipe is pipe:
+            try:
+                if not token and refresh:
+                    try:
+                        token = self._token(cfg, {"grant_type": "refresh_token", "refresh_token": refresh})
+                    except urllib.error.HTTPError as e:
+                        if e.code == 429 or e.code >= 500:
+                            raise
+                    refresh = None  # usada (ou recusada): a partir daqui, só autorizando
+                if not token:
+                    self._authorize_wanted.clear()
+                    self._set_status("auth", **erro)
+                    while not self._authorize_wanted.wait(1):
+                        if self.pipe is not pipe:
+                            return
+                    if self.pipe is not pipe:
+                        return
+                    self._set_status("auth", waiting=True)
+                    data = self._call("AUTHORIZE", {"client_id": cfg["client_id"], "scopes": SCOPES}, timeout=180)
+                    token = self._token(cfg, {"grant_type": "authorization_code", "code": data["code"],
+                                              "redirect_uri": REDIRECT})
+                self._call("AUTHENTICATE", {"access_token": token})
+                self._authed = True
+                self._set_status("ok")
+                for evt in ("VOICE_CHANNEL_SELECT", "VOICE_SETTINGS_UPDATE", "NOTIFICATION_CREATE"):
+                    try:
+                        self._call("SUBSCRIBE", {}, evt=evt)
+                    except Exception as e:
+                        print("[discord] assinar", evt, repr(e))
+                vs = self._call("GET_VOICE_SETTINGS") or {}
+                self.me = self._me(vs)
+                ch = self._call("GET_SELECTED_VOICE_CHANNEL")
+                self._join(ch["id"] if ch else None, ch)
+                return
+            except Exception as e:
+                print("[discord] login:", repr(e))
+                if self.pipe is not pipe:
+                    return
+                if not token and refresh:  # não deu pra renovar (sem internet): o login salvo continua, tenta de novo
+                    time.sleep(30)
+                    continue
+                token = None
+                msg = str(e)
+                if "redirect_uri" in msg:
+                    msg = ("Falta o Redirect no app do Discord: em discord.com/developers › seu app › OAuth2 › "
+                           "Redirects, adicione http://127.0.0.1, salve e toque em Conectar de novo.")
+                erro = {"error": msg}
 
     def _me(self, vs):
         """Meu mic/fone no Discord: mudo, ensurdecido e qual entrada/saída com que volume."""

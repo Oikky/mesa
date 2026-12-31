@@ -24,6 +24,8 @@ def behind():
     try:
         if _git("fetch", "--quiet") is None:
             return 0
+        if _git("rev-list", "--count", "@{u}..HEAD") != "0":  # commit próprio: o --ff-only nunca passaria
+            return 0
         n = _git("rev-list", "--count", "HEAD..@{u}")
         return int(n) if n and n.isdigit() else 0
     except (OSError, subprocess.SubprocessError):

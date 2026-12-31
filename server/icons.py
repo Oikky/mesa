@@ -13,6 +13,7 @@ Chaves: .exe do app, "master", o id da saída, "site:<domínio>" (aba do navegad
 import ctypes
 import io
 import json
+import shutil
 import threading
 import time
 from ctypes import wintypes
@@ -43,11 +44,17 @@ def config():
         return _cfg
     if m != _mtime:
         try:
-            data = json.loads(PATH.read_text(encoding="utf-8"))
-            _cfg = data if isinstance(data, dict) else {}
+            data = json.loads(PATH.read_text(encoding="utf-8-sig"))
+            if not isinstance(data, dict):
+                raise ValueError("não é um objeto")
+            _cfg = data
         except Exception as e:
             print("[icons] channels.json inválido:", repr(e))
             _cfg = {}
+            try:  # o próximo salvar escreve por cima: guarda o que estava lá
+                shutil.copyfile(PATH, PATH.with_suffix(".ruim"))
+            except OSError as erro:
+                print("[icons] não deu pra copiar:", repr(erro))
         _mtime = m
     return _cfg
 

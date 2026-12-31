@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 import desk
 
 
@@ -96,3 +98,16 @@ def test_busca_abre_site_ou_pesquisa():
     for ruim in ("file:///C:/x.exe", "C:\\x.exe", "calc.exe /c", "javascript:alert(1)"):
         assert desk.endereco(ruim).startswith("https://"), ruim
     assert desk.endereco("  ") is None
+
+
+def test_gravar_troca_de_uma_vez(tmp_path, monkeypatch):
+    monkeypatch.setattr(desk, "PATH", tmp_path / "desk.json")
+    desk.luzes("cores")
+
+    def corta(self, *a, **k):
+        self.write_bytes(b"{")
+        raise OSError("queda")
+    monkeypatch.setattr(type(desk.PATH), "write_text", corta)
+    with pytest.raises(OSError):
+        desk.luzes("tons")
+    assert desk.load()["luzes"] == "cores"
