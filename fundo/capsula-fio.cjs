@@ -237,10 +237,19 @@ function some(j) {
   ShowWindow(j.pilula, 0);
 }
 
-/** A barra comum do Windows fica da cor da cápsula, com o nome em branco: quem pinta é o próprio Windows. */
+/** A barra comum do Windows fica da cor da cápsula, com o nome em branco: quem pinta é o próprio Windows. True se mudou (pra devolver depois). */
 function escurece(h, sim) {
-  Marca(h, 35, [sim ? 0x0B0A0B : 0xFFFFFFFF], 4);
-  Marca(h, 36, [sim ? 0xFFFFFF : 0xFFFFFFFF], 4);
+  if (Marca(h, 35, [sim ? 0x0B0A0B : 0xFFFFFFFF], 4) === 0) {
+    Marca(h, 36, [sim ? 0xFFFFFF : 0xFFFFFFFF], 4);
+    return true;
+  }
+  // o Windows 10 não tem a cor da barra: usa a barra escura dele, que só repinta quando a janela acha que mudou de foco
+  const era = [0], ativa = h === frente ? 1 : 0;
+  if (sim && Numero(h, 20, era, 4) === 0 && era[0]) return false;  // o programa já pediu a escura
+  Marca(h, 20, [sim ? 1 : 0], 4);
+  PostMessageW(h, 0x86, 1 - ativa, 0);
+  PostMessageW(h, 0x86, ativa, 0);
+  return true;
 }
 function comum(h, k) {
   const r = {}, p = { x: 0, y: 0 };
@@ -259,7 +268,7 @@ function olha(h, nasceu = false) {
     j = { h, prog: programa(h), pilula: nova(0x80000), gancho: SetWinEventHook(0x800B, 0x800B, 0, andou, pid[0], fio, 0), medidas: {}, k: 0, era: {}, espera: 0, solta: 0, seca: false, apertou: -9999, alfa: 0, forte: h === frente ? 1 : .5, sobre: -1, preso: -1, x: NaN, y: NaN, rever: [150, 600, 2000].map((ms) => agora() + ms) };
     jan.set(h, j);
     daPilula.set(j.pilula, j);
-    if (j.comum = comum(h, escala(h))) escurece(h, true);
+    j.comum = comum(h, escala(h)) && escurece(h, true);
   }
   const abriu = nasceu && !j.posta && estilo(h) & MAXIMIZAVEL;
   if (abriu) {  // abrindo ele demora a responder: vai com o que já sei, e mede quando sossegar
