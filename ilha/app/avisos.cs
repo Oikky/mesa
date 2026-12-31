@@ -14,6 +14,7 @@ static class Avisos {
   static readonly HashSet<string> icones = new HashSet<string>();
   static readonly Dictionary<uint, string> donos = new Dictionary<uint, string>();
   static int tentar;
+  public static bool Lendo { get { return ouvinte != null; } } // sem permissao de ler, o balao do Windows fica
 
   public static void Ler(Func<string, string> T, Action<string, string, bool> enviar) {
     if (ouvinte == null) {

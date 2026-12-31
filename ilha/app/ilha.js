@@ -1,8 +1,19 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const isl = $('#isl'), raiz = document.documentElement.style;
-const TAM = { repouso: [272, 38, 17], mouse: [580, 58, 23], aberta: [620, 248, 32], aviso: [460, 76, 26] };
+const TAM = { repouso: [272, 38, 17], mouse: [460, 56, 22], aberta: [620, 232, 30], aviso: [460, 76, 26] };
+const TAM_SEM = { repouso: [184, 38, 17], mouse: [300, 46, 20] }; // sem musica ela encolhe para o que tem a mostrar
+const LISTAS = { redes: '#lista-redes', bluetooth: '#lista-bt', avisos: '#lista-avisos' };
+// onde pousam a capa [x, y, tamanho, canto] e a hora [x, meio, letra, ancora em %]; x conta do meio da ilha
+const LUGAR = {
+  repouso: { arte: [-122, 7, 24, 6], hora: [0, 19, 17, 50] },
+  mouse: { arte: [-220, 9, 38, 9], hora: [100, 28, 18, 100] },
+  aberta: { arte: [-290, 54, 156, 14], hora: [290, 27, 18, 100] }
+};
+const HORA_SEM = { repouso: [-78, 19, 17, 0], mouse: [132, 23, 18, 100] };
+const calmo = matchMedia('(prefers-reduced-motion:reduce)');
 const DENTRO = ['redes', 'bluetooth', 'hotspot']; // telas que abrem pela setinha dos controles
 let pagina = 'musica', digitando = null, avisos = [], some;
+let mus = { nada: true }, base = 0, arrastando = false;
 let st = 'repouso', janela = 'livre', dentro = false, espera;
 
 /* ---------- estados ---------- */
@@ -11,24 +22,61 @@ function estado(s) {
   clearTimeout(some);
   st = s;
   if (s === 'aviso' && !dentro) some = setTimeout(estado, 6000, 'repouso');
-  const [w, h0, r] = TAM[s], h = s !== 'aberta' ? h0 : pagina === 'controles' ? 356 : pagina === 'redes' || pagina === 'bluetooth' || pagina === 'avisos' && avisos?.length > 2 ? 370 : h0;
+  isl.dataset.st = s;
+  if (s === 'repouso') { fecharSenha(); if (DENTRO.includes(pagina)) aba('controles'); }
+  tamanho();
+  tempo();
+}
+// altura da ilha aberta: a do que tem dentro
+function altura() {
+  if (pagina === 'musica') return mus.nada ? 134 : 232;
+  if (pagina === 'controles') return 302;
+  const f = LISTAS[pagina] && $(LISTAS[pagina]).children;
+  if (!f?.length) return 232;
+  const u = f[f.length - 1];
+  return Math.min(400, Math.max(190, 94 + u.offsetTop + u.offsetHeight - f[0].offsetTop + 16));
+}
+function pousar() {
+  const l = LUGAR[st], [ax, ay, at, ac] = (l || LUGAR.repouso).arte, [hx, hy, hl, ha] = mus.nada && HORA_SEM[st] || (l || LUGAR.repouso).hora;
+  const a = $('#arte').style, t = $('#hora').style, outra = st === 'aberta' && pagina !== 'musica';
+  a.transform = `translate(${ax - (outra ? 36 : 0)}px,${ay}px) scale(${at / 156})`;
+  a.borderRadius = ac * 156 / at + 'px';
+  a.opacity = l && !mus.nada && !outra ? 1 : 0;
+  t.transform = `translate(${hx}px,${hy}px) scale(${hl / 26}) translate(-${ha}%,-50%)`;
+  t.opacity = l ? 1 : 0;
+}
+function tamanho() {
+  const s = st, [w, h0, r] = mus.nada && TAM_SEM[s] || TAM[s], h = s === 'aberta' ? altura() : h0;
   if (s === 'aberta') raiz.setProperty('--alt', h + 'px');
   raiz.setProperty('--w', w + 'px'); raiz.setProperty('--h', h + 'px'); raiz.setProperty('--r', r + 'px');
-  isl.dataset.st = s;
+  pousar();
   const parado = s === 'repouso';
   const sumida = janela === 'telacheia', escondida = janela === 'maximizada' && parado;
   isl.classList.toggle('escondida', escondida);
   isl.classList.toggle('sumida', sumida);
-  if (parado) { fecharSenha(); if (DENTRO.includes(pagina)) aba('controles'); }
   // parte da janela que recebe o mouse
   ilha.area(sumida || isl.classList.contains('aquecendo') ? null : { x: (760 - w) / 2, y: 0, w, h: escondida ? 5 : h });
   vidro(!sumida && !escondida);
+  pular();
+}
+// barrinhas da musica: no passo de 40 ms das telas da Mesa. Animacao de CSS desenha todo quadro do monitor, o dia todo
+const eq = $$('.eq i');
+let batida = 0;
+function pular() {
+  const vai = st === 'repouso' && mus.tocando && !isl.matches('.escondida,.sumida,.aquecendo') && !calmo.matches;
+  if (!vai) { clearTimeout(batida); batida = 0; eq.forEach(e => { e.style.transform = ''; }); return; }
+  if (!batida) bater();
+}
+function bater() {
+  const t = performance.now() / 1000;
+  eq.forEach((e, i) => { e.style.transform = `scaleY(${(.6 + .24 * Math.sin(t * (5.1 + i * 1.7) + i * 2) + .15 * Math.sin(t * (8.3 - i) + i)).toFixed(3)})`; });
+  batida = setTimeout(bater, 40 - Date.now() % 40);
 }
 ilha.aoMouse(d => {
   dentro = d;
   clearTimeout(espera);
   if (d) clearTimeout(some);
-  if (d && st === 'repouso') espera = setTimeout(estado, 70, 'mouse');
+  if (d && st === 'repouso') espera = setTimeout(estado, 160, 'mouse');
   if (!d && st !== 'repouso' && !digitando) espera = setTimeout(estado, st === 'aberta' ? 700 : st === 'aviso' ? 1500 : 280, 'repouso');
 });
 $$('[data-abrir]').forEach(b => b.onclick = () => estado('aberta'));
@@ -103,7 +151,6 @@ function quadro() {
 }
 
 /* ---------- musica ---------- */
-let mus = { nada: true }, base = 0, arrastando = false;
 const mmss = x => { x = Math.max(0, Math.floor(x)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 const texto = (s, t) => $$(s).forEach(e => { if (e.textContent !== t) e.textContent = t; });
 const ICONE = { ant: 'M20 6v12l-8-6zM11 6v12l-8-6z', prox: 'M4 6v12l8-6zM13 6v12l8-6z', pausa: 'M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z', toca: 'M7 4.5v15l12-7.5z' };
@@ -114,7 +161,7 @@ $('.onda path').setAttribute('d', 'M0 9' + ' q6 -8 12 0 t12 0'.repeat(28));
 
 const barra = $('.prog input');
 function tempo() {
-  if (arrastando || !mus.dur) return;
+  if (arrastando || !mus.dur || st !== 'aberta' || pagina !== 'musica') return;
   const p = Math.min(mus.dur, mus.pos + (mus.tocando ? (performance.now() - base) / 1000 : 0));
   barra.max = Math.round(mus.dur); barra.value = p; mostrar(p);
 }
@@ -125,7 +172,9 @@ function mostrar(p) {
 barra.oninput = () => { arrastando = true; mostrar(+barra.value); };
 barra.onchange = () => { ilha.comando('ir ' + Math.round(barra.value)); mus.pos = +barra.value; base = performance.now(); setTimeout(() => arrastando = false, 1200); };
 
+const mexe = (s, de, ms) => { if (!calmo.matches) $$(s).forEach(e => e.animate([de, {}], { duration: ms, easing: 'cubic-bezier(.23,1,.32,1)' })); };
 function musica(m) {
+  const outra = m.titulo !== mus.titulo, virou = !m.tocando !== !mus.tocando;
   mus = m; base = performance.now();
   isl.classList.toggle('sem', !!m.nada);
   isl.classList.toggle('semtempo', !m.dur);
@@ -133,14 +182,16 @@ function musica(m) {
   texto('.titulo', m.nada ? 'Nada tocando' : m.titulo || 'Sem título');
   texto('.artista', m.nada ? 'Abra uma música ou vídeo' : m.artista || '');
   $$('.pl path').forEach(p => p.setAttribute('d', ICONE[m.tocando ? 'pausa' : 'toca']));
+  if (outra) mexe('.faixa .tt,.musica .tt', { opacity: 0, transform: 'translateX(10px)' }, 280);
+  if (virou) mexe('.pl svg', { transform: 'scale(.7)' }, 180);
   if (m.nada) cores(null);
-  tempo();
+  tamanho(); tempo();
 }
 
 /* ---------- cores da capa ---------- */
 function cores(img) {
   ambiente(img);
-  if (!img) { raiz.setProperty('--luz', '90 90 96'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
+  if (!img) { raiz.setProperty('--luz', 'rgb(90 90 96)'); raiz.setProperty('--capa', 'none'); raiz.setProperty('--tint', '0 0 0'); raiz.setProperty('--accent', '#fff'); return; }
   const n = 24, c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
   c.drawImage(img, 0, 0, n, n);
   const d = c.getImageData(0, 0, n, n).data, faixas = Array.from({ length: 12 }, () => ({ p: 0, x: 0, y: 0, s: 0 }));
@@ -152,10 +203,10 @@ function cores(img) {
     f.p += dl; f.x += Math.cos(a) * dl; f.y += Math.sin(a) * dl; f.s += dl * dl / mx;
   }
   const f = faixas.reduce((a, b) => b.p > a.p ? b : a);
-  if (f.p < 6) { raiz.setProperty('--luz', '150 152 156'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
+  if (f.p < 6) { raiz.setProperty('--luz', 'rgb(150 152 156)'); raiz.setProperty('--tint', '14 14 16'); raiz.setProperty('--accent', '#fff'); return; } // capa em preto e branco
   const h = (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360, s = f.s / f.p;
   raiz.setProperty('--tint', hsl(h, Math.min(.6, s), .11).join(' '));
-  raiz.setProperty('--luz', hsl(h, Math.min(.85, Math.max(.5, s)), .42).join(' '));
+  raiz.setProperty('--luz', `rgb(${hsl(h, Math.min(.85, Math.max(.5, s)), .42).join(' ')})`);
   raiz.setProperty('--accent', `rgb(${hsl(h, Math.min(.9, Math.max(.6, s)), .78).join(' ')})`);
 }
 // capa bem desfocada, desenhada uma vez so por musica
@@ -187,6 +238,9 @@ async function capa(b64, app) {
     if (n !== pedido) return;
   }
   raiz.setProperty('--capa', `url("${url}")`);
+  const [a, b] = $$('#arte i'), nova = a.classList.contains('on') ? b : a; // a capa nova aparece por cima da velha
+  nova.style.backgroundImage = `url("${url}")`;
+  a.classList.toggle('on', nova === a); b.classList.toggle('on', nova === b);
   cores(img);
 }
 ilha.aoWindows(m => {
@@ -230,8 +284,20 @@ function nivel(m) {
   if (Date.now() < (mexeu[m.tipo] || 0)) return;
   l.hidden = m.nivel === null;
   if (l.hidden) return;
-  r.value = m.nivel; pintar(l);
+  andar(l, m.nivel);
   if (m.tipo === 'volume') l.querySelector('use').setAttribute('href', m.mudo || !m.nivel ? '#mudo' : '#vol');
+}
+// mudou por fora (tecla, outro programa): a barra anda ate la
+const andando = {};
+function andar(l, para) {
+  const r = l.querySelector('input'), k = l.dataset.nivel, de = +r.value, t0 = performance.now();
+  cancelAnimationFrame(andando[k]);
+  const passo = t => {
+    const p = st !== 'aberta' || calmo.matches ? 1 : Math.min(1, Math.max(0, t - t0) / 200);
+    r.value = Math.round(de + (para - de) * (1 - (1 - p) ** 3)); pintar(l);
+    if (p < 1) andando[k] = requestAnimationFrame(passo);
+  };
+  passo(t0);
 }
 function pintar(l) {
   const r = l.querySelector('input');
@@ -242,7 +308,7 @@ $$('[data-nivel]').forEach(l => {
   let ultimo = 0, resto;
   const mandar = () => { ultimo = Date.now(); ilha.comando(`${k} ${r.value}`); };
   r.oninput = () => {
-    mexeu[k] = Date.now() + 900; pintar(l); clearTimeout(resto);
+    cancelAnimationFrame(andando[k]); mexeu[k] = Date.now() + 900; pintar(l); clearTimeout(resto);
     if (Date.now() - ultimo > 60) mandar(); else resto = setTimeout(mandar, 60);
   };
   l.querySelector('button')?.addEventListener('click', () => ilha.comando('mudo'));
@@ -349,6 +415,7 @@ function listar() {
     return digitando === r.nome ? [e, formulario(r)] : [e];
   }));
   l.scrollTop = topo;
+  coube();
 }
 function formulario(r) {
   const f = el('form', 'senha'), i = el('input'), ok = el('button', 'ir', 'Conectar'), nao = el('button', '', 'Cancelar');
@@ -393,6 +460,7 @@ function listarBt() {
     ...!aparelhos.length && !buscouBt ? [el('div', 'vazio', 'Nenhum aparelho pareado. Clique em Procurar novos.')] : [],
     ...buscouBt ? [el('div', 'parte', achados.length ? 'Por perto' : buscandoBt ? 'Procurando. Deixe o aparelho novo no modo de parear.' : 'Nenhum aparelho novo por perto.')] : [], ...achados.map(a => linha(a, true)));
   l.scrollTop = topo;
+  coube();
 }
 
 /* ---------- notificacoes ---------- */
@@ -426,8 +494,9 @@ function listarAvisos() {
     }));
     l.scrollTop = topo;
   }
-  if (st === 'aberta' && pagina === 'avisos') estado('aberta');
+  coube();
 }
+function coube() { if (st === 'aberta' && LISTAS[pagina]) tamanho(); } // a lista mudou: a ilha acompanha
 function chegou(lista) {
   if (st === 'aberta' && pagina === 'avisos') return; // ja esta vendo
   isl.classList.add('novas');
@@ -453,12 +522,16 @@ $$('.calar').forEach(b => b.onclick = () => ilha.silencio(!silencio));
 ilha.aoSilencio(calar);
 
 /* ---------- relogio ---------- */
+let minuto = 0;
 function relogio() {
-  const d = new Date(), f = o => d.toLocaleString('pt-BR', o);
+  tempo();
+  const d = new Date(), m = Math.floor(d / 60000);
+  if (m === minuto) return;
+  minuto = m;
+  const f = o => d.toLocaleString('pt-BR', o);
   texto('.hora', f({ hour: '2-digit', minute: '2-digit' }));
   texto('.data', f({ weekday: 'short' }).replace('.', '') + ', ' + d.getDate() + ' ' + f({ month: 'short' }).replace('.', ''));
   texto('.data-longa', f({ weekday: 'long', day: 'numeric', month: 'long' }));
-  tempo();
 }
 setInterval(relogio, 500);
 relogio(); musica({ nada: true });

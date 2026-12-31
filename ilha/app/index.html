@@ -40,9 +40,9 @@
     <canvas id="vidro" width="190" height="107"></canvas>
     <canvas id="amb" width="96" height="44"></canvas>
     <div class="tinta"></div>
+    <div id="comum"><div class="voa" id="arte"><i></i><i></i></div><span class="voa clock hora" id="hora"></span></div>
     <button class="v repouso" data-abrir aria-label="Abrir a ilha">
-      <span class="esq"><span class="capa mini"></span><span class="eq"><i></i><i></i><i></i></span></span>
-      <span class="clock hora"></span>
+      <span class="esq"><span class="eq"><i></i><i></i><i></i></span></span>
       <span class="data"></span>
     </button>
     <div class="v aviso">
@@ -50,23 +50,20 @@
       <button class="calar" aria-label="Silenciar notificações" title="Silenciar notificações"><svg><use href="#quieto"/></svg></button>
     </div>
     <div class="v mouse">
-      <button class="faixa" data-abrir aria-label="Abrir a ilha"><span class="capa media"></span><span class="tt"><b class="titulo"></b><span class="artista"></span></span></button>
-      <button class="mid" data-abrir aria-label="Abrir a ilha"><span class="clock hora"></span><span class="data"></span></button>
+      <button class="faixa" data-abrir aria-label="Abrir a ilha"><span class="tt"><b class="titulo"></b><span class="artista"></span></span><span class="data-longa"></span></button>
       <div class="ctr"></div>
     </div>
     <div class="v aberta" data-aba="musica">
       <div class="cab">
         <span class="data-longa"></span>
         <div class="abas"><button data-ir="musica" aria-label="Música" title="Música"><svg><use href="#nota"/></svg></button><button data-ir="controles" aria-label="Controles" title="Controles"><svg><use href="#conf"/></svg></button><button data-ir="avisos" aria-label="Notificações" title="Notificações"><svg><use href="#sino"/></svg></button><button data-ir="tema" aria-label="Tema" title="Tema"><svg><use href="#tema"/></svg></button></div>
-        <span class="clock hora"></span>
       </div>
       <div class="paginas">
       <div class="pg musica" data-pg="musica">
-        <div class="disco"><i class="capa"></i></div><div class="capa grande"></div>
+        <div class="disco"><i class="capa"></i></div>
         <div class="tt"><b class="titulo"></b><span class="artista"></span></div>
-        <div class="ctr"></div>
         <div class="prog"><div class="onda"><svg viewBox="0 0 640 18"><path/></svg></div><input type="range" min="0" value="0" aria-label="Posição da música"></div>
-        <div class="tempo"><span id="t1"></span><span id="t2"></span></div>
+        <div class="tempo"><span id="t1"></span><div class="ctr"></div><span id="t2"></span></div>
       </div>
       <div class="pg controles" data-pg="controles">
         <div class="dupla"><button class="tg" data-radio="wifi"><svg><use href="#wifi"/></svg><span><b>Wi-Fi</b><small></small></span></button><button class="abre" data-ir="redes" aria-label="Escolher a rede Wi-Fi" title="Escolher a rede"><svg><use href="#seta"/></svg></button></div>

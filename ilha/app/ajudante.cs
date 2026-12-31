@@ -55,6 +55,7 @@ static class Ajudante {
     Fio(() => {
       var e = new StreamReader(Console.OpenStandardInput()); string l;
       while ((l = e.ReadLine()) != null) comandos.Add(l);
+      Balao.Devolver();
       Environment.Exit(0); // a ilha fechou
     });
     Fio(LacoBrilho);
@@ -66,7 +67,7 @@ static class Ajudante {
       Tente(LerVolume);
       if (volta % 5 == 1) Tente(() => Topo.Conferir(ilha));
       if (volta % 5 == 0) Tente(LerMusica);
-      if (volta % 5 == 2) Tente(() => Avisos.Ler(T, Enviar));
+      if (volta % 5 == 2 || Avisos.Lendo && Balao.Esconder()) Tente(() => Avisos.Ler(T, Enviar));
       if (volta % 10 == 0) Tente(LerRadios);
       if (volta % 10 == 4) Tente(() => Enviar("botoes", Controles.Ler(), false));
       volta++;
