@@ -40,7 +40,7 @@ void main() {
 
 /** `borrao(canvas)` devolve desenha(fonte, cx, cy, quanto): borra a `fonte` (outro canvas) no `canvas`, em volta de (cx, cy) em px dele; `quanto` 1 desmancha
  *  tudo, menos deixa ver o desenho.
- *  Sem WebGL devolve null: fica o desenho liso. */
+ *  Sem WebGL devolve null: fica o desenho liso. `lenta`: não há placa de vídeo, é o processador quem pinta, quase 2 s por vez em metade da tela. */
 export function borrao(canvas) {
   const g = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!g) return null;
@@ -62,12 +62,13 @@ export function borrao(canvas) {
   g.bindTexture(g.TEXTURE_2D, g.createTexture());
   for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v);
   const forca = g.getUniformLocation(prog, "forca"), tam = g.getUniformLocation(prog, "tam"), c = g.getUniformLocation(prog, "c");
-  return (fonte, cx, cy, quanto = 1) => {
+  const nome = g.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL, lenta = /SwiftShader|Basic Render/.test(nome && g.getParameter(nome));
+  return Object.assign((fonte, cx, cy, quanto = 1) => {
     g.uniform1f(forca, quanto);
     g.viewport(0, 0, canvas.width, canvas.height);
     g.uniform2f(tam, canvas.width, canvas.height);
     g.uniform2f(c, cx, cy);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, fonte);
     g.drawArrays(g.TRIANGLES, 0, 3);
-  };
+  }, { lenta });
 }

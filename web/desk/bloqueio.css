@@ -34,7 +34,8 @@ i.selo { inset: 30.4%; background: rgb(var(--cor, 196 83 47)) center / cover; op
 i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50%; background: #0c0c0e; }
 .tocando canvas.selo { opacity: 0; } .tocando i.selo { opacity: 1; }
 .disco svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: .6; stroke-linecap: round; }
-.vai { stroke-dasharray: calc(var(--p, 0) * 100) 100; }
+/* o arco é meia volta inteira que vem girando de baixo, de fora da tela: enche sem redesenhar nada */
+.vai { transform: rotate(-180deg); will-change: transform; }
 /* o PIN, em cima do disco: a frase e as bolinhas no mesmo lugar */
 .pin { position: absolute; left: 50%; top: 65.5vh; width: 52vh; translate: -50% calc(-50% + var(--desce)); display: grid; place-items: center; text-align: center; opacity: 0; scale: .97; transition: opacity .3s ease, scale .3s cubic-bezier(.23, 1, .32, 1), translate .3s cubic-bezier(.23, 1, .32, 1); }
 .acordada .pin { opacity: 1; scale: 1; }
@@ -43,10 +44,12 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 .pin:has(i) p { opacity: 0; }
 .bolas { display: flex; justify-content: center; gap: min(1.5vh, 6%); width: 100%; }
 .bolas i { flex: 0 1 1.7vh; aspect-ratio: 1; border-radius: 50%; background: #fff; animation: bola .16s cubic-bezier(.23, 1, .32, 1); }
-.espera .bolas i { animation: confere .5s ease-in-out infinite alternate; }
+/* conferindo: as bolinhas saem e quem mostra é o disco, pegando embalo. Demorou: elas voltam, pulsando */
+.espera .bolas { animation: some .16s cubic-bezier(.23, 1, .32, 1) forwards, confere .5s ease-in-out .9s infinite alternate; }
 .errou .pin { animation: nega .4s ease-out; }
 @keyframes bola { from { opacity: 0; scale: .5; } }
-@keyframes confere { to { opacity: .35; } }
+@keyframes some { to { opacity: 0; } }
+@keyframes confere { from { opacity: 0; } to { opacity: .8; } }
 @keyframes nega { 20% { transform: translateX(-1.4vh); } 45% { transform: translateX(1.1vh); } 70% { transform: translateX(-.6vh); } }
 /* a manete: os números em volta do disco, como num telefone antigo, e por dentro o botão de cada um */
 .numeros { position: absolute; left: 50%; top: 104vh; }
@@ -60,6 +63,8 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 .brilho { position: absolute; inset: 0; border-radius: 50%; opacity: 0; rotate: calc(var(--toques, 0) * 30deg); background: repeating-conic-gradient(#fff0 0 14deg, #ffffff2e 30deg, #fff0 46deg 60deg);
   mask: radial-gradient(closest-side, #0000 48%, #000 60% 95%, #0000 96%); transition: opacity .3s ease, rotate .35s cubic-bezier(.23, 1, .32, 1); }
 .manete .brilho { opacity: 1; }
+.espera .numeros :is(i, b) { opacity: 0; transition-delay: 0s; }
+.espera .brilho { opacity: 0; }
 .pin { --desce: 0vh; }
 .manete .pin { --desce: 7vh; width: 40vh; }
 .manete .longa { font-size: 1.8vh; }
@@ -72,14 +77,15 @@ i.selo::after { content: ""; position: absolute; inset: 48.4%; border-radius: 50
 .musica { position: absolute; left: 3.4vw; bottom: 5.5vh; width: 17vw; text-shadow: 0 1px 10px #000a; opacity: 0; transition: opacity 1s ease; }
 .tocando .musica { opacity: 1; }
 .musica b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 2.5vh; font-weight: 600; line-height: 1.25; margin-bottom: .6vh; }
-.canto { position: absolute; right: 3.4vw; bottom: 5.5vh; display: grid; justify-items: end; gap: 1.4vh; text-shadow: 0 1px 10px #000a; }
+.canto { position: absolute; right: 3.4vw; bottom: 5.5vh; display: grid; justify-items: end; gap: 1.4vh; text-shadow: 0 1px 10px #000a; transition: opacity .3s ease; }
 .canto p { display: flex; align-items: center; gap: .6em; }
 /* a foto: o Windows escreve a hora dele por cima, então só o céu e o disco. Tela do lado: só o céu */
 .foto :is(.dia, .alta, .pin, .numeros, .brilho, .musica, .canto, .disco svg), .lado .cena { display: none; }
 /* a chegada (?chegada, fundo/chegada.cjs): a mesma tela já na área de trabalho, até a Mesa abrir; aí o fundo e a hora viram a ilha */
 .preto { position: fixed; inset: 0; background: #000; opacity: 0; }
 .chegada, .chegada body { background: none; cursor: default; }
-.chegada :is(.canto, .numeros, .bolas, .brilho) { display: none; }
+.chegada :is(.numeros, .bolas, .brilho) { display: none; }
 .chegada .alta span { transform-origin: 0 0; }
-.chegada .vai { transition: stroke-dasharray .6s cubic-bezier(.77, 0, .175, 1); }
-@media (prefers-reduced-motion: reduce) { .pin, .bolas i { animation: none !important; } * { transition: none !important; } }
+/* o PIN valeu, aqui ou na de bloqueio */
+.entrou .canto, .chegada:not(.entrou) .pin p { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .pin, .bolas, .bolas i { animation: none !important; } * { transition: none !important; } }

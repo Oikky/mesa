@@ -238,14 +238,15 @@ e da câmera (verde) em uso; graus do clima (`GET /ilha/estado`); contagem e fog
 **Bloqueio** (`Bloqueio da Mesa.ps1 [-Remover]`, pede administrador; `config/bloqueio.on`, 29/12/2026): a tela viva (`web/desk/bloqueio.*`) fica **por cima da tela do PIN do Windows**, no
 Win+L, no "Bloquear" e antes do primeiro login. Quem tranca e confere o PIN é o Windows; mexer o mouse só mostra o campo no disco (pedido meu: nunca cair na do Windows). Falhou qualquer coisa, ou Esc:
 fica a do Windows até destrancar. **Antes de mexer, ler `docs/tela-de-bloqueio.md`**: como funciona, como testar sem trancar e o que o Windows apronta. Diário: `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
-Roda como SYSTEM naquela pasta: nada dele pode ficar em pasta que programa comum escreve. Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o
+Roda como SYSTEM naquela pasta: nada dele pode ficar em pasta que programa comum escreve (a chegada ele abre com a minha conta). Mudou a página: nada a fazer (vem da Mesa, e fica guardada em `dados\web` pra antes do login). Mudou o
 `fundo/bloqueio/Vigia.cs` ou o `main.cjs`: rodar o ps1 de novo.
 **Toca-discos** (31/12/2026, o rascunho A que escolhi; `web/desk/toca-discos.js`, `sons.js`): cada número do PIN empurra o disco inteiro 30°, com som; errou, ele treme, arranha e volta tudo; acertou,
 toca uma musiquinha (menos se já tem música tocando) até a Mesa abrir **inteira**, o disco desce e o fundo com a hora encolhem até virar a ilha. Do PIN certo em diante é outra janela, já na área de
-trabalho: `fundo/chegada.cjs`. Clique ou Esc pula. No layout Vinil o disco inteiro também gira; no cartão, só o selo.
+trabalho: `fundo/chegada.cjs`, pronta por baixo e igual, quando o Windows troca de tela: **ninguém pode ver a emenda nem ouvir a música recomeçar**. Ao ligar o PC a música começa já no
+"Bem-vindo", e quem abre a chegada é o vigia; ela já liga a Mesa, antes da tarefa do login (só uma fica: `sozinho()` no `vigia.py`). Quem toca é a chegada, até com o PC trancado; antes do primeiro login, a tela do PIN (o processo de som dela roda fora do cercado do Chromium: dentro, ali, ele não acha a placa). Entrou mal? `logs/chegada.log`. Clique ou Esc pula. No layout Vinil o disco inteiro também gira; no cartão, só o selo.
 **Pela manete** (pedido meu: a sequência de botões do Windows, no nosso visual): 1 a 4 no direcional (↑ ← ↓ →), 5 LT, 6 RT, 7 LB, 8 RB, 9 Y, 0 X; B ou ⧉ apaga, ☰ confirma; o número apertado não acende (tem gente
 olhando). Campo de senha (não PIN) fica com o do Windows. Com mais de um monitor o céu é um só: gira em volta do disco, e os do lado mostram a continuação dele, sem morros (`?lado=e|d`). O céu é `ceu.js` +
-`borrao.js` (WebGL); a foto dele (`fundo/ceu.cjs` + `server/bloqueio.py`) é o que aparece ao ligar o PC até a tela abrir.
+`borrao.js` (WebGL); a foto dele (`fundo/ceu.cjs` + `server/bloqueio.py`) é o que aparece ao ligar o PC até a tela abrir. Ao ligar o PC, e com uma tela só, ela desenha por software: pela placa do notebook, ali, ou cai ou congela a imagem (01/01/2027).
 
 **Quarto da Noru** (widget `noru`, em qualquer tela): corpo vazio e transparente; o app 3D da Noru
 (`C:\Modelos Noru`) põe a janela do quarto por baixo das janelas, em cima desse espaço. A página manda
@@ -296,6 +297,8 @@ do CLAUDE.md global (impeccable etc.).
 - Mesa não ligava no login pelo atalho da pasta Inicializar: o Windows às vezes nem passa pela pasta
   (07/12: só rodou as chaves Run) ou desativa o atalho (StartupApproved 03). Virou tarefa agendada;
   o `Iniciar com o Windows.ps1` apaga o atalho velho. Conferir com `Get-ScheduledTask 'Mesa (servidor)'`.
+- Saber o que demora na subida do servidor: `logs/subida.log` (quanto cada import levou na última). Nunca `faulthandler.dump_traceback_later`: no
+  Python 3.14 ele derruba o processo no meio dos imports (só quando demora, ou seja, no login; quem pegou foi o Sandbox).
 - Mesa "caída" no launcher do tablet com o servidor de pé: bateria do Notebook aparecendo = conectado;
   "nada tocando" pode ser o Windows sem sessão de mídia (conferir com winrt antes de mexer).
 - Tela inicial do app (Home + papel de parede) roda numa thread só: coisa animando atrás da gaveta

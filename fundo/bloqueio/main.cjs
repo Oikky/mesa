@@ -4,13 +4,21 @@ const { app, BrowserWindow, net, protocol, screen, session } = require("electron
 const fs = require("node:fs");
 const path = require("node:path");
 
-const MESA = "http://127.0.0.1:8070", DADOS = path.join(__dirname, "dados"), GUARDADA = path.join(DADOS, "web");
+const MESA = "http://127.0.0.1:8070", DADOS = path.join(__dirname, "dados"), GUARDADA = path.join(DADOS, "web"), PASSAGEM = path.join(DADOS, "passagem");
 const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 // deu errado: sai na hora, e fica a tela do Windows (o app.exit esperaria a leitura da entrada, que está parada)
 const desiste = () => process.kill(process.pid, "SIGKILL");
 process.on("uncaughtException", desiste);  // e nunca um aviso de erro na frente do PIN
 app.setPath("userData", DADOS);
-app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+// sem o cercado do processo de som: com ele, trancado ou antes do login, o Windows diz que não há saída nenhuma e as teclas saem mudas.
+// Ele só recebe o som pronto da nossa página
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,AudioServiceSandbox");
+// O vigia manda desenhar sem a placa de vídeo com uma tela só, e ao ligar o PC: na área do PIN a do notebook cai 3 vezes seguidas ("GPU
+// crashed 34" no diário). Desligar só o DirectComposition evitava isso, mas aí a imagem congelava uns 3 s depois de abrir, com a página viva
+if (process.argv.includes("software")) app.disableHardwareAcceleration();
+// com um registro.on nesta pasta (só administrador cria), o Chromium conta tudo do som e do vídeo em dados\chromium.log
+if (fs.existsSync(path.join(__dirname, "registro.on")))
+  for (const [q, v] of [["enable-logging", "file"], ["log-file", path.join(DADOS, "chromium.log")], ["vmodule", "*audio*=1,*wasapi*=1,media_stream_manager=1,*gpu*=1,*viz*=1"]]) app.commandLine.appendSwitch(q, v);
 const direto = (req, ms) => net.fetch(req, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(ms) });
 
 /** A página vem da Mesa, e cada arquivo dela fica guardado: antes do primeiro login a Mesa ainda não ligou, e vale o guardado. */
@@ -27,12 +35,20 @@ async function pega(req, ligada) {
   return tipo && fs.existsSync(arquivo) ? new Response(fs.readFileSync(arquivo), { headers: { "content-type": tipo } }) : new Response(null, { status: 504 });
 }
 
-let principal = null, timer = 0, mostrou = false;
+let principal = null, timer = 0, mostrou = false, digitou = false;
 const avisos = new Map();  // o último de cada tipo, pra página que ainda está abrindo
 function manda(linha) {
   const [que, ...v] = linha.split("\t");
   if (que !== "mexeu") avisos.set(["campo", "erro", "espera"].includes(que) ? "pin" : que, linha);
-  principal?.webContents.executeJavaScript(`globalThis.bloqueio?.(${JSON.stringify([que, ...v]).slice(1, -1)})`).catch(() => {});
+  diz(que, ...v).then(passa);
+  if (que === "campo" && Number(v[1]) && !digitou) { digitou = true; diz("som").then((s) => console.log(`som na primeira tecla: ${s}`)); }
+  if (que === "sai") setTimeout(() => app.exit(0), 200);  // o Windows já trocou de tela: só dá tempo de o som sair de leve
+}
+const diz = (...o) => principal?.webContents.executeJavaScript(`globalThis.bloqueio?.(${JSON.stringify(o).slice(1, -1)})`).catch(() => null) ?? Promise.resolve(null);
+/** O que a página devolve, a chegada (fundo/chegada.cjs) lê aqui: ela roda na conta da pessoa, e desta pasta só pode ler. */
+function passa(p) {
+  const texto = JSON.stringify(p);
+  if (p && texto.length < 2000) try { fs.writeFileSync(path.join(PASSAGEM, "agora.json"), texto); } catch { /* sem ele a chegada começa do zero */ }
 }
 
 /** Clareia por cima do que estiver atrás: o preto do vigia, ou a tela do Windows no PC recém-ligado. */
@@ -75,6 +91,7 @@ app.on("window-all-closed", () => {});
 app.on("child-process-gone", (_e, d) => console.log(`caiu ${d.type} ${d.reason} ${d.exitCode}`));
 
 app.whenReady().then(() => {
+  fs.mkdirSync(PASSAGEM, { recursive: true });
   const ligada = direto(`${MESA}/desk/bloqueio.html`, 900).then((r) => r.ok, () => false);
   protocol.handle("http", (req) => pega(req, ligada));
   // roda como SYSTEM: só fala com a Mesa e com as capas do YouTube, e não abre nem baixa nada

@@ -41,10 +41,10 @@ export function progresso(i, musica) {
 }
 
 // o selo do vinil gira enquanto toca e perde velocidade até parar no pause. Só o selo (o disco é liso)
-const VOLTA = 26000;  // ms por volta: devagar de propósito (na velocidade de verdade, 1,8 s, cansava)
+export const VOLTA = 26000;  // ms por volta: devagar de propósito (na velocidade de verdade, 1,8 s, cansava)
 /** `liso`: disco grande, a cada quadro do monitor (até 60 por segundo); no passo das telas a beirada dele andava aos pulinhos. */
 export function vitrola(selo, liso = false) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return Object.assign(() => {}, { em: () => 0 });
   let grau = 0, vel = 0, de = 0, alvo = 0, t0 = 0, fora = false;
   const passo = (dt, agora) => {
     // cartão removido ou prévia fechada: para; o próximo aviso com ele de volta na página rearma
@@ -55,12 +55,15 @@ export function vitrola(selo, liso = false) {
     selo.style.rotate = `${grau.toFixed(3)}deg`;
     return alvo > 0 || p < 1;
   };
-  return (tocando) => {
+  const gira = (tocando) => {
     if (Number(tocando) === alvo && !(fora && selo.isConnected)) return;
     fora = false;
     alvo = Number(tocando); de = vel; t0 = performance.now();
     (liso ? quadros : vive)(passo);
   };
+  /** Em que grau está; com `g`, passa pra ele. */
+  gira.em = (g = grau) => (grau = g % 360);
+  return gira;
 }
 
 const cartao = {

@@ -18,18 +18,33 @@ try {
     $pasta = "$env:ProgramFiles\Mesa\bloqueio"
     Confere 'instala e o serviço sobe' ((Get-Service MesaBloqueio).Status -eq 'Running')
 
+    Mao 's' | Out-Null
     Tranca
-    $f = Mao "e5000 fabriu dxyz~ e2500 ferrou d$senha e400 fdigitou d~"
+    # a primeira vez do Electron num Windows limpo pode levar mais de 10 s
+    for ($i = 0; $i -lt 150 -and -not (Select-String "$pasta\dados\bloqueio.log" -Pattern 'tela viva no ar' -Quiet); $i++) { Start-Sleep -Milliseconds 200 }
+    $f = Mao "e1500 fabriu dxyz~ e2500 ferrou d$senha e400 fdigitou d~"
     Confere 'a tela viva cobre a do Windows' ($f.abriu -eq 'electron')
     Confere 'errar a senha não tira ela da frente' ($f.errou -eq 'electron')
     Start-Sleep 4
     Confere 'a senha certa destranca' (-not (Trancado))
     Confere 'destrancado, não sobra tela viva' (-not (Get-Process electron -ErrorAction SilentlyContinue))
+    Confere 'o som já estava ligado na primeira tecla' (Select-String "$pasta\dados\bloqueio.log" -Pattern 'primeira tecla: running' -Quiet)
+    Confere 'e o arquivo com o ângulo do disco some' (-not (Test-Path "$pasta\dados\passagem\agora.json"))
+
+    # com a imagem parada o vigia tira ela da frente na segunda tecla (ConfereImagem)
+    Tranca
+    $f = Mao 'e4000 dx e700 dx e700 dx e700 dx e700 dx e700 fdevagar'
+    Confere 'digitando devagar, a imagem acompanha cada tecla' ($f.devagar -eq 'electron')
+    Mao "k08 k08 k08 k08 k08 d$senha~ e3000" | Out-Null
 
     Tranca
     $f = Mao 'e4000 mata e1500 fcaiu'
     Confere 'tela viva caiu: fica a do Windows' ($f.caiu -eq 'LogonUI')
     Mao "d$senha~ e3000" | Out-Null
+    Tranca
+    $f = Mao 'e4000 v e300 dx e800 dx e2500 fparou'
+    Confere 'a imagem parou com a página viva: fica a do Windows' ($f.parou -eq 'LogonUI')
+    Mao "k08 k08 d$senha~ e3000" | Out-Null
     Tranca
     $f = Mao 'e4000 d^ e1000 fesc'
     Confere 'Esc mostra a do Windows' ($f.esc -eq 'LogonUI')

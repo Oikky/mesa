@@ -1,6 +1,7 @@
 // A tela de bloqueio da Mesa por cima da do Windows: no Win+L, no "Bloquear" e ao ligar o PC. Um .exe com dois papéis:
 //   serviço: mantém um vigia na área de trabalho segura (onde fica a tela do PIN, e só SYSTEM entra) de quem está no PC;
 //   /vigia: trancou, cobre de preto na hora e abre a tela viva (main.cjs) por cima; destrancou, sai, e o serviço abre outro.
+//     Ao ligar o PC, também lê os arquivos da Mesa enquanto ninguém digita e, com o PIN aceito, abre a chegada (Win.Chega).
 // Quem tranca e confere o PIN continua sendo o Windows: a tela dele fica embaixo, com o teclado. Daqui só se lê, pela
 // acessibilidade, quantas bolinhas há no campo e a mensagem de erro (o PIN só passa por aqui com a manete em uso). Qualquer falha
 // tira a nossa da frente e fica a dele.
@@ -12,6 +13,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
@@ -43,6 +45,10 @@ static class Win {
     [DllImport("wtsapi32")] static extern bool WTSQuerySessionInformationW(IntPtr s, int id, int qual, out IntPtr p, out int n);
     [DllImport("wtsapi32")] static extern void WTSFreeMemory(IntPtr p);
     [DllImport("wtsapi32")] public static extern bool WTSRegisterSessionNotification(IntPtr janela, int quais);
+    [DllImport("wtsapi32")] static extern bool WTSQueryUserToken(int id, out IntPtr t);
+    [DllImport("userenv", SetLastError = true)] static extern bool CreateEnvironmentBlock(out IntPtr env, IntPtr t, bool herda);
+    [DllImport("userenv")] static extern bool DestroyEnvironmentBlock(IntPtr env);
+    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LogonUserW(string quem, string onde, string senha, int tipo, int como, out IntPtr t);
     [DllImport("user32")] static extern IntPtr OpenInputDesktop(uint f, bool herda, uint acesso);
     [DllImport("user32")] static extern bool CloseDesktop(IntPtr d);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformationW(IntPtr h, int qual, StringBuilder s, int n, out int falta);
@@ -55,6 +61,10 @@ static class Win {
     [DllImport("user32")] static extern void keybd_event(byte vk, byte sc, uint f, IntPtr e);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Lados r);
+    [DllImport("user32")] static extern IntPtr GetDC(IntPtr janela);
+    [DllImport("user32")] static extern int ReleaseDC(IntPtr janela, IntPtr d);
+    [DllImport("gdi32")] static extern int SetStretchBltMode(IntPtr d, int modo);
+    [DllImport("gdi32")] static extern bool StretchBlt(IntPtr d, int x, int y, int l, int a, IntPtr de, int dx, int dy, int dl, int da, uint op);
     [DllImport("xinput1_4")] static extern int XInputGetState(int i, out Pad p);
     [DllImport("user32")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
     [DllImport("user32")] public static extern IntPtr RegisterPowerSettingNotification(IntPtr janela, ref Guid qual, int modo);
@@ -78,7 +88,7 @@ static class Win {
         var i = new Inicio { desktop = @"winsta0\winlogon" };
         i.cb = Marshal.SizeOf(i);
         var limites = new byte[144];  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-        limites[17] = 0x20;  // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        limites[17] = 0x28;  // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, e BREAKAWAY_OK: a chegada segue depois dele
         grupo = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
         Exige(SetInformationJobObject(grupo, 9, limites, limites.Length));
         Exige(OpenProcessToken(Process.GetCurrentProcess().Handle, 0xF01FF, out meu));
@@ -91,6 +101,87 @@ static class Win {
         return p;
     }
     static void Exige(bool deu) { if (!deu) throw new Win32Exception(); }
+
+    /// O que o "Bloqueio da Mesa.ps1" anotou: de quem é a Mesa (o SID) e a pasta dela.
+    static readonly Lazy<string[]> Mesa = new Lazy<string[]>(delegate {
+        try { return File.ReadAllLines(Path.Combine(Pasta, "mesa.txt")); } catch (IOException) { return new string[0]; }
+    });
+
+    /// Abre a chegada (fundo/chegada-login.cjs) na área de trabalho de quem entrou, com a conta e os poderes da pessoa, por baixo
+    /// do "Bem-vindo". Falso: o Windows ainda está carregando a conta, tentar de novo.
+    public static bool Chega(int id) {
+        IntPtr t, env;
+        Aberto f;
+        if (Mesa.Value.Length < 2) return true;
+        if (!WTSQueryUserToken(id, out t)) return false;
+        try {
+            if (new WindowsIdentity(t).User.Value != Mesa.Value[0]) return true;  // outra pessoa: a Mesa não abre pra ela
+            using (var perfil = Microsoft.Win32.Registry.Users.OpenSubKey(Mesa.Value[0])) if (perfil == null) return false;
+            Exige(CreateEnvironmentBlock(out env, t, false));
+            var i = new Inicio { desktop = @"winsta0\default" };
+            i.cb = Marshal.SizeOf(i);
+            var cmd = new StringBuilder("\"" + Path.Combine(Pasta, @"electron\electron.exe") + "\" \"" + Path.Combine(Mesa.Value[1], @"fundo\chegada-login.cjs") + "\"");
+            bool deu = CreateProcessAsUserW(t, null, cmd, IntPtr.Zero, IntPtr.Zero, false, 0x01000400, env, Mesa.Value[1], ref i, out f);  // fora do grupo, ambiente em Unicode
+            int erro = Marshal.GetLastWin32Error();
+            DestroyEnvironmentBlock(env);
+            if (!deu) throw new Win32Exception(erro);
+            CloseHandle(f.processo);
+            CloseHandle(f.thread);
+            Log("chegada aberta");
+        } catch (Win32Exception e) { Log("chegada: " + e.Message); }
+        finally { CloseHandle(t); }
+        return true;
+    }
+
+    /// Lê o que a Mesa abre ao ligar (config/aquece.txt, do server/bloqueio.py), com o PC parado esperando o PIN: lido uma vez, o
+    /// Windows guarda na memória e o antivírus não confere de novo. Mais de uma vez, porque ele só fica pronto uns 10 s depois da nossa
+    /// tela, e o que foi lido antes não conta: a volta que demora é a dele. A lista qualquer programa pode mudar, então quem lê é uma
+    /// conta do Windows sem poder nenhum, e só do disco.
+    public static volatile bool Entrou;  // com o PIN aceito o disco é da Mesa
+    public static void Aquece() {
+        for (int vez = 0; vez < 5 && !Entrou; vez++) { LeTudo(); for (int i = 0; i < 40 && !Entrou; i++) Thread.Sleep(100); }
+    }
+    static void LeTudo() {
+        IntPtr t;
+        if (Mesa.Value.Length < 2) return;
+        if (!LogonUserW("LocalService", "NT AUTHORITY", null, 5, 0, out t)) { Log("não aqueceu: " + new Win32Exception().Message); return; }
+        var tempo = Stopwatch.StartNew();
+        int lidos = 0;
+        using (WindowsIdentity.Impersonate(t)) try {
+            var pedaco = new byte[1 << 20];
+            foreach (var nome in File.ReadAllLines(Path.Combine(Mesa.Value[1], @"config\aquece.txt"))) {
+                if (nome.Length < 4 || nome[1] != ':' || Entrou || tempo.ElapsedMilliseconds > 60000) continue;
+                try { using (var f = File.OpenRead(nome)) while (f.Read(pedaco, 0, pedaco.Length) > 0) { } lidos++; }
+                catch (IOException) { } catch (UnauthorizedAccessException) { } catch (ArgumentException) { } catch (NotSupportedException) { }
+            }
+        } catch (IOException) { } catch (UnauthorizedAccessException) { }  // a Mesa ainda não fez a lista
+        CloseHandle(t);
+        Log("aqueceu " + lidos + " arquivos em " + tempo.ElapsedMilliseconds + " ms");
+    }
+
+    /// O monitor principal em miniatura, como o Windows está mostrando agora.
+    public static string Retrato() {
+        var m = Screen.PrimaryScreen.Bounds;
+        using (var b = new Bitmap(96, 54)) {
+            using (var g = Graphics.FromImage(b)) {
+                IntPtr d = g.GetHdc(), tela = GetDC(IntPtr.Zero);
+                SetStretchBltMode(d, 3);
+                StretchBlt(d, 0, 0, b.Width, b.Height, tela, m.X, m.Y, m.Width, m.Height, 0x40CC0020);  // SRCCOPY e CAPTUREBLT
+                ReleaseDC(IntPtr.Zero, tela);
+                g.ReleaseHdc(d);
+            }
+            using (var s = new MemoryStream()) { b.Save(s, System.Drawing.Imaging.ImageFormat.Bmp); return Convert.ToBase64String(s.ToArray()); }
+        }
+    }
+
+    /// A chegada está no ar e com som? (o nome quem cria é o fundo/chegada.cjs)
+    public static bool TemChegada() {
+        Mutex m;
+        try { if (!Mutex.TryOpenExisting(@"Local\MesaChegada", out m)) return false; }
+        catch (UnauthorizedAccessException) { return false; }  // outro programa com o mesmo nome
+        m.Dispose();
+        return true;
+    }
 
     public static Trava Sessao(int id) {
         IntPtr p;
@@ -274,10 +365,14 @@ class Vigia : Form {
     volatile Process tela;
     Thread leitor;
     volatile bool aberta, desistiu, pronta, enviou;
+    bool ligando, chegou, comSom;  // sem ninguém na conta quando abriu; a chegada já foi aberta; e já toca por esta
+    int aceito;  // quando o Windows aceitou o PIN
     volatile Visto visto = new Visto();
     volatile int vivo;
     volatile int contadas = -1;  // teclas de escrever apertadas, só o número; -1: não precisa (o Windows diz quantas bolinhas há)
     int abriu, passo, comCampo, mexeu, avisou, descobriu;  // Environment.TickCount de cada coisa
+    string retrato;  // a tela quando um número entrou, pra conferir se ela mudou
+    int tirado, contou, iguais;
 
     public static void Roda() {
         Win.SetProcessDpiAwarenessContext((IntPtr)(-4));
@@ -303,6 +398,8 @@ class Vigia : Form {
             else ThreadPool.QueueUserWorkItem(delegate { Larga(vk >= 0x10 && vk <= 0x12 ? 0 : vk); });  // PIN com letra: aí é com a tela do Windows
         };
         Win.Log("vigia no ar, manetes ligadas: " + Hid.Ligadas().Length);
+        try { File.Delete(Path.Combine(Win.Pasta, @"dados\passagem\agora.json")); }  // a da vez passada: o ângulo do disco conta quantos números tem o PIN
+        catch (IOException) { }
         passo = Environment.TickCount;
         relogio.Tick += delegate { Passo(); };
         relogio.Start();
@@ -332,7 +429,22 @@ class Vigia : Form {
             else if (t == Trava.Livre && leitor != null) Environment.Exit(0);  // entraram na conta antes da hora: outro vigia, limpo
             return;
         }
-        if (t == Trava.Livre && !Win.NaSegura()) { Mata(); Environment.Exit(0); }
+        if (t == Trava.Livre) {
+            if (aceito == 0) {
+                aceito = agora;
+                Win.Entrou = true;
+                Win.Log("PIN aceito");
+                if (Win.NaSegura()) Manda("certo", ligando ? "1" : "");
+            }
+            if (ligando && !chegou && agora - aceito < 15000) chegou = Win.Chega(sessao);
+            if (!Win.NaSegura()) {
+                Win.Log("o Windows trocou de tela, " + (agora - aceito) + " ms depois");
+                Manda("sai");
+                Thread.Sleep(250);  // o som sai de leve
+                Mata();
+                Environment.Exit(0);
+            }
+        }
         if (desistiu) return;
 
         bool esc = Win.GetAsyncKeyState(0x1B) != 0;  // apertado agora, ou desde a última olhada
@@ -345,9 +457,13 @@ class Vigia : Form {
             if (k == 8) contadas = Math.Max(0, contadas - 1);
             else if (k == 32 || (k >= 0x30 && k <= 0x5A) || (k >= 0x60 && k <= 0x6F) || k >= 0xBA) contadas++;
         }
+        bool toca = pronta && Win.TemChegada();
+        if (toca != comSom) Manda("chegada", (comSom = toca) ? "1" : "");
+
         if (pronta && descobriu == 0) descobriu = agora + 900;
         if (descobriu != 0 && agora - descobriu > 0) foreach (var c in capas) c.Hide();
         if (visto.Campo || visto.Erro != null || t == Trava.Livre) comCampo = agora;  // Livre aqui: PIN aceito, "Bem-vindo"
+        if (t != Trava.Livre) ConfereImagem(agora);
 
         if (esc) Desiste("Esc");
         else if (tela == null || tela.HasExited) Desiste("a tela viva fechou");
@@ -357,6 +473,7 @@ class Vigia : Form {
 
     void Abre(int agora, Trava t) {
         aberta = true;
+        ligando = t == Trava.Ninguem;
         relogio.Interval = 40;
         abriu = comCampo = vivo = agora;
         mexeu = Win.Mexeu();
@@ -370,7 +487,7 @@ class Vigia : Form {
         if (t == Trava.Trancada) Cobre();  // no PC recém-ligado fica a do Windows até a nossa abrir
         Win.Log("abriu (" + t + "), na segura: " + Win.NaSegura());
         try {
-            tela = Process.Start(new ProcessStartInfo(Path.Combine(Win.Pasta, @"electron\electron.exe"), "\"" + Win.Pasta.TrimEnd('\\') + "\"") {
+            tela = Process.Start(new ProcessStartInfo(Path.Combine(Win.Pasta, @"electron\electron.exe"), "\"" + Win.Pasta.TrimEnd('\\') + "\"" + (ligando || Screen.AllScreens.Length == 1 ? " software" : "")) {  // o porquê está no main.cjs
                 UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, WorkingDirectory = Win.Pasta });
         } catch (Win32Exception e) { Win.Log("electron: " + e.Message); return; }
         tela.OutputDataReceived += (s, e) => {
@@ -378,6 +495,7 @@ class Vigia : Form {
             vivo = Environment.TickCount;
             if (pronta) return;
             pronta = true;
+            if (ligando) new Thread(Win.Aquece) { IsBackground = true, Priority = ThreadPriority.Lowest }.Start();
             Win.Log("tela viva no ar em " + (vivo - abriu) + " ms, na segura: " + Win.NaSegura());
         };
         tela.BeginOutputReadLine();
@@ -387,6 +505,19 @@ class Vigia : Form {
         var telas = Screen.AllScreens;  // podem ter ligado ou desligado monitor desde que o vigia abriu
         while (capas.Count < telas.Length) capas.Add(new Capa());
         for (int i = 0; i < telas.Length; i++) { capas[i].Bounds = telas[i].Bounds; capas[i].Show(); capas[i].Update(); }
+    }
+
+    /// A imagem pode parar com a página viva e contando as teclas, e quem digita acha que o Windows travou. Cada número mexe o disco
+    /// inteiro: se a tela segue igual meio segundo depois, duas vezes seguidas, a nossa sai da frente.
+    void ConfereImagem(int agora) {
+        int tem = visto.Bolinhas;
+        if (retrato == null && tem > contou && !apagado && descobriu != 0 && agora - descobriu > 0) { retrato = Win.Retrato(); tirado = agora; }
+        contou = tem;
+        if (retrato == null || agora - tirado < 500) return;
+        bool igual = Win.Retrato() == retrato;
+        retrato = null;
+        iguais = igual ? iguais + 1 : 0;
+        if (iguais == 2) Desiste("a imagem parou");
     }
 
     /// Tira a nossa da frente: até destrancar, fica a do Windows.
@@ -557,7 +688,8 @@ class Vigia : Form {
                     // é nele que se digita. Só vazio: ganhar o foco seleciona tudo, e a próxima tecla apagaria o que já está lá
                     if (aberta && !naManete && v.Bolinhas == 0 && !campo.Cached.HasKeyboardFocus) campo.SetFocus();
                 }
-                var agora = v.Campo ? "campo\t" + v.Nome + "\t" + v.Bolinhas : v.Erro != null ? "erro\t" + v.Erro : "espera";
+                // sem texto não é erro: trancando, às vezes ela nasce com o aviso vazio, e o disco arranhava sozinho
+                var agora = v.Campo ? "campo\t" + v.Nome + "\t" + v.Bolinhas : !string.IsNullOrEmpty(v.Erro) ? "erro\t" + v.Erro : "espera";
                 if (agora != antes && tela != null) Manda((antes = agora).Split('\t'));
                 visto = v;
                 if (v.Campo) enviou = v.Bolinhas > 0; else pin = posto = "";

@@ -20,15 +20,25 @@ Ler no início de todo chat. Riscar (`[x]`) o que terminar e anotar a data.
 - [x] Tela de bloqueio nova (29/12/2026): por cima da do Windows, no Win+L, no "Bloquear" e antes do primeiro login, com o PIN digitado nela. Conferida neste PC, inclusive reiniciando. Se algo
       sair errado a do Windows aparece sozinha (ou Esc), e o motivo fica em `C:\Program Files\Mesa\bloqueio\dados\bloqueio.log`.
 - [x] Bloqueio "Toca-discos" (31/12/2026): o disco responde ao PIN, com som, e depois do PIN certo toca até a Mesa abrir e vira a ilha (`fundo/chegada.cjs`).
-- [ ] Toca-discos: conferir no uso o Win+L (o som sai na tela de bloqueio? tem piscar na troca?) e ligando o PC (quanto do Windows aparece antes da chegada).
+- [x] Toca-discos sem emenda (31/12/2026): a música começa com o PIN certo (ligando o PC, ainda no "Bem-vindo") e o disco passa da tela de bloqueio pra área de trabalho no mesmo ângulo.
+      Testado com trava e reinício de verdade no Sandbox (`tests\bloqueio\testar.ps1 -Ligando`). Neste PC o segundo disco ficou pronto 5 a 9 s antes da troca de tela.
+- [x] Som das teclas do PIN no Win+L (31/12/2026): sai pelo segundo disco. Medido neste PC trancado: as teclas saíram nas caixas, a primeira menos de 0,1 s depois de apertada.
+- [ ] Som das teclas ao ligar o PC: o processo de som do Chromium não achava a placa na tela do PIN por rodar cercado (sandbox); tirado em 01/01/2027, e no Win+L ela já abriu. Falta ouvir numa ligada.
+      No diário, "som na primeira tecla: …, saída 41 ms" (ou 42) = saiu; 30 ms = placa de mentira, mudo.
+- [x] Mesa mais rápida no login (01/01/2027): do PIN até ela abrir inteira, 12 s (10 deles são o "Bem-vindo" do Windows); antes, 21 s e 44 s. O servidor subia em 11 a 17 s e agora em 3,8. Era o
+      antivírus conferindo arquivo por arquivo: o vigia já lia eles antes do PIN, mas antes de o antivírus ligar; agora lê de novo (a segunda volta leva uns 6 s no diário, e é a que vale).
 - [x] PIN pela manete na tela de bloqueio (29/12/2026): a sequência de botões do Windows em volta do vinil. Neste PC a manete assumiu e destrancou na primeira (diário, 23:28). Um céu só nos três monitores.
-- [ ] Tela de bloqueio: em 30/12/2026, 11:28, ligando só com o notebook, a placa de vídeo caiu 3 vezes enquanto ela abria ("GPU crashed 34" no diário). Abriu sozinha em 6 s, no modo sem placa. Ver se repete.
+- [x] Imagem da tela de bloqueio travando ao digitar, ligando o PC e no Win+L (31/12/2026 e 01/01/2027): era o `disable-direct-composition`, posto pra placa de vídeo do notebook não cair ali ("GPU crashed 34").
+      Agora, com uma tela só e ao ligar o PC, ela desenha por software; e o vigia confere a tela a cada tecla ("a imagem parou" no diário). Filmado no Sandbox: 21 de 21 teclas apareceram.
+- [ ] Tela de bloqueio com uma tela só e música tocando: por software o disco girando gasta uns 90% de um núcleo (pela placa, 7%). Achar um caminho pela placa que não caia nem congele (candidatos em
+      `docs/tela-de-bloqueio.md`), ou girar mais devagar sem ninguém por perto.
 - [ ] Visual novo na linha da colagem que mandei (retrato em blocos, papel, título espaçado; `config/bloqueio/ideias/furina-colagem.webp`, fora do git): começar por rascunhos, **só depois de eu liberar**.
 - [x] Win+Tab de volta ao antigo; a fila com o disco em quem toca música foi pro Alt+Tab, e a barra ganhou prévia das janelas (29/12/2026). Conferir no uso: tocar no Spotify, e com janela minimizada.
 - [x] Widget "Vistos há pouco" e layout "Vinil" na tela do meio (29/12/2026), pelo botão direito.
 - [x] **App v18, som do tablet** (31/12/2026): APK gerado e no git; os tablets oferecem a atualização. Instalada a v18, desinstalar o app separado "Som do tablet" (`com.mesa.som`).
 - [ ] Som do tablet no aparelho: "Trocar saída" abre a janela do Android? Mutar o microfone vale numa call? (só testado em Android simulado)
 - [ ] App v17 (28/12/2026), Mesa por dentro do app: conferir trocar imagem de pad (escolher arquivo) e renomear canal (teclado).
+- [ ] Teclado K617: em 31/12/2026 o Fn parou (Fn+W saía "w") e voltou religando o cabo. Se repetir, testar com a Mesa sem escrever nele (sem `config/teclado.on`): as cores vão até 20x por segundo.
 - [ ] Teclado K617 na cor da música (13/12): cor do fundo pulsando nos graves (botão na capa troca pro desenho); EQ do teclado no botão ao lado: testar o "ouvir"; conferir no teclado (ritmo,
       digitação sem engasgo, religar o cabo).
 - [x] Tela da direita "Mesa de som" (28/12/2026): volume solto, cartões pretos, dB no EQ (dois cliques = zero), call em avatares, fila na gaveta.

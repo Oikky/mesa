@@ -63,6 +63,9 @@ try {
     robocopy "$fundo\node_modules\electron\dist" "$pasta\electron" /MIR /NJH /NJS /NFL /NDL /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw 'Não copiou o Electron.' }
     Copy-Item "$fundo\bloqueio\main.cjs", "$fundo\bloqueio\package.json" $pasta -Force
+    # de quem é a Mesa e onde ela está, uma linha pra cada: ao ligar o PC, o serviço abre a chegada com a conta da pessoa
+    [IO.File]::WriteAllLines("$pasta\mesa.txt", @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, $PSScriptRoot))
+    New-Item -ItemType Directory -Force "$pasta\dados\passagem" | Out-Null
     # a página guardada: antes do primeiro login a Mesa ainda não ligou (depois ele se atualiza sozinho a cada bloqueio)
     foreach ($p in 'desk', 'fonts', 'icons') { robocopy "$PSScriptRoot\web\$p" "$pasta\dados\web\$p" *.html *.js *.css *.svg *.woff2 /NJH /NJS /NFL /NDL /NP | Out-Null }
     $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"

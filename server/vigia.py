@@ -2,6 +2,7 @@
 
 Só biblioteca padrão: carregar o servidor inteiro aqui também dobrava a espera no login.
 """
+import ctypes
 import os
 import shutil
 import socket
@@ -21,6 +22,14 @@ def ocupada(porta):
         except OSError:
             return True
     return False
+
+
+def sozinho(nome="Local\\MesaVigia"):
+    """Só um vigia por vez: no login a chegada (fundo/chegada-login.cjs) e a tarefa agendada ligam a Mesa quase juntas, e a porta
+    só fica ocupada segundos depois. O nome é deste processo até ele acabar."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW(None, False, nome)
+    return ctypes.get_last_error() != 183  # já existe
 
 
 def abre_fundo():
@@ -82,20 +91,22 @@ def abre_com_nome(programa):
 def supervise(programa, porta):
     """A Mesa roda num processo filho: se ele cair (crash nativo do COM/áudio não deixa rastro no log),
     volta sozinho em 2 s. Parar Mesa.bat mata os dois (mesma linha de comando)."""
-    if ocupada(porta):
-        print(f"  A Mesa já está rodando (porta {porta} ocupada).")
+    if ocupada(porta) or not sozinho():
+        print("  A Mesa já está rodando, ou subindo.")
         return
+    def liga():
+        with open(ROOT / "logs" / "subida.log", "w") as anota:  # quanto cada import levou: no login a subida já foi de 11 s, contra 0,7 com o PC livre
+            return time.monotonic(), subprocess.Popen([sys.executable, "-X", "importtime", programa], env={**os.environ, "MESA_CHILD": "1"}, stderr=anota)
+
+    t0, servidor = liga()
     try:
-        abre_fundo()  # sobe junto com o servidor, em vez de esperar por ele
+        abre_fundo()  # junto com o servidor, e não antes: recém-ligado, o Windows leva segundos conferindo o .exe do Electron pra abrir
     except OSError as e:
         print(f"[mesa] telas: {e!r}")
-    while True:
-        t0 = time.monotonic()
-        code = subprocess.call([sys.executable, programa], env={**os.environ, "MESA_CHILD": "1"})
-        if code == 0:  # saída normal (ex.: já tinha outra Mesa rodando)
-            return
+    while code := servidor.wait():  # 0 = saída normal (ex.: já tinha outra Mesa rodando)
         # -1 (4294967295) = morto pelo Stop-Process do Parar Mesa.bat, não é crash
         print(f"[mesa] {time.strftime('%d/%m %H:%M:%S')} servidor saiu (código {code}); reiniciando", flush=True)
         if time.monotonic() - t0 < 10:  # caindo logo ao ligar: não ficar em loop rápido
             time.sleep(30)
         time.sleep(2)
+        t0, servidor = liga()

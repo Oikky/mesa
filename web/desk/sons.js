@@ -1,8 +1,8 @@
 // Os sons do toca-discos da tela de bloqueio (toca-discos.js), feitos na hora: nenhum arquivo.
-let ac = null, saida = null, chiado = null, sono = 0, musica = null;
+let ac = null, saida = null, chiado = null, sono = 0, ate = 0, musica = null;
 
-/** Liga o som e devolve a hora de começar. Calado por 15 s, dorme: contexto aberto segura a placa de som. */
-function liga() {
+/** Liga o som por `ms` e devolve a hora de começar. Depois dorme: ligado, mesmo calado, ele segura a placa de som (e o fone). */
+function liga(ms = 15000) {
   if (!ac) {
     ac = new AudioContext();
     saida = ac.createGain();
@@ -11,12 +11,27 @@ function liga() {
     chiado = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = chiado.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // com 30 s de silêncio o Chromium larga a placa, mesmo com tudo ligado, e a tecla seguinte pega ela dormindo. Um fiapo, baixo
+    // demais pra qualquer placa tocar, segura ela até o suspend() ali embaixo
+    const fiapo = ac.createConstantSource();
+    fiapo.offset.value = 1e-7;
+    fiapo.connect(ac.destination);
+    fiapo.start();
   }
   if (ac.state === "suspended") ac.resume().catch(() => {});  // sem placa de som: segue calado
+  ate = Math.max(ate, Date.now() + ms);
   clearTimeout(sono);
-  sono = setTimeout(() => { if (!musica) ac.suspend().catch(() => {}); }, 15000);
+  sono = setTimeout(() => { if (!musica) ac.suspend().catch(() => {}); }, ate - Date.now());
   return ac.currentTime + .005;
 }
+/** Liga o som calado, antes de alguém digitar: do zero ele leva mais de meio segundo, e o PIN inteiro saía mudo. */
+export const aquece = (ms) => { liga(ms); };
+/** Pro diário. "running" não prova que sai: sem conseguir abrir a placa, o Chromium toca numa de mentira e não conta pra ninguém.
+ *  O que entrega é o atraso da saída: nesta placa são 41 ms, na de mentira 30. */
+export const comoEsta = () => (ac ? `${ac.state} ${ac.currentTime.toFixed(1)}s, saída ${Math.round(ac.outputLatency * 1000)} ms` : "desligado");
+/** Resolve quando o som já está andando. */
+export const andando = () => new Promise((ok) => { const olha = () => (ac?.getOutputTimestamp().contextTime ? ok(true) : setTimeout(olha, 20)); olha(); });
+
 function volume(t, v, sobe, dur, para) {
   const g = ac.createGain();
   g.gain.setValueAtTime(0, t);
@@ -79,16 +94,35 @@ function compasso(i, t, para) {
   ruido(t + (p % 2 ? .04 : 0), .035, .07, 8000, 7000, { tipo: "highpass", sobe: .002, para });
   for (let k = 0; k < 3; k++) ruido(t + Math.random() * .36, .006, .1 * Math.random() + .001, 4200, 3000, { sobe: .001, para });  // os estalos do vinil
 }
-/** A musiquinha, em volta até o `paraMusica`. */
-export function tocaMusica() {
+/** A musiquinha, em volta até o `paraMusica`. `m0`: a hora do PC em que ela começa, ou começou: quem entra no meio cai na mesma nota.
+ *  Resolve com as primeiras notas já marcadas: dali em diante a página pode travar uns segundos que ela segue. */
+export async function tocaMusica(m0) {
   if (musica) return;
-  let i = 0, prox = liga() + .35;
+  liga();
+  let i = 0, base = 0;
   const g = ac.createGain();
+  g.gain.value = 0;
+  g.gain.setTargetAtTime(1, ac.currentTime, .04);
   g.connect(saida);
-  const marca = () => { while (prox < ac.currentTime + .25) { compasso(i++, prox, g); prox += COLCHEIA; } };
-  marca();
+  let marcou;
+  const pronta = new Promise((ok) => { marcou = ok; });
+  const marca = () => {
+    const { contextTime, performanceTime } = ac.getOutputTimestamp();
+    if (!contextTime) return;  // a placa ainda está ligando
+    if (!base) {
+      base = contextTime + (performance.now() - performanceTime + m0 - Date.now()) / 1000;
+      i = Math.max(0, Math.ceil((ac.currentTime - base) / COLCHEIA));
+    }
+    // marca com folga: no login o PC engasga, e pintar o céu sem placa de vídeo leva uns segundos
+    for (let t; (t = base + i * COLCHEIA) < ac.currentTime + 6; i++) if (t > ac.currentTime) compasso(i, t, g);
+    marcou();
+  };
   musica = { g, id: setInterval(marca, 60) };
+  marca();
+  return pronta;
 }
+/** Outra página toca por esta (ou parou de tocar). */
+export function cala(sim = true) { liga(); saida.gain.setTargetAtTime(sim ? 0 : .7, ac.currentTime, .04); }
 export function paraMusica() {
   if (!musica) return;
   clearInterval(musica.id);

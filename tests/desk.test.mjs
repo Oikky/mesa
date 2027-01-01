@@ -493,3 +493,29 @@ test("toca-discos: errar treme no lugar e volta até o começo, sem pulo", async
   assert.equal(errou(120, 9), 0);
   for (let t = 0, antes = 120; t < 1.3; t += .004) { const a = errou(120, t); assert.ok(Math.abs(a - antes) < 3.2, `pulo de ${antes} pra ${a} em ${t}`); antes = a; }
 });
+
+test("toca-discos: o da chegada fica igual ao da tela de bloqueio, em qualquer ponto, e segue sozinho", async (t) => {
+  const { tocaDiscos } = await import("../web/desk/toca-discos.js"), m = mundo(t, 144), el = () => ({ style: {}, classList: { add() {}, remove() {} }, animate() {} });
+  const disco = () => { const gira = el(), d = tocaDiscos(el(), gira, el()); return { ...d, grau: () => parseFloat(gira.style.transform?.slice(7) ?? 0) }; };
+  const bloqueio = disco(), chegada = disco(), passa = () => JSON.parse(JSON.stringify(bloqueio.onde()));
+  // cada um desenha no seu quadro (até 15 ms de diferença): girando, isso dá 2 graus
+  const iguais = (quando) => assert.ok(Math.abs(bloqueio.grau() - chegada.grau()) < 2.5, `${quando}: ${bloqueio.grau()} e ${chegada.grau()}`);
+  for (let n = 1; n <= 4; n++) {
+    bloqueio.numeros(n);
+    const p = passa();
+    m.passa(20);  // o aviso leva um tempo pra chegar
+    chegada.segue(p);
+    m.passa(500);
+    iguais(`${n} números`);
+  }
+  bloqueio.toca();
+  const p = passa();
+  m.passa(60);
+  chegada.segue(p);
+  m.passa(300);
+  iguais("pegando embalo");
+  const antes = chegada.grau();
+  m.passa(2000);
+  iguais("tocando");
+  assert.ok(chegada.grau() - antes > 200);
+});

@@ -47,6 +47,7 @@ config/barra-antes.json
 config/bloqueio.on
 config/bloqueio-antes.json
 config/bloqueio/
+config/aquece.txt
 config/capsula.on
 config/ilha.on
 config/apps.json

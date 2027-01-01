@@ -1,7 +1,8 @@
 // A mão e o olho do teste da tela de bloqueio: digita e fotografa lá na área do PIN. Só roda dentro do Sandbox (testar.ps1).
 //   Mao lanca ...    como SYSTEM, abre a si mesmo na área segura com o resto dos argumentos
 //   Mao roteiro saida passo passo...    e500 espera 500 ms; dTEXTO digita (~ é Enter, ^ é Esc), qTEXTO digita voando; mata; fNOME fotografa e anota quem está na frente;
-//                                       z900 congela a tela do Windows por 900 ms (e segue apertando)
+//                                       z900 congela a tela do Windows por 900 ms (e segue apertando); s cala o som: ele sairia nas caixas do PC de verdade;
+//                                       v congela o vídeo da nossa tela, com a página viva
 //   e, com a manete virtual:             l liga ela; b4096 aperta um botão (t1 e t2, os gatilhos) e manda junto a tecla que o Windows mandaria
 //                                       (no Sandbox ele não manda); kc3 só a tecla: o toque que chega primeiro no Windows; r5:40 segura assim por 40 ms
 //   Mao instala ViGEmBus.inf            o driver da manete virtual
@@ -27,6 +28,13 @@ static class Mao {
         if (maiuscula) keybd_event(16, 0, 2, IntPtr.Zero);
         Thread.Sleep(solta);
     }
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Saidas { }
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISaidas { void _1(); void Padrao(int fluxo, int papel, out ISaida s); }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISaida { void Abre(ref Guid q, int onde, IntPtr p, out IVolume v); }
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IVolume { void _1(); void _2(); void _3(); void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10(); void _11(); void Mudo(bool sim, IntPtr quem); }
+    static void Cala() { ISaida s; IVolume v; var q = typeof(IVolume).GUID; ((ISaidas)new Saidas()).Padrao(0, 0, out s); s.Abre(ref q, 23, IntPtr.Zero, out v); v.Mudo(true, IntPtr.Zero); }
 
     // ---- a manete virtual: o ViGEmBus, que o testar.ps1 copia deste PC
     [StructLayout(LayoutKind.Sequential)] struct Aparelho { public int cb; public Guid classe; public int n; public IntPtr r; }
@@ -89,6 +97,8 @@ static class Mao {
             if (p == "mata") foreach (var e in Process.GetProcessesByName("electron")) e.Kill();
             else if (p[0] == 'e') Thread.Sleep(int.Parse(p.Substring(1)));
             else if (p == "l") Liga();
+            else if (p == "s") Cala();
+            else if (p == "v") foreach (var o in new System.Management.ManagementObjectSearcher("SELECT ProcessId FROM Win32_Process WHERE Name='electron.exe' AND CommandLine LIKE '%--type=gpu-process%'").Get()) NtSuspendProcess(Process.GetProcessById((int)(uint)o["ProcessId"]).Handle);
             else if (p[0] == 'z') Congela(int.Parse(p.Substring(1)));
             else if (p[0] == 'b') Aperta(int.Parse(p.Substring(1)));
             else if (p[0] == 't') Aperta(p == "t1" ? 0x10000 : 0x20000);

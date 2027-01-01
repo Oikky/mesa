@@ -36,7 +36,7 @@ luz.cor(bg.cor());
 const ghost = document.createElement("div");  // prévia tracejada de onde o item vai cair
 ghost.className = "ghost";
 ghost.hidden = true;
-let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false, cena = null, capsula = false, ilha = false;
+let cm = 1, cell = 2, off = [0, 0], ws = null, ver = null, saved = [], tapado = false, cena = null, capsula = false, ilha = false, montada = 0;  // quando a grade ficou de pé
 
 export const ctx = {
   tela,
@@ -278,6 +278,7 @@ function onMessage(msg) {
     ilha = msg.d.ilha;
     ctx.noru = msg.d.noru;  // antes do layout: o cartão só monta o microfone dela se ela mora neste PC
     layout(msg.d.telas[tela]);
+    montada = performance.now();
     return trocaLayout(msg.d.layout);
   }
   if (msg.t === "jogos" && tela === "meio") jogos(msg.d, ctx);
@@ -299,9 +300,16 @@ function onMessage(msg) {
   if (vendo) for (const w of previas.values()) if (w.el.isConnected) w.def.on?.[msg.t]?.(msg.d, w.body, w.ctx);
 }
 
+/** Avisa quando a tela está inteira, com capas e ícones: a chegada (fundo/chegada.cjs) espera por isso pra sair da frente. */
+function pronta(esta, ligou) {
+  if (esta !== ws || esta.readyState !== 1) return;
+  const faltam = [...document.images].filter((i) => !i.complete).map((i) => i.src);
+  // mas não por muito tempo: no login o Windows leva até 20 s pra dar o ícone de um app, e ele pode aparecer com a tela já aberta
+  if (montada && (!faltam.length || performance.now() - montada > 2000)) ctx.send({ t: "pronta", tela, s: Math.round(performance.now() - ligou) / 1000, faltam }); else setTimeout(pronta, 100, esta, ligou);
+}
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); if (mon.length === 4) ctx.send({ t: "luz", mon }); noruCores(bg.cor()); };
+  ws.onopen = () => { document.getElementById("off").hidden = true; ctx.send({ t: "manete", a: "entrei", p: tela }); if (tela === "direita") ctx.send({ t: "sinal" }); if (mon.length === 4) { ctx.send({ t: "luz", mon }); pronta(ws, performance.now()); } noruCores(bg.cor()); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => { cobre(false); document.getElementById("off").hidden = false; setTimeout(connect, 2000); };
 }

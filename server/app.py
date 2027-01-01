@@ -24,8 +24,10 @@ ROOT = Path(__file__).resolve().parent.parent
 HTTPS_PORT = 8443
 HTTP_PORT = 8070
 
-# Rodando com pythonw (sem janela, ao iniciar o Windows) não existe console: vai tudo pro log.
-if sys.stdout is None or sys.stderr is None:
+# Rodando com pythonw (sem janela, ao iniciar o Windows) não existe console: vai tudo pro log. Aberto pelo Node (a chegada, no
+# login), a saída existe mas é o nada: por isso olha também o nome do programa.
+exe = Path(sys.executable).name.lower()
+if exe in ("pythonw.exe", "mesa.exe") or sys.stdout is None or sys.stderr is None:
     (ROOT / "logs").mkdir(exist_ok=True)
     log = ROOT / "logs" / "mesa.log"
     # só o vigia gira o log (o filho não consegue renomear arquivo aberto pelo pai no Windows)
@@ -35,7 +37,6 @@ if sys.stdout is None or sys.stderr is None:
 import vigia  # noqa: E402
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # antes do numpy: ele reservava 400 MB pra 16 threads de uma conta que a Mesa não faz
-exe = Path(sys.executable).name.lower()
 if __name__ == "__main__" and exe in ("pythonw.exe", "mesa.exe") and not os.environ.get("MESA_CHILD"):
     if exe == "mesa.exe" or not vigia.abre_com_nome(__file__):
         vigia.supervise(__file__, HTTPS_PORT)  # antes de carregar o resto: este processo só vigia
@@ -92,6 +93,7 @@ palco_clients: set[WebSocket] = set()  # o Palco do Win+Tab (web/desk/palco.html
 luz_clients: dict[WebSocket, list] = {}  # telas do PC com as luzes do fundo -> [monitor, coberta por janela?]
 sinal_clients: set[WebSocket] = set()  # tela da direita: o sinal chegando em cada saída
 capsula_clients: set[WebSocket] = set()  # as animações das janelas (web/desk/anima.html)
+prontas: set[WebSocket] = set()  # telas do PC já desenhadas inteiras
 desk_clients: set[WebSocket] = set()  # telas do PC (só elas recebem uso, clima e tarefas)
 loop: asyncio.AbstractEventLoop | None = None
 
@@ -1080,6 +1082,9 @@ async def serve_client(ws: WebSocket):
                     m = msg.get("mon")
                     if isinstance(m, list) and len(m) == 4 and all(type(n) in (int, float) for n in m):
                         luz_clients[ws] = [m, False]
+                elif t == "pronta" and ws in desk_clients:
+                    prontas.add(ws)
+                    print(f"[telas] {time.strftime('%H:%M:%S')} {str(msg.get('tela'))[:9]} pronta, {msg.get('s')} s depois de ligar, sem esperar {str(msg.get('faltam'))[:400]}")
                 elif t == "sinal" and ws in desk_clients:
                     sinal_clients.add(ws)
                 elif t == "digita" and ws in desk_clients:
@@ -1604,6 +1609,7 @@ async def desk_ws(ws: WebSocket):
         desk_clients.discard(ws)
         sinal_clients.discard(ws)
         luz_clients.pop(ws, None)
+        prontas.discard(ws)
         barra_clients.discard(ws)
         menu_clients.discard(ws)
         palco_clients.discard(ws)
@@ -1661,10 +1667,10 @@ async def ilha_estado(req: Request):
 
 @setup.get("/telas")
 async def telas_no_ar(req: Request):
-    """Quantas telas do PC já abriram: a chegada (fundo/chegada.cjs) só sai da frente com todas prontas."""
+    """O que da Mesa já está desenhado: a chegada (fundo/chegada.cjs) só sai da frente com tudo pronto."""
     if not from_this_pc(req):
         return Response(status_code=404)
-    return {"telas": len(luz_clients)}
+    return {"prontas": len(prontas), "barra": bool(barra_clients)}
 
 
 @setup.get("/noru/capa")
@@ -1776,7 +1782,8 @@ async def main():
     # sem compactar: as telas são deste PC, e são dezenas de mensagens pequenas por segundo
     http = uvicorn.Server(uvicorn.Config(setup, host="0.0.0.0", port=HTTP_PORT, log_level="warning", ws_per_message_deflate=False))
     http.install_signal_handlers = lambda: None
-    print(f"\n  Mesa rodando em {socket.gethostname()} ({time.strftime('%d/%m %H:%M:%S')})")
+    levou = f"{time.time() - psutil.Process().create_time():.1f} s pra carregar, {time.process_time():.1f} de processador, PC a {psutil.cpu_percent():.0f}%"
+    print(f"\n  Mesa rodando em {socket.gethostname()} ({time.strftime('%d/%m %H:%M:%S')}, {levou})")
     for ip in lan_ips():
         print(f"    app:          https://{ip}:{HTTPS_PORT}/")
         print(f"    configurar:   http://{ip}:{HTTP_PORT}/")

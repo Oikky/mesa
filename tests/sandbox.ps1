@@ -40,6 +40,16 @@ while ($true) {
     "Sandbox pronto. A pasta dividida é $m (C:\m lá dentro)."
 }
 
+# reiniciado por dentro, às vezes a janela dele para e pergunta se é pra reconectar; enquanto isso lá não existe nem a tela de entrada
+function Reconecta {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $p = Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue | Where-Object MainWindowHandle
+    if (-not $p) { return }
+    $sim = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Reconectar')
+    $b = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle).FindFirst('Descendants', $sim)
+    if ($b) { $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+}
+
 if ($Roda) {
     if (-not (Get-Process WindowsSandbox* -ErrorAction SilentlyContinue)) { throw 'Não tem Sandbox aberto: sandbox.ps1 -Abre.' }
     # vai reiniciar ele por dentro? Apague lá o C:\m\out\pronto antes: o próximo -Roda espera ele voltar
@@ -47,7 +57,10 @@ if ($Roda) {
     $n = "{0:HHmmssfff}" -f (Get-Date); $texto = if (Test-Path -LiteralPath $Roda -PathType Leaf) { [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Roda)) } else { $Roda }
     [IO.File]::WriteAllText("$m\in\$n.tmp", $texto, $bom)
     Rename-Item "$m\in\$n.tmp" "$n.ps1"  # só aparece inteiro
-    for ($i = 0; $i -lt $Espera * 5 -and -not (Test-Path "$m\out\$n.txt"); $i++) { Start-Sleep -Milliseconds 200 }
+    for ($i = 0; $i -lt $Espera * 5 -and -not (Test-Path "$m\out\$n.txt"); $i++) {
+        if ($i -ge 30 -and $i % 10 -eq 0) { Reconecta }  # não antes: com ele ainda subindo, a conexão falha de vez
+        Start-Sleep -Milliseconds 200
+    }
     if (Test-Path "$m\out\$n.txt") { Get-Content "$m\out\$n.txt" -Encoding utf8 }
     else { "(sem resposta em $Espera s; até onde foi:)"; Get-Content "$m\out\$n.parte" -Encoding utf8 -ErrorAction SilentlyContinue }
 }
